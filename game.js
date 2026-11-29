@@ -164,7 +164,7 @@ let activeCatch = null, paused = false, talk = false;
 // restart builds the whole stage again, which blocks the page for a moment on the big stages, so show the spinner first (A62)
 function restartUI() { const t = window.KLoad ? KLoad.begin('Restarting', { now: true }) : NOLOAD; setTimeout(() => { restart(); t.end(); }, 40); }
 function restart() {
-  S = KSim.create(play, Object.assign(MODE === 'story' ? {} : { noTarget: true }, { set: { story: 'S', timeattack: 'T', exact: 'J', eternal: 'E', extra: 'T' }[MODE] || 'S' }, qs.get('catch') ? { catchMode: qs.get('catch') } : {}, qs.get('cull') === 'off' ? { noCull: true } : {}, qs.get('ceil') === 'off' ? { noCeil: true } : {}, qs.get('hit') === 'sphere' ? { ray: false } : {}, { climbLock: !!OPT.climb })); G.S = S; talk = false; S.convMul = OPT.convfast ? 4 : 1; if (MODE === 'extra') { S.noWin = true; exInit(); } resShown = false; activeCatch = null; pulse = 0; puffs.length = 0; bang = 0; airT = 0; lastPick = null; if (ball) { ball.mult.fill(1); ball.dirty = true; for (let i = 0; i < ball.mult.length; i++) { const o = i * 8; ball.data[o] = ball.data[o + 3]; ball.data[o + 1] = ball.data[o + 4]; ball.data[o + 2] = ball.data[o + 5]; } } if (dlgRes) { dlgRes.stop(); dlgRes = null; } $('res').style.display = 'none';
+  S = KSim.create(play, Object.assign(MODE === 'story' ? {} : { noTarget: true }, { set: { story: 'S', timeattack: 'T', exact: 'J', eternal: 'E', extra: 'T' }[MODE] || 'S' }, qs.get('catch') ? { catchMode: qs.get('catch') } : {}, qs.get('cull') === 'off' ? { noCull: true } : {}, qs.get('ceil') === 'off' ? { noCeil: true } : {}, qs.get('hit') === 'sphere' ? { ray: false } : {}, { climbLock: !!OPT.climb })); G.S = S; talk = false; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; if (MODE === 'extra') { S.noWin = true; exInit(); } resShown = false; activeCatch = null; pulse = 0; puffs.length = 0; bang = 0; airT = 0; lastPick = null; if (ball) { ball.mult.fill(1); ball.dirty = true; for (let i = 0; i < ball.mult.length; i++) { const o = i * 8; ball.data[o] = ball.data[o + 3]; ball.data[o + 1] = ball.data[o + 4]; ball.data[o + 2] = ball.data[o + 5]; } } if (dlgRes) { dlgRes.stop(); dlgRes = null; } $('res').style.display = 'none';
   for (let i = 0; i < 60; i++) KSim.step(S, { fwd: 0, turn: 0 });   // settle on the floor, same as the bot test
   S.frame = 0; S.events.length = 0;
   prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; toast = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
@@ -415,6 +415,18 @@ function tekPopup(W, H) {
     hx.drawImage(img, x0, y0, x1 - x0, y1 - y0, x, -h / 2, w, h); hx.restore();
   });
 }
+// Tekken item counter (A169, tester screenshot of the original): the six trick items as icons with two digit counts, three rows in two columns under the size, a count turns red (the orange digit sheet) when it
+// reaches the number the trick needs (8 mushrooms, 8 grapes, 8 beehives, 10 rabbits, 10 fish, 10 boars). Order and icons are the sheet's; the exact position is a guess from the screenshot
+function tekHud(W, H, gs) {
+  if (!(MODE === 'extra' && EXG === 2) || !UI.EXTEK) return;
+  const keys = Object.keys(play.info), cnt = [0, 0, 0, 0, 0, 0]; for (const o of S.attached) { const k = TEK_CATS.indexOf(keys.indexOf(o.n)); if (k >= 0) cnt[k]++; }
+  const rh = Math.max(16, gs * 0.17), x0 = 10, y0 = gs * 0.64 + gs * 0.26 + 26, colW = rh * 3.3;
+  for (let k = 0; k < 6; k++) {
+    const col = k < 3 ? 0 : 1, row = k % 3, x = x0 + col * colW, y = y0 + row * rh * 1.05, ic = TEK_ICON[k], iw = ic[2] - ic[0], ih = ic[3] - ic[1], sc = rh * 0.9 / 40;
+    hx.drawImage(UI.EXTEK, ic[0], ic[1], iw, ih, x + (rh * 0.9 - iw * sc) / 2, y + (rh * 0.9 - ih * sc) / 2, iw * sc, ih * sc);
+    hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 3; drawNum(String(Math.min(99, cnt[k])).padStart(2, '0'), x + rh * 1.1, y, rh * 0.9, cnt[k] >= TEK_MIN[k] ? 'NUMO' : 'NUMW'); hx.restore();
+  }
+}
 function galBanner(W, H) {
   const b = typeof EX !== 'undefined' && EX && EX.banner; if (!(MODE === 'extra' && EXG === 3 && b && UI.EXGAL1)) return;
   const age = (S.frame - b.f) / KSim.FPS, T = 2.5; if (age < 0 || age > T) return;
@@ -428,14 +440,14 @@ function drawHud() {
   if (!G.ready || !S) return;
   echoDraw(W, H);
   galBanner(W, H); tekPopup(W, H);
-  const gs = Math.max(120, Math.min(190, Math.min(W, H) * 0.3));
+  const gs = Math.max(120, Math.min(190, Math.min(W, H) * 0.3)); tekHud(W, H, gs);
   // size gauge (A140, FUN_00031568): the green back gear (GiSIZEB) and the rainbow front gear (GiSIZEF) are both scaled from the screen corner by s = 0.3 + 0.7 * min(1.5, (diameter - start) / (goal - start)), and pulse against each other:
   // back * (1 + 0.05 sin a), front * (1 - 0.05 sin a), where a steps by 45 degrees every 3 frames (24 frame cycle). Which of the two takes the plus sign is my guess (the back one is drawn first); gs is my full size
   const prog = MODE === 'exact' ? 0 : Math.min(1.5, (S.diam - S.startDiam) / Math.max(S.goal - S.startDiam, 1e-6)), gsc = 0.3 + 0.7 * prog, pul = 0.05 * Math.sin(Math.PI / 4 * (Math.floor(S.frame / 3) + 1));
   if (UI.SIZEB) { const w = gs * gsc * (1 + pul); hx.drawImage(UI.SIZEB, 0, 0, w, w); }
   if (UI.SIZEF) { const w = gs * gsc * (1 - pul); hx.drawImage(UI.SIZEF, 0, 0, w, w); }
   // size number
-  const nh = gs * 0.26; if (MODE !== 'exact') { hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 4; drawNum(fmtDiamHud(S.diam), 10, gs * 0.64, nh, 'NUMW'); hx.restore(); }   // Exact Size: the size is the puzzle, so it is not shown (tester)
+  const nh = gs * 0.26; if (MODE !== 'exact') { hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 4; drawNum(MODE === 'extra' && EXG === 1 && OPT.pachud ? String(pacRemain()) : fmtDiamHud(S.diam), 10, gs * 0.64, nh, 'NUMW'); hx.restore(); }   // Exact Size: the size is the puzzle, so it is not shown (tester)
   // goal marker text
   hx.fillStyle = '#fff'; hx.font = '12px system-ui, sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText((MODE === 'extra' ? exHud() : S.targetLabel ? 'catch: ' + S.targetLabel + ' (' + fmtDiam(S.goal) + ')' : MODE === 'exact' ? 'make it ' + fmtDiam(S.goal) : 'goal ' + fmtDiam(S.goal)) + '   ' + S.picked + ' picked', 10, gs * 0.64 + nh + 18); hx.shadowBlur = 0;
   // timer, as in the original: minutes left in white beside a clock whose needle sweeps once a minute. The last minute turns red and counts seconds (A70)
@@ -650,9 +662,9 @@ for (const [id, q, label, go] of CONFIRMS) $(id).onclick = () => {
   go();
 };
 const syncSet = () => { $('pLight').textContent = 'Lighting: ' + LIGHTS[SET.light][0]; $('pTex').textContent = 'Textures: ' + FILTERS[SET.filter]; };
-const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster']];
+const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 cm counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size']];
 function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = label + ': ' + (OPT[k] ? 'on' : 'off (original)'); }
-for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); if (G.S) { G.S.climbLock = !!OPT.climb; G.S.convMul = OPT.convfast ? 4 : 1; } };
+for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); if (G.S) { G.S.climbLock = !!OPT.climb; G.S.convMul = OPT.convfast ? 4 : 1; G.S.dashRefill = !!OPT.refill; } };
 $('pLight').onclick = () => { SET.light = (SET.light + 1) % LIGHTS.length; saveSet(); syncSet(); };
 $('pTex').onclick = () => { SET.filter = (SET.filter + 1) % FILTERS.length; saveSet(); applyFilter(); syncSet(); };
 syncSet();
@@ -687,7 +699,7 @@ function saveRecord() {
   try {
     const rec = JSON.parse(localStorage.getItem('kam_rec') || '{}'), r = rec[STAGE] = rec[STAGE] || {}, el = S.frame / KSim.FPS;
     if (MODE === 'story') { if (S.won && (!r.story || el < r.story)) { r.story = +el.toFixed(1); r.newBest = true; } r.cleared = r.cleared || !!S.won; }
-    else if (MODE === 'exact') { const e = exactErr(); if (r.exactMm === undefined || e < r.exactMm) { r.exactMm = e; r.newBest = true; } }
+    else if (MODE === 'exact') { const e = exactErr(); if (r.exactMm === undefined || e < r.exactMm) { r.exactMm = e; r.exactTol = play.mis.exact_tol_mm; r.newBest = true; } }
     else if (MODE === 'extra') { if (!r.score || EX.score > r.score) { r.score = EX.score; r.newBest = true; } }
     else { const k = MODE; if (!r[k] || S.diam > r[k]) { r[k] = +S.diam.toFixed(1); r.newBest = true; } }
     localStorage.setItem('kam_rec', JSON.stringify(rec)); return r.newBest;
@@ -858,4 +870,4 @@ function exTick() {
 
 // ---- exact size mode ----
 // Roll to the target size, then "Stop with this size" in the pause menu (the King's own line asks for it). Target and tolerance come from the stage's MISSION_DATA_EXT (A91).
-function exactErr() { return Math.abs(Math.floor(S.diam * 10 + 1e-6) - play.mis.exact_mm); }   // whole mm away from the target
+function exactErr() { const e = Math.abs(Math.floor(S.diam * 10 + 1e-6) - play.mis.exact_mm); return OPT.perfect && e <= 10 ? 0 : e; }   // whole mm away from the target

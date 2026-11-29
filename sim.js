@@ -367,7 +367,7 @@
       G: buildGround(play.tris), hit: play.hit && play.hit.length ? buildHit(play.hit, play.hit_kind) : null, camHit: play.camhit && play.camhit.length ? { tris: Float32Array.from(play.camhit), kind: null } : null, tab: fixSpeedTable(play.mis.speed.filter(r => r.length >= 11), play.mis.speed_k), speedLimit: play.mis.speed_limit || Infinity, cam: play.mis.camera || [], speedRows: play.mis.speed.map(r => [r[0], r[1]]), gravRows: pairs(play.mis.gravity), addRows: pairs(play.mis.addvol),
       info: play.info, startDiam, goal, target: tgtInfo ? play.mis.target : null, targetLabel: tgtInfo ? (tgtInfo.label || play.mis.target).trim() : null,
       pos: [mf[0], Math.max(-mf[1], 5) + startDiam, mf[2]],        // PLACEHOLDER (P6): start y flipped from logic, then dropped to the floor
-      vy: 0, dy: 0, climbLock: !!opts.climbLock, flyT: 0, fallT: 0, speed: 0, v: [0, 0], dashT: 0, dashCool: 0, dash: false, wheelSpin: false, wheelSpd: 0, dashRep: 0, dashHeld: false, dS: { n: 0, w: 0, dw: 0, dur: 240, fw: 0, forbid: false, on: false, spin: false, start: false }, yaw: mf[6],   // P7: mission data is already in engine space (y down), which matches view space in x and z, so no z flip. Engine ground normal starts as (0,-1,0)
+      vy: 0, dy: 0, climbLock: !!opts.climbLock, climbKeep: opts.climbKeep !== false, flyT: 0, fallT: 0, speed: 0, v: [0, 0], dashT: 0, dashCool: 0, dash: false, wheelSpin: false, wheelSpd: 0, dashRep: 0, dashHeld: false, dS: { n: 0, w: 0, dw: 0, dur: 240, fw: 0, forbid: false, on: false, spin: false, start: false }, yaw: mf[6],   // P7: mission data is already in engine space (y down), which matches view space in x and z, so no z flip. Engine ground normal starts as (0,-1,0)
       stoppers: play.mis.stoppers || [], erased: {}, layers: (() => { const lm = play.mis.layers_by_mode && play.mis.layers_by_mode[opts.set || 'S']; const l = lm && lm.length ? lm : play.mis.layers; return l && l.length ? l : null; })(), layer: 0, R: I3(), volume: sphereVol(startDiam / 200), diam: startDiam,
       noCeil: !!opts.noCeil, ceilHit: false, ib: { st: 0, no: -1, len: 0, posi: [0, 0, 0], vec: [0, 0, 0], fluidVec: [0, 0, 0], rot: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, ray: opts.ray !== undefined ? !!opts.ray : !(typeof process !== 'undefined' && process.env && process.env.KRAY === '0'), rayObjs: opts.rayObjs !== undefined ? !!opts.rayObjs : !(typeof process !== 'undefined' && process.env && process.env.KOBJ === '0'), gNorm: [0, 1, 0], holdHist: [], holdTime: 0, holdIn: false, holdSeen: new WeakSet(), lift: 0, liftApplied: 0, ctrlOff: 0, cw: { on: false, top: false, topT: 0, startY: 0, speed: 0, eff: 0, forbid: 0, norm: [0, 0] }, brake: false, crumbleCool: 0, crumbled: 0, flipT: 0, flipN: 14, flipYaw0: 0, ouji_jump: play.mis.ouji_jump, flipHeld: false, lumps: [], ibiList: [], recover: play.mis.recover || null, objs: [], attached: [], picked: 0, frame: 0, won: false, events: [], buried: 0, noCull: !!opts.noCull, water: play.water && play.water.length ? buildWater(play.water) : null, hitWater: false, waterPos: null, rippleWait: RIPPLE_WAIT, ripples: [], noWin: !!opts.noTarget, noReflect: !!opts.noReflect,
     };
@@ -825,6 +825,7 @@
           }
         }
       }
+      if (S.dashRefill && !ds.on && !ds.spin && !ds.forbid && ds.dur < DASH.maxDur) ds.dur++;   // optional (off by default): the engine only refills after the meter runs out (OujiDash.cppi sDashResetParam); this gives the budget back at one frame per frame while not dashing
       S.dash = ds.on; S.wheelSpin = ds.spin;
       S.dashT = ds.forbid ? 0 : DASH.maxDur - ds.dur; S.dashCool = ds.forbid ? ds.fw : 0;   // for the HUD meter: budget spent, or forbid time left
       if (S.crushCool > 0) S.crushCool--;
@@ -1017,7 +1018,7 @@
         const pa2 = S.yaw + (st.mdir >= 0 ? st.phi : 0), mv = Math.sin(pa2) * cw.norm[0] + Math.cos(pa2) * cw.norm[1];
         if (-mv >= CW.angleCos) ok1 = true;
       }
-      if (!S.ray && !ok1 && cw.on && !cw.top && walls.length === 0 && dir !== 0 && S.pos[1] - R < cw.wallTop) ok1 = true;   // a sphere rising past a wall loses contact before its bottom clears the top (the engine tests several directions around the ball, so the contact lasts); keep climbing until the bottom is over the top (P19)
+      if (!ok1 && (!S.ray || S.climbKeep) && cw.on && !cw.top && walls.length === 0 && dir !== 0 && S.pos[1] - R < cw.wallTop) ok1 = true;   // a sphere rising past a wall loses contact before its bottom clears the top (the engine tests several directions around the ball, so the contact lasts); keep climbing until the bottom is over the top (P19)
       if (ok1 && !cw.on && walls.length === 1) cw.wallTop = walls[0].o ? walls[0].o.top : meshTop;
       if (ok1) { if (!cw.top) cw.eff = 1; cw.forbid = 0; cw.on = true; }
       else cwOff();

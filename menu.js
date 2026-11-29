@@ -72,11 +72,17 @@ function stageScreen() {
 
 
 // Records: the clipboard art of SCORE.dat with the stage bests kept by game.js (kam_rec). Layout of the text on the clipboard is mine (A114)
+// Exact Size records: the original shows Not Good, Almost or Great (SCORE_SIZE strings 0 to 2) with the miss. GUESS: Great = exact, Almost = inside the stage's tolerance, Not Good = outside it (the result texts SIZE_RES03, 01 and 02 use the same split).
+// Optional (kam_opt perfect): Far-off, Close and Perfect, as the tester suggested
+function exLabel(r) {
+  const o = (() => { try { return JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) { return {}; } })(), g = KT.group('SCORE_SIZE'), k = r.exactMm === 0 ? 2 : r.exactTol !== undefined && r.exactMm <= r.exactTol ? 1 : 0;
+  const txt = o.perfect ? ['Far-off!', 'Close!', 'Perfect!'][k] : (g[k] || '').replace(/!?$/, '!'); return txt + ' ';
+}
 function recScreen(m) {
   show('sRec'); KT.setPack(pack); const names = KT.group('STAGE_NAME'), sc = KT.group('SCORE_CONT'), order = ['story', 'timeattack', 'exact', 'eternal'], mi = Math.max(0, order.indexOf(m));
   let rec = {}; try { rec = JSON.parse(localStorage.getItem('kam_rec') || '{}'); } catch (e) {}
   $('rcHdr').textContent = sc[0]; $('rcMode').textContent = sc[1 + mi] + ' \u25B8'; $('rcMode').onclick = () => recScreen(order[(mi + 1) % 4]);
-  const mmss = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0'), fmt = (r) => m === 'story' ? (r.story ? (r.cleared ? '\u2713 ' : '') + mmss(r.story) : '-') : m === 'exact' ? (r.exactMm !== undefined ? '\u00b1' + KT.fmtSize(r.exactMm / 10) : '-') : (r[m] ? KT.fmtSize(r[m]) : '-');
+  const mmss = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0'), fmt = (r) => m === 'story' ? (r.story ? (r.cleared ? '\u2713 ' : '') + mmss(r.story) : '-') : m === 'exact' ? (r.exactMm !== undefined ? exLabel(r) + '\u00b1' + KT.fmtSize(r.exactMm / 10) : '-') : (r[m] ? KT.fmtSize(r[m]) : '-');
   const box = $('rcRows'); box.innerHTML = '';
   STAGES().slice(0, PLAYABLE).forEach((st, i) => { const r = rec[st] || {}, d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'), b = document.createElement('b'); a.textContent = names[i] || st; b.textContent = fmt(r); d.appendChild(a); d.appendChild(b); box.appendChild(d); });
   $('rcBack').onclick = stageScreen;
