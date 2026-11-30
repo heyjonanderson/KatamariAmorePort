@@ -561,15 +561,19 @@
     else { msr = 0; mdir = 2; }
     return { turn, power, dir: mdir === 1 ? -1 : 1, mdir, phi, msr, moveTurn: false };
   }
-  // One touch pad to two sticks (FUN_00025e30, controller type 2, A121). r = push to the right, f = push forward, each -1..1 (32 px from the pad centre is full).
-  // Spin zones: a strong sideways push (0.5 to 1.25) with the other axis between -0.5 and 0.75 pulls the sticks apart. Otherwise below 0.05 forward only a sideways push spins (4 times r),
-  // and forward of that both sticks get the same vector, gains 8 and 8 up to 0.1 forward, then 20 sideways and 12 forward. There is no reverse. Orientation (which way is forward) is my reading, see A121
+  // One touch pad to two sticks (FUN_00025e30, controller type 2, A121). r = push to the right, f = push forward (finger up), each -1..1 (32 points from the pad centre on the 480 wide screen is full).
+  // Read from the assembly (0x2625c to 0x2665e, 2026-11-29): the touch point is turned into landscape points with y down (FUN_00036078), so X = right and Y = down, each 2 * delta / 64, clamped to +-1.
+  // Each stick is (x, z) with z = forward. Spin zone: |X| from 0.5 to 1.25 with Y from -0.5 (up) to 0.75 (down): left z = 10 * sign(X), right z = -10 * sign(X).
+  // Otherwise with |Y| under 0.05: only a sideways push over 0.075 spins, left z = 4X and right z = -4X. Otherwise both sticks get z = -8Y (|Y| under 0.1) or -12Y, so a push down is a reverse, and the sideways term
+  // (8X, or 20X from |Y| 0.1) goes to the LEFT stick when X <= 0 and to the RIGHT stick when X > 0, not to both
   function padSticks(r, f) {
-    r = Math.max(-1, Math.min(1, r)); f = Math.max(-1, Math.min(1, f));
-    if (Math.abs(r) >= 0.5 && f >= -0.5 && f <= 0.75) { const q = Math.sign(r) * 10; return [[0, q], [0, -q]]; }
-    if (f < 0.05) return [[0, 4 * r], [0, -4 * r]];
-    const v = f < 0.1 ? [8 * r, 8 * f] : [20 * r, 12 * f];
-    return [v, v];
+    const X = Math.max(-1, Math.min(1, r)), Y = -Math.max(-1, Math.min(1, f));
+    if (Math.abs(X) >= 0.5 && Y >= -0.5 && Y <= 0.75) { const q = Math.sign(X) * 10; return [[0, q], [0, -q]]; }
+    const L = [0, 0], R = [0, 0];
+    if (Math.abs(Y) < 0.05) { if (Math.abs(4 * X) > 0.3) { L[1] = 4 * X; R[1] = -4 * X; } return [L, R]; }
+    const near = Math.abs(Y) < 0.1, z = (near ? -8 : -12) * Y, x = (near ? 8 : 20) * X;
+    L[1] = R[1] = z; if (X <= 0) L[0] = x; else R[0] = x;
+    return [L, R];
   }
   // 1D sticks (up = forward), the form the keyboard mix and the bots use: a vertical vector per stick
   function readSticks(L, R) { return readCtrl([0, L], [0, R]); }

@@ -178,12 +178,13 @@ function restart() {
 function readInput() {
   const dash = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space || touchDash), flip = !!(keys.KeyQ || keys.KeyE || touchFlip);
   const p = pads.S;
-  if (qs.get('ctl') === 'pad') {   // ?ctl=pad: the engine's one-pad mapping (sim padSticks, A121): spin zones at the sides, forward needs only a small push, no reverse
+  const ctl = qs.get('ctl');
+  if (ctl === 'pad' || (p && ctl !== 'tank' && ctl !== 'stick')) {   // the engine's one-pad mapping (sim padSticks, A121), the touch default since A172. ?ctl=tank brings back the old mix
     let r = 0, f = 0;
-    if (p) { r = (p.x - p.ox) / PAD_R; f = -(p.y - p.oy) / PAD_R; } else { f = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0); r = ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)) * (f > 0 ? 0.3 : 1); }
-    const t = KSim.tank(Math.max(0, f), -r * 0.5); return { L: t.L, R: t.R, pad: [r, f], dash, flip };
+    if (p) { r = (p.x - p.ox) / padR(); f = -(p.y - p.oy) / padR(); } else { f = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0); r = ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)) * (f > 0 ? 0.3 : 1); }
+    const sk = KSim.padSticks(r, f), cl = v => Math.max(-1, Math.min(1, v)); return { L: cl(sk[0][1]), R: cl(sk[1][1]), pad: [r, f], dash, flip };
   }
-  if (qs.get('ctl') === 'stick') {   // ?ctl=stick: one stick vector drives both sticks, the engine's angle rule steers (sim readCtrl, A121). Default stays the tank mix below
+  if (ctl === 'stick') {   // ?ctl=stick: one stick vector drives both sticks, the engine's angle rule steers (sim readCtrl, A121). Default stays the tank mix below
     let x = 0, y = 0;
     if (p) { x = (p.x - p.ox) / PAD_R; y = -(p.y - p.oy) / PAD_R; } else { x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); y = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0); }
     const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
@@ -202,7 +203,8 @@ window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'K
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 const bSnd = document.getElementById('bSnd'); const syncSnd = () => { bSnd.textContent = KSnd.isMuted() ? 'Sound off' : 'Sound on'; }; bSnd.onclick = () => { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); }; syncSnd();
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-const PAD_R = 70;
+const PAD_R = 70;   // the old stick modes (?ctl=stick, ?ctl=tank and the keyboard HUD)
+const padR = () => Math.max(40, 32 * window.innerWidth / 480);   // the engine's full push is 32 points on a 480 point wide screen (A121); scaled with the screen width, never under 40 px
 canvas.addEventListener('pointerdown', e => {
   if (e.clientX > window.innerWidth * 0.62 || pads.S) return;
   pads.S = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); G.touched = true;
@@ -485,10 +487,12 @@ function drawHud() {
   // touch stick: drawn where it is held, and parked at the lower left on touch screens while idle
   { const p = pads.S, coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (p || coarse) { const ps = 150, bx = p ? p.ox : ps * 0.75 + 14, by = p ? p.oy : H - ps * 0.75 - 18;
     hx.save(); hx.globalAlpha = p ? 0.9 : 0.5; if (UI.PAD) hx.drawImage(UI.PAD, bx - ps / 2, by - ps / 2, ps, ps);
-    let kx = 0, ky = 0; if (p) { kx = p.x - p.ox; ky = p.y - p.oy; const m = Math.hypot(kx, ky); if (m > PAD_R) { kx *= PAD_R / m; ky *= PAD_R / m; } kx *= 0.6; ky *= 0.6; }
+    let kx = 0, ky = 0; if (p) { kx = p.x - p.ox; ky = p.y - p.oy; const R0 = (qs.get('ctl') === 'stick' || qs.get('ctl') === 'tank') ? PAD_R : padR() * 2, m = Math.hypot(kx, ky); if (m > R0) { kx *= R0 / m; ky *= R0 / m; } kx *= 0.6; ky *= 0.6; }
     if (UI.PADC) hx.drawImage(UI.PADC, bx + kx - 32, by + ky - 32, 64, 64); hx.restore(); } }
 }
 G.setToast = t => { toast = t; };   // test hook
+// The in-game banner (FUN_00034418): 30 frames fade in (1/30 per frame), then the dialog engine types the text at one character per frame (FUN_0003fa9c state 5) and, with the end marker set, finishes on the next frame (state 6 to 7), then 30 frames fade out. No fixed hold: 60 + characters + 2 frames (A172).
+const bannerToast = text => { const n = 60 + text.replace(/\n/g, '').length + 2; return { t: n, t0: n, face: true, text }; };
 let toast = null, resShown = false, dlgRes = null, failSnd = false, failN = 0;
 
 // End of a run: the King comments in his own words (STRING.dat). The rules below are the original's own (FUN_00041520, A92)
@@ -503,9 +507,10 @@ function showResult() {
   else names = ['TIME_RES01', mm < mis.ta_goal_mm ? 'TIME_RES02' : 'TIME_RES03'];   // time attack: under the stage's size threshold or not
   if (S.won) names.unshift({ story: 'STORY_END', timeattack: 'TIME_END', exact: 'SIZE_END', eternal: 'ETER_END', extra: 'TIME_END' }[MODE], 'END_COM');   // the success path (FUN_00033544 > FUN_00033620) plays the mode's own two-line goodbye, then END_COM ("Royal Rainbow!", FUN_0004014c right after the goodbye) before the result; the failure path (FUN_0003342c) goes straight to STORY_FAIL (A93)
   const endN = S.won ? KT.pages([names[0], names[1]], v).length : 0, pages = KT.pages(names, v);
+  const fPage = [].concat(...names.map(n => Array.isArray(n) ? n : KT.group(n))).map(t => /(^|\n)F[1-9]/.test(t)); let res01 = false;   // the F1 line marker sets the dialog's value at +0x18; the result scene plays res_01 once, the first time that value is non-zero (FUN_000419c8, A172)
   $('res').style.display = 'block'; $('rRetry').style.display = $('rMenu').style.display = 'none';
   const done = () => { $('rRetry').style.display = $('rMenu').style.display = 'block'; };
-  if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (S.won && i === endN) { KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, 2600); } });   // success: res_00 once the end dialog is over (A94)
+  if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (S.won && i === endN) { KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, 2600); } });   // success: res_00 once the end dialog is over (A94)
   failSnd = !S.won; if (failSnd) { KSnd.se('KD_SE_over_01'); (function again() { if (!failSnd) return; setTimeout(() => { if (!failSnd) return; KSnd.se('KD_SE_over_00' + (failN++ % 2 ? '_2' : '')); again(); }, (KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS)) / KSim.FPS * 1000); })(); }   // failure: over_01, then over_00 / over_00_2 alternating every 1 to 5 s (FUN_0003342c, A94)
 }
 $('rRetry').onclick = () => { failSnd = false; restartUI(); }; $('rMenu').onclick = () => { failSnd = false; location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE; };
@@ -567,7 +572,7 @@ function hud() {
   drawHud();
   if (S && G.ready) drawFx();
   if (!S) return;
-  if (toast) { const cv = $('hud'), x = cv.getContext('2d'), a = Math.min(1, toast.t / 30); x.save(); x.globalAlpha = a; x.font = `bold ${Math.round(cv.height * 0.035)}px sans-serif`; x.textAlign = 'center'; x.shadowColor = '#000c'; x.shadowBlur = 6; x.fillStyle = '#fff'; if (toast.face && UI.KFACE) { const fh = cv.height * 0.2, fw = fh * 64 / 118, fx = cv.width / 2 - Math.max(...toast.text.split('\n').map(l => x.measureText(l).width)) / 2 - fw - 14, fy = cv.height * 0.2 - fh * 0.45, talk = toast.t > 20 && Math.floor(toast.t / 5) % 2 === 0; x.shadowBlur = 0; x.drawImage(UI.KFACE, talk ? 64 : 0, 0, 64, 118, fx, fy, fw, fh); x.shadowBlur = 6; }   // the King's head beside the line, mouth flapping while it is up: the in-game message balloon (FUN_000341a0, face frame from FUN_0003437c, art SYSIMG04, A155)
+  if (toast) { const cv = $('hud'), x = cv.getContext('2d'), a = Math.min(1, toast.t / 30, toast.t0 ? (toast.t0 - toast.t) / 30 : 1); x.save(); x.globalAlpha = a; x.font = `bold ${Math.round(cv.height * 0.035)}px sans-serif`; x.textAlign = 'center'; x.shadowColor = '#000c'; x.shadowBlur = 6; x.fillStyle = '#fff'; if (toast.face && UI.KFACE) { const fh = cv.height * 0.2, fw = fh * 64 / 118, fx = cv.width / 2 - Math.max(...toast.text.split('\n').map(l => x.measureText(l).width)) / 2 - fw - 14, fy = cv.height * 0.2 - fh * 0.45, talk = toast.t > 20 && Math.floor(toast.t / 5) % 2 === 0; x.shadowBlur = 0; x.drawImage(UI.KFACE, talk ? 64 : 0, 0, 64, 118, fx, fy, fw, fh); x.shadowBlur = 6; }   // the King's head beside the line, mouth flapping while it is up: the in-game message balloon (FUN_000341a0, face frame from FUN_0003437c, art SYSIMG04, A155)
     toast.text.split('\n').forEach((ln, k) => x.fillText(ln, cv.width / 2, cv.height * (0.2 + 0.045 * k))); x.restore(); toast.t--; if (toast.t <= 0) toast = null; }
   if ((S.won || lost) && !resShown) showResult();
 }
@@ -606,7 +611,7 @@ function frame(now) {
     if (activeCatch && !over && S.frame >= activeCatch.next) { if (activeCatch.se) KSnd.se('KD2_SE_mono_' + String(activeCatch.se).padStart(2, '0')); activeCatch.next = S.frame + activeCatch.every; }   // the original repeats the object's own sound every N frames while it sits on the ball (MonoMain catchSE)
     if (S.events.some(e => e.type === 'recover')) { prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; toast = { t: 2 * KSim.FPS, text: 'Back on the map' }; }   // fell out of the map: respawn at the recover point (A56)
     if (!over && isFinite(S.timeLimit) && S.timeLimit * KSim.FPS - S.frame <= 30 * KSim.FPS && S.frame % KSim.FPS === 0) KSnd.se('KD_SE_game_19');   // last 30 seconds: a 1 s sound (id 0x19, game_19) is restarted whenever it is not playing (A94)
-    if (isFinite(S.timeLimit) && S.timeLimit > 60 && S.frame === Math.round((S.timeLimit - 60) * KSim.FPS) && window.KText) toast = { t: 2.5 * KSim.FPS, face: true, text: KText.clean(KText.group('REMAIN_1MIN')[0]) };   // "1 minute remaining", from FUN_00024xxx: shown when the remaining-frames counter hits 60 s (A93)
+    if (isFinite(S.timeLimit) && S.timeLimit > 60 && S.frame === Math.round((S.timeLimit - 60) * KSim.FPS) && window.KText) toast = bannerToast(KText.clean(KText.group('REMAIN_1MIN')[0]));   // "1 minute remaining", from FUN_00024xxx: shown when the remaining-frames counter hits 60 s (A93)
     if (MODE === 'extra' && !over) exTick();
     if (!over && S.frame / KSim.FPS >= S.timeLimit) { if (MODE === 'timeattack' || MODE === 'extra') { S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); } else { lost = true; KSnd.stopBgm(); } }   // time attack: running out the clock is how the run ends (sCheckTime), story: failed (A92)
     // prince walk cycle: advances while there is stick input (4 frames per pose, 2 when dashing)
@@ -688,7 +693,7 @@ function collect(name) {
   if (name.startsWith(EXTRA_ID[PACK - 1]) && !c.extra[PACK - 1]) { c.extra[PACK - 1] = 1; msg = KT.clean(KT.group('UNLOCK_EX')[0] || ''); }
   for (const id of ACH_IDS[PACK - 1]) { if (!name.startsWith(id) || c.ach[id]) continue; if (id === 'GUARD' && STAGE_N !== 18) continue;   // index 34 only counts in stage 17 (0-based), as the original does
     c.ach[id] = 1; if (!msg) msg = KT.clean(KT.group('ACHIEVEMENT')[0] || ''); }
-  if (msg) { colSave(c); toast = { t: 4 * KSim.FPS, face: true, text: msg }; }
+  if (msg) { colSave(c); toast = bannerToast(msg); }
 }
 function saveAlbum() { if (!S.won) return;   // every mode counts: the result builder (FUN_00040e20) calls the album update (FUN_000413b4) whatever the mode (A127). Whether a failed Story run counts is not known, so only finished runs are kept
   const c = colLoad(), a = c.alb[STAGE] = c.alb[STAGE] || {}; for (const k in runItems) a[k] = Math.max(a[k] || 0, runItems[k]); colSave(c); }
