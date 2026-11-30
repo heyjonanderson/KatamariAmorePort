@@ -33,7 +33,7 @@ function replan() {
     const sl = Math.max(Math.abs(SUP(S, x + 1, z, g + 3, g + 3) - g) || 0, Math.abs(SUP(S, x, z + 1, g + 3, g + 3) - g) || 0), off = R * Math.sqrt(1 + sl * sl);   // ball centre sits R off a sloped surface, not R above it
     const P = { hit: S.hit, erased: S.erased, pos: [x, g + off, z] }; if (K.hitWalls(P, R, true).length || Math.hypot(P.pos[0] - x, P.pos[2] - z) > 1e-6) { why = 'wall'; return null; }
     { const Q = { hit: S.hit, erased: S.erased, pos: [x, g + off, z] }; K.hitWalls(Q, R * 0.97, 'ceil'); if (Q.ceilHit && !process.env.NOCEIL) { why = 'ceiling2'; return null; } }   // a face looking down within reach (the engine counts those as walls, A143)
-    for (const o of big) { if (o.top <= g + climb) continue; if (Math.abs(o.pos[0] - x) > R + o.maxlen || Math.abs(o.pos[2] - z) > R + o.maxlen) continue; if (K.boxClosest(o, [x, g + R, z]).dist < R * 0.98) { why = 'obj:' + o.n; return null; } }
+    for (const o of big) { if (o.top <= g + Math.max(climb, 0.63 * S.diam)) continue; if (Math.abs(o.pos[0] - x) > R + o.maxlen || Math.abs(o.pos[2] - z) > R + o.maxlen) continue; if (K.boxClosest(o, [x, g + R, z]).dist < R * 0.98) { why = 'obj:' + o.n; return null; } }
     return g;
   };
   const levelClear = (x, z, gy0) => { const P = { hit: S.hit, erased: S.erased, pos: [x, gy0 + R, z] }; return !K.hitWalls(P, R, true).length && Math.hypot(P.pos[0] - x, P.pos[2] - z) < 1e-6; };   // is the ball, held at the height it has now, clear of walls here (it can leave over a ledge)

@@ -26,7 +26,7 @@ Run `python3 serve.py` (or `serve.bat` on Windows) and open the address it print
 - `sim.js`: rules and physics. `game.js`: rendering and HUD. `text.js` and `menu.js`: interface. `audio.js`: sound
 - `tools/`: Python export scripts. `python3 tools/build_all.py APP_FOLDER` rebuilds `data/` from a decrypted app folder. `tools/kparam.json` is the physics table read from the binary
 - `intro.js`, `data/intro.json`: the opening stories, played from the original's script tables (A107). `tools/export_intro.ghidra.py` dumps them from the binary.
-- `tests/`: Node tests. `node tests/bot2.js S001` plays a stage with a path-planning bot, `node tests/climb.js` checks the wall climb, and `node tests/game_smoke.js` checks the game loads
+- `tests/`: Node tests. `node tests/bot2.js S001` plays a stage with a path-planning bot, `node tests/climb.js` checks the wall climb, and `node tests/game_smoke.js` checks the game loads `tests/rest.js` checks the ball does not drift at rest on any start floor and `tests/ramp.js` rolls it up tilted ramps (A171).
 - `SPEC.md`: notes on the data formats
 
 ## Where it stands
