@@ -24,7 +24,7 @@ function title() { show('sTitle'); KSnd.bgm('KD_BGM_00'); $('sTitle').onclick = 
 
 // Pack picker: names are STAGEPACK_TYPE1, blurbs STAGEPACK_DETAIL. Layout is mine (A104)
 function packScreen() {
-  show('sPack'); $('sTitle').onclick = null; KT.setPack(1); $('pkHdr').textContent = KT.group('STAGEPACK_SELECT')[0];
+  KSnd.bgm('KD_BGM_01'); show('sPack'); $('sTitle').onclick = null; KT.setPack(1); $('pkHdr').textContent = KT.group('STAGEPACK_SELECT')[0];
   const ty = KT.group('STAGEPACK_TYPE1'), box = $('pkBtns'); box.innerHTML = '';
   for (let p = 1; p <= 3; p++) {
     const b = document.createElement('div'); b.className = 'btn ' + (p === pack ? 'y' : 'g'); b.style.left = '90px'; b.style.top = (34 + (p - 1) * 78) + 'px'; b.textContent = ty[p - 1];
@@ -35,7 +35,7 @@ function packScreen() {
 }
 
 function modeScreen() {
-  show('sMode'); $('sTitle').onclick = null; KT.setPack(pack); $('mHdr').textContent = KT.group('SELECT_MODE')[0];
+  KSnd.bgm('KD_BGM_01'); show('sMode'); $('sTitle').onclick = null; KT.setPack(pack); $('mHdr').textContent = KT.group('SELECT_MODE')[0];
   const box = $('mBtns'); box.innerHTML = ''; $('mInfo').textContent = '';
   MODES.forEach((m, i) => {
     const b = document.createElement('div'); b.className = 'btn ' + (m.off ? 'g off' : (m.id === mode ? 'y' : 'g')); b.style.left = '170px'; b.style.top = (34 + i * 46) + 'px'; b.textContent = m.name;
@@ -49,7 +49,7 @@ function modeScreen() {
 }
 
 function stageScreen() {
-  show('sStage'); KT.setPack(pack); $('stHdr').textContent = KT.group('PACK_STAGE')[0]; $('stInfo').textContent = '';
+  KSnd.bgm('KD_BGM_01'); show('sStage'); KT.setPack(pack); $('stHdr').textContent = KT.group('PACK_STAGE')[0]; $('stInfo').textContent = '';
   const names = KT.group('STAGE_NAME'), box = $('stTiles'); box.innerHTML = '';
   STAGES().forEach((st, i) => {
     const col = i % 3, row = Math.floor(i / 3), x = 22 + col * 156, y = 44 + row * 118, ax = (i % 2) * 202, ay = [1, 135, 269][Math.floor(i / 2)];   // thumbnails sit 2 across, 3 down in ModSTAG1 (A39; packs 2 and 3 checked against the images, same layout)
@@ -104,12 +104,13 @@ function albScreen(si) {
     plays = plays || {};
     if (!plays[st]) { try { plays[st] = await (await fetch(`data/${st}/play.json?v=39`)).json(); } catch (e) { return; } }
     const info = plays[st].info, rows = box.children;
-    items.forEach(([k], j) => { const i = info[k]; if (!i || !rows[j]) return; const mm = Math.floor(2000 * Math.cbrt(3 * i.boxvol * i.vol_ratio / 0.1 / (4 * Math.PI))), t = document.createElement('span'); t.textContent = ' \u2265 ' + KT.fmtSize(mm / 10); t.style.opacity = '0.7'; rows[j].children[0].appendChild(t); });
+    const byLab = {}; for (const key in info) { const q = info[key], l = q.label || key, m = Math.floor(2000 * Math.cbrt(3 * q.boxvol * q.vol_ratio / 0.1 / (4 * Math.PI))); if (byLab[l] === undefined || m < byLab[l]) byLab[l] = m; }   // the Collection is keyed by the item's label (game.js runItems), not by the model key, so the lookup missed every row (tester 2026-12-09, A173); several models can share a label, the smallest size is shown
+    items.forEach(([k], j) => { const mm = byLab[k]; if (mm === undefined || !rows[j]) return; const t = document.createElement('span'); t.textContent = ' \u2265 ' + KT.fmtSize(mm / 10); t.style.opacity = '0.7'; rows[j].children[0].appendChild(t); });
   })();
   const nAch = Object.keys(col.ach || {}).length;
   $('abName').textContent = names[si] || st; $('abCount').textContent = items.length;
   $('abInfo').textContent = (al[0] || '').replace('\n', ' ') + '\n\n' + nAch + ' achievements  \u00b7  Extra item ' + (col.extra && col.extra[pack - 1] ? 'found' : 'not found');
-  $('abStage').textContent = (names[si] || st) + ' \u25B8'; $('abStage').onclick = () => albScreen((si + 1) % PLAYABLE); $('abBack').onclick = () => { KSnd.bgm('KD_BGM_00'); stageScreen(); };
+  $('abStage').textContent = (names[si] || st) + ' \u25B8'; $('abStage').onclick = () => albScreen((si + 1) % PLAYABLE); $('abBack').onclick = () => { stageScreen(); };
 }
 
 // Opening story: played from the original's script tables by intro.js (data/intro.json, A107). The strings are STORY_DEMO1 to 3 (16, 18 and 16 strings: the last two or so are the lines shown during the ending scroll)
@@ -117,7 +118,7 @@ let intro = null;
 function demo(next) {
   show('sDemo'); KT.setPack(pack);
   const texts = KT.groupN('STORY_DEMO', [0, 16, 18, 16][pack]).map(s => KT.clean(s));
-  const go = () => { if (intro) { intro.stop(); intro = null; } KSnd.bgm('KD_BGM_00'); try { localStorage.setItem(demoKey(), '1'); } catch (e) {} next(); };
+  const go = () => { if (intro) { intro.stop(); intro = null; } try { localStorage.setItem(demoKey(), '1'); } catch (e) {} next(); };
   intro = null; KIntro.play({ pack, canvas: $('dCv'), texts, done: go }).then(p => { intro = p; });
   $('dSkip').onclick = () => { if (intro) intro.skip(); else go(); };
 }
@@ -136,7 +137,7 @@ async function brief(i) {
   else if (mode === 'timeattack') { v.time = KT.fmtTime(tl[3] || 240); const ti = KT.group('TIME_INFO'), tc = KT.group('TIME_INFO_COM'); pages = KT.pages([[ti[i * 2], ti[i * 2 + 1]], tc, [KT.group('START_GAME')[i]], KT.group('START_COM').slice(4, 6)], v); }
   else if (mode === 'exact') { v.size = KT.fmtSize(p.mis.exact_mm / 10); pages = KT.pages([[KT.group('SIZE_INFO')[i]], 'SIZE_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(6, 8)], v); }
   else { const ei = KT.group('ETER_INFO'); pages = KT.pages([[ei[i * 2], ei[i * 2 + 1]], 'ETER_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(8, 10)], v); }
-  show('sKing');
+  KSnd.bgm('KD_BGM_02'); show('sKing');   // the King's stage intro plays BGM2 Fugue #7777 (tester, A173)
   const go = () => { if (dlg) dlg.stop(); location.href = `game.html?stage=${st}&mode=${mode}`; };
   dlg = KT.dialog($('kDlg'), pages, go); $('kSkip').onclick = go;
 }
@@ -144,7 +145,7 @@ async function brief(i) {
 // Extra stages: the mini-game guide text (EXTRA_GUIDE1 to 3) is the briefing, then START (A158)
 async function briefExtra() {
   const st = EXTRA[pack - 1]; KT.setPack(pack); const g = (KT.group('EXTRA_GUIDE')[0] || '').split(/\n　\n/), pages = KT.pages([g]);
-  show('sKing');
+  KSnd.bgm('KD_BGM_02'); show('sKing');
   const go = () => { if (dlg) dlg.stop(); location.href = `game.html?stage=${st}&mode=extra`; };
   dlg = KT.dialog($('kDlg'), pages, go); $('kSkip').onclick = go;
 }

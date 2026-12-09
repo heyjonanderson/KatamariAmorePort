@@ -65,6 +65,7 @@ function loadImage(url) { return new Promise((res, rej) => { const i = new Image
 // Back-face culling (A8, A117): the engine enables GL_CULL_FACE with glFrontFace(GL_CW) (FUN_0000dd90) and the model data agrees: the signed volume of every closed object is negative, i.e. faces are clockwise seen from outside in data axes. The port mirrors x in the projection (P20), so on screen the front faces turn counter-clockwise: default GL front face
 // Optional improvements (default off, the original behaviour stays the default). Saved in the browser; changed from the pause menu.
 const OPT = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) {} return o; })();
+if (OPT.far === undefined) OPT.far = true;   // long draw distance is the default: videos of the original show no distance clipping (A173, P4). The switch turns it off.
 const saveOpt = () => { try { localStorage.setItem('kam_opt', JSON.stringify(OPT)); } catch (e) {} };
 const VIEWWIDE = new URLSearchParams(location.search).get('view') === 'wide' || !!OPT.wide;   // keeps the 3:2 vertical view angle (33 degrees) on wider windows (A135, not the original)
 const CAMSIDE = new URLSearchParams(location.search).get('camside') || '1';   // '2' brings back the two-sided camera ray (A134)
@@ -169,6 +170,7 @@ function restart() {
   S.frame = 0; S.events.length = 0;
   prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; toast = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
   { const tl = play.mis.time_limit_n || [240, 120, 300, 240, 10000, 10000]; S.timeLimit = { story: tl[2], timeattack: tl[3], exact: tl[4], eternal: tl[5], extra: tl[1] }[MODE]; if (!(S.timeLimit < 10000)) S.timeLimit = Infinity; else if (OPT.minute && (MODE === 'story' || MODE === 'timeattack')) S.timeLimit += 60; }   // TIME_LIMIT_1: [par, ?, story, time attack, exact, eternal]; 10000 s means no limit (A90)
+  if (MODE === 'extra' && EXG === 3) S.timeLimit = Infinity;   // Galaga has no time limit; it ends after stage 3 (tester, A173)
   if (MODE === 'exact') S.goal = play.mis.exact_mm / 10;   // MISSION_DATA_EXT: the exact-size target, in mm (A91)
   $('msg').style.display = 'none'; acc = 0;
 }
@@ -352,14 +354,15 @@ function draw(alpha) {
     let off = KSim.tableParams(S).oujiZ; {   // distance behind the ball centre: the speed table's column 17 (f32OujiOffsetZ), not my R + 1.6 (A89)
       const t = KSim.rayHit(S, pos[0], pos[1] - R * 0.5, pos[2], -fx, 0, -fz, off + 1.5); if (t !== null) off = Math.max(R * 0.6, t - 1.5); }   // do not stand inside a wall behind the ball
     const c = Math.cos(yawI), sn = Math.sin(yawI), Ry = [-c,0,-sn, 0,1,0, sn,0,-c];    // rotY(yaw + 180 degrees), like the original's prince matrix (FUN_00025bf4): the model's -z face points along the roll direction (A81)
-    const ppos = [pos[0] - fx * off, pos[1] - R, pos[2] - fz * off];
+    const galFlip = GALCAM && GALROLL();   // Galaga: the camera is rolled 180 degrees, so the prince is turned over and stands on the screen-bottom side of the ball, head up on screen (tester: he was upside down, A173)
+    const ppos = [pos[0] - fx * off, galFlip ? pos[1] + R : pos[1] - R, pos[2] - fz * off];
     if (S.flipT > 0) {   // quick turn (A66, A89): FUN_00026f24 puts him on a straight line over the ball along the heading the hop started with, from z0 behind to z0 in front, peak 2 x diameter high (sin of progress x pi)
       const t = Math.max(0, Math.min(1, 1 - (S.flipT - alpha) / S.flipN)), f0x = Math.sin(S.flipYaw0), f0z = Math.cos(S.flipYaw0), z0 = KSim.tableParams(S).oujiZ;
       ppos[0] = pos[0] + f0x * z0 * (2 * t - 1); ppos[2] = pos[2] + f0z * z0 * (2 * t - 1); ppos[1] += Math.sin(Math.PI * t) * 2 * S.diam; G.princeScr = true;
     }
     // lean into the roll and bob with each step (A63). The model faces -z, so a lean about its x axis tips the head forward
     const moving = S.speed > 0.05, lean = S.dash ? 0.28 : moving ? Math.min(0.1, S.speed * 0.03) : 0, ca = Math.cos(lean), sa = Math.sin(lean);
-    const Rl = KSim.mmul(Ry, [1, 0, 0, 0, ca, -sa, 0, sa, ca]); ppos[1] += moving ? Math.abs(Math.sin((ouji.pat + ouji.t / 4) * Math.PI / 2)) * 0.12 : 0;
+    let Rl = KSim.mmul(Ry, [1, 0, 0, 0, ca, -sa, 0, sa, ca]); if (galFlip) Rl = KSim.mmul(Rl, [-1, 0, 0, 0, -1, 0, 0, 0, 1]); ppos[1] += (moving ? Math.abs(Math.sin((ouji.pat + ouji.t / 4) * Math.PI / 2)) * 0.12 : 0) * (galFlip ? -1 : 1);
     bindGroup(ou); if (m) drawModel(ou, m, M.fromR3(Rl, ppos, 1));
   }
   // ball
@@ -451,7 +454,7 @@ function drawHud() {
   // size number
   const nh = gs * 0.26; if (MODE !== 'exact') { hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 4; drawNum(MODE === 'extra' && EXG === 1 && OPT.pachud ? String(pacRemain()) : fmtDiamHud(S.diam), 10, gs * 0.64, nh, 'NUMW'); hx.restore(); }   // Exact Size: the size is the puzzle, so it is not shown (tester)
   // goal marker text
-  hx.fillStyle = '#fff'; hx.font = '12px system-ui, sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText((MODE === 'extra' ? exHud() : S.targetLabel ? 'catch: ' + S.targetLabel + ' (' + fmtDiam(S.goal) + ')' : MODE === 'exact' ? 'make it ' + fmtDiam(S.goal) : 'goal ' + fmtDiam(S.goal)) + '   ' + S.picked + ' picked', 10, gs * 0.64 + nh + 18); hx.shadowBlur = 0;
+  hx.fillStyle = '#fff'; hx.font = '12px system-ui, sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText((MODE === 'extra' ? exHud() : S.targetLabel ? 'catch: ' + S.targetLabel + ' (' + fmtDiam(S.goal) + ')' : MODE === 'exact' ? 'make it ' + fmtDiam(S.goal) : MODE === 'timeattack' || MODE === 'eternal' ? '' : 'goal ' + fmtDiam(S.goal)) + '   ' + S.picked + ' picked', 10, gs * 0.64 + nh + 18); hx.shadowBlur = 0;
   // timer, as in the original: minutes left in white beside a clock whose needle sweeps once a minute. The last minute turns red and counts seconds (A70)
   const inf = !isFinite(S.timeLimit), el = S.frame / KSim.FPS, left = inf ? el : Math.max(0, S.timeLimit - el), ts = Math.max(64, Math.min(96, Math.min(W, H) * 0.16)), tx = W - ts - 12, ty = 12;
   const lastMin = !inf && left < 60, face = lastMin ? UI.TIMERH : UI.TIMER;
@@ -572,9 +575,23 @@ function hud() {
   drawHud();
   if (S && G.ready) drawFx();
   if (!S) return;
-  if (toast) { const cv = $('hud'), x = cv.getContext('2d'), a = Math.min(1, toast.t / 30, toast.t0 ? (toast.t0 - toast.t) / 30 : 1); x.save(); x.globalAlpha = a; x.font = `bold ${Math.round(cv.height * 0.035)}px sans-serif`; x.textAlign = 'center'; x.shadowColor = '#000c'; x.shadowBlur = 6; x.fillStyle = '#fff'; if (toast.face && UI.KFACE) { const fh = cv.height * 0.2, fw = fh * 64 / 118, fx = cv.width / 2 - Math.max(...toast.text.split('\n').map(l => x.measureText(l).width)) / 2 - fw - 14, fy = cv.height * 0.2 - fh * 0.45, talk = toast.t > 20 && Math.floor(toast.t / 5) % 2 === 0; x.shadowBlur = 0; x.drawImage(UI.KFACE, talk ? 64 : 0, 0, 64, 118, fx, fy, fw, fh); x.shadowBlur = 6; }   // the King's head beside the line, mouth flapping while it is up: the in-game message balloon (FUN_000341a0, face frame from FUN_0003437c, art SYSIMG04, A155)
-    toast.text.split('\n').forEach((ln, k) => x.fillText(ln, cv.width / 2, cv.height * (0.2 + 0.045 * k))); x.restore(); toast.t--; if (toast.t <= 0) toast = null; }
+  if (toast) { drawToast(); toast.t -= last_dt * KSim.FPS; if (toast.t <= 0) toast = null; }   // counted in game time, not per drawn frame, so a 120 Hz screen does not run it twice as fast (A173, P3)
   if ((S.won || lost) && !resShown) showResult();
+}
+
+// The in-game message (FUN_000341a0): at the upper left, the King's head with a small colour field behind it, bobbing up and down. The original's mouth does not move (tester video, A173). Plain messages with no head stay centred.
+function drawToast() {
+  const cv = $('hud'), x = cv.getContext('2d'), a = Math.min(1, toast.t / 30, toast.t0 ? (toast.t0 - toast.t) / 30 : 1), fs = Math.round(cv.height * 0.035);
+  x.save(); x.globalAlpha = a; x.font = `bold ${fs}px sans-serif`; x.shadowColor = '#000c'; x.shadowBlur = 6; x.fillStyle = '#fff';
+  if (toast.face && UI.KFACE) {
+    const fh = cv.height * 0.14, fw = fh * 64 / 118, pad = cv.width * 0.02, fx = pad + cv.width * 0.01, bob = Math.sin((toast.t0 ? toast.t0 - toast.t : 0) * 0.2) * fh * 0.06, fy = cv.height * 0.06 + bob;
+    const tx = fx + fw + pad * 1.5, maxW = Math.max(60, cv.width - tx - pad), lines = [];
+    for (const para of toast.text.split('\n')) { let cur = ''; for (const w of para.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t; } lines.push(cur); }
+    x.shadowBlur = 0; const g = x.createRadialGradient(fx + fw / 2, fy + fh / 2, fh * 0.1, fx + fw / 2, fy + fh / 2, fh * 0.75); g.addColorStop(0, '#ffe08a'); g.addColorStop(0.6, '#ff9ec4cc'); g.addColorStop(1, '#8ad0ff00'); x.fillStyle = g; x.beginPath(); x.arc(fx + fw / 2, fy + fh / 2, fh * 0.75, 0, 7); x.fill();
+    x.drawImage(UI.KFACE, 0, 0, 64, 118, fx, fy, fw, fh); x.shadowBlur = 6; x.fillStyle = '#fff'; x.textAlign = 'left';
+    lines.forEach((ln, k) => x.fillText(ln, tx, cv.height * 0.06 + fh * 0.5 + fs * 0.35 + (k - (lines.length - 1) / 2) * fs * 1.25));
+  } else { x.textAlign = 'center'; toast.text.split('\n').forEach((ln, k) => x.fillText(ln, cv.width / 2, cv.height * (0.2 + 0.045 * k))); }
+  x.restore();
 }
 
 function frame(now) {
@@ -602,7 +619,7 @@ function frame(now) {
       else if (ev.type === 'crush') KSnd.se(S.diam * 10 < 1000 ? 'KD_SE_game_03' : 'KD_SE_game_04');   // reqCrush (FUN_00045cb8): id 9 under 1 m, id 10 from 1 m (A99, A100)
       else if (ev.type === 'crumble') { KSnd.se(S.diam * 10 < 1000 ? 'KD_SE_game_05' : 'KD_SE_game_06'); bang = performance.now(); }   // reqCrumble (FUN_00045cf4): id 11 under 1 m, 12 from 1 m (A99)
       else if (ev.type === 'flip') { KSnd.se('KD_SE_game_13'); burst(10); }   // Jump180 start plays sound id 0x13 = game_13 (FUN_00025e30, A101)
-      else if (ev.type === 'brake') KSnd.se('KD_SE_game_12');
+      else if (ev.type === 'brake') { if (!(MODE === 'extra' && EXG === 3)) KSnd.se('KD_SE_game_12'); }   // no skid sound in Galaga (tester, A173)
       else if (ev.type === 'ibitsu' && (ev.len - 1) / 1.5 >= 0.3) KSnd.se('KD_SE_game_11');   // gYm_SeGameReq_Ibitsu (FUN_00021d94): SND_SE_IBITSU = id 0x11 = game_11 when (lump length - R) / (2.5 R - R) >= _IBITSU_RATE 0.30 as a lump rock starts (A148)
       else if (ev.type === 'splash') KSnd.se('KD_SE_game_29');   // SND_SE_SPLASH = id 28 = game_29: first frame in water while flying (KatamariHit.cppi sReaction, A101, A139)   // SND_SE_BRAKE = id 0x12 = game_12 (FUN_0001ee7c, A101)
       else if (ev.type === 'won') { KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); }   // end of a successful run: the end whistle (id 0x51 = game_20); res_00 comes after the King's end dialog (A94)
@@ -668,7 +685,7 @@ for (const [id, q, label, go] of CONFIRMS) $(id).onclick = () => {
 };
 const syncSet = () => { $('pLight').textContent = 'Lighting: ' + LIGHTS[SET.light][0]; $('pTex').textContent = 'Textures: ' + FILTERS[SET.filter]; };
 const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 cm counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size']];
-function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = label + ': ' + (OPT[k] ? 'on' : 'off (original)'); }
+function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = label + ': ' + (OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : 'off (original)'); }
 for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); if (G.S) { G.S.climbLock = !!OPT.climb; G.S.convMul = OPT.convfast ? 4 : 1; G.S.dashRefill = !!OPT.refill; } };
 $('pLight').onclick = () => { SET.light = (SET.light + 1) % LIGHTS.length; saveSet(); syncSet(); };
 $('pTex').onclick = () => { SET.filter = (SET.filter + 1) % FILTERS.length; saveSet(); applyFilter(); syncSet(); };

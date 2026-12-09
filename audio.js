@@ -2,7 +2,7 @@
 // The context can only start after a tap or key press, so everything waits for the first gesture.
 (function (root) {
   const BASE = 'audio/';
-  let ctx = null, master = null, bgmGain = null, seGain = null, muted = false, started = false, bgmNodes = [], wantBgm = null;
+  let ctx = null, master = null, bgmGain = null, seGain = null, muted = false, started = false, bgmNodes = [], bgmTg = null, wantBgm = null;
   const buf = new Map(), pending = new Map();
   try { muted = localStorage.getItem('kmute') === '1'; } catch (e) { }
   function ensure() {
@@ -18,16 +18,19 @@
       .then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => { buf.set(name, b); return b; }).catch(() => null);
     pending.set(name, p); return p;
   }
-  function stopBgm() { for (const n of bgmNodes) { try { n.stop(); } catch (e) { } } bgmNodes = []; wantBgm = null; }
+  // Cutting a source in the middle of a sample made a short odd tone (tester 2026-12-09, A173): the track gain ramps to zero over 0.15 s and the sources stop after that
+  function dropBgm() { const ns = bgmNodes, tg = bgmTg; bgmNodes = []; bgmTg = null; if (!ns.length) return; if (tg && ctx) { try { const t = ctx.currentTime; tg.gain.cancelScheduledValues(t); tg.gain.setValueAtTime(tg.gain.value, t); tg.gain.linearRampToValueAtTime(0, t + 0.15); } catch (e) { } setTimeout(() => { for (const n of ns) { try { n.stop(); } catch (e) { } } }, 200); } else for (const n of ns) { try { n.stop(); } catch (e) { } } }
+  function stopBgm() { dropBgm(); wantBgm = null; }
   // intro (A) once, then the loop (B), scheduled back to back so there is no gap
   async function bgm(stem) {
+    if (wantBgm === stem && bgmNodes.length) return;   // already playing: do not restart on every screen
     wantBgm = stem; if (!ensure()) return;   // the context can be made and can decode before the first tap (it stays suspended), so the music is ready the moment the tap unlocks it
     let [a, b] = await Promise.all([load(stem + '_A'), load(stem + '_B')]); if (!b) { a = null; b = await load(stem); }   // a plain file loops by itself
     if (!started || wantBgm !== stem || !b) return;
-    for (const n of bgmNodes) { try { n.stop(); } catch (e) { } } bgmNodes = [];
+    dropBgm(); const tg = ctx.createGain(); tg.connect(bgmGain); bgmTg = tg;
     const t0 = ctx.currentTime + 0.05; let t = t0;
-    if (a) { const s = ctx.createBufferSource(); s.buffer = a; s.connect(bgmGain); s.start(t); bgmNodes.push(s); t += a.duration; }
-    const l = ctx.createBufferSource(); l.buffer = b; l.loop = true; l.connect(bgmGain); l.start(t); bgmNodes.push(l);
+    if (a) { const s = ctx.createBufferSource(); s.buffer = a; s.connect(tg); s.start(t); bgmNodes.push(s); t += a.duration; }
+    const l = ctx.createBufferSource(); l.buffer = b; l.loop = true; l.connect(tg); l.start(t); bgmNodes.push(l);
   }
   let lastSe = {};
   async function se(name, vol) {
