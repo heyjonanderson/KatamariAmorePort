@@ -361,8 +361,8 @@ function draw(alpha) {
       ppos[0] = pos[0] + f0x * z0 * (2 * t - 1); ppos[2] = pos[2] + f0z * z0 * (2 * t - 1); ppos[1] += Math.sin(Math.PI * t) * 2 * S.diam; G.princeScr = true;
     }
     // lean into the roll and bob with each step (A63). The model faces -z, so a lean about its x axis tips the head forward
-    const moving = S.speed > 0.05, lean = S.dash ? 0.28 : moving ? Math.min(0.1, S.speed * 0.03) : 0, ca = Math.cos(lean), sa = Math.sin(lean);
-    let Rl = KSim.mmul(Ry, [1, 0, 0, 0, ca, -sa, 0, sa, ca]); if (galFlip) Rl = KSim.mmul(Rl, [-1, 0, 0, 0, -1, 0, 0, 0, 1]); ppos[1] += (moving ? Math.abs(Math.sin((ouji.pat + ouji.t / 4) * Math.PI / 2)) * 0.12 : 0) * (galFlip ? -1 : 1);
+    const moving = S.speed > 0.05, lean = S.dash || (galFlip && moving) ? 0.28 : moving ? Math.min(0.1, S.speed * 0.03) : 0, ca = Math.cos(lean), sa = Math.sin(lean);
+    const gs = galFlip ? -1 : 1, Ml = [1, 0, 0, 0, ca, -sa * gs, 0, sa * gs, ca]; const Rl = galFlip ? KSim.mmul(KSim.mmul(Ry, [-1, 0, 0, 0, -1, 0, 0, 0, 1]), Ml) : KSim.mmul(Ry, Ml);   // Galaga: turn over first, then lean in the prince's own frame so he tips toward the push side ppos[1] += (moving ? Math.abs(Math.sin((ouji.pat + ouji.t / 4) * Math.PI / 2)) * 0.12 : 0) * (galFlip ? -1 : 1);
     bindGroup(ou); if (m) drawModel(ou, m, M.fromR3(Rl, ppos, 1));
   }
   // ball
