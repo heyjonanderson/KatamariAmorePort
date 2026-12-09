@@ -616,6 +616,7 @@
   }
   // Landing bounce (KatamariHit sReflection, airborne branch, A107). The ball's total move this frame (ground move plus gravity) is mirrored off the ground normal and comes back next frame:
   // sideways x 0.95, up x f32Reflection (0.55), all times the speed. Not at all if the flight was under NonReflectFlyTime (5 frames), which also kills small bounces. A hard fall also shakes objects off (power from FlyFallTime)
+  const FALL_GRAV_MAX = 60;   // the engine adds gravity in flight only while s16FlyFallTime < 60 (A131, P8)
   const FLY_MIN = 5, FALL_MIN = 9, FALL_MAX = 70;     // s32NonReflectFlyTime, s32FlyReflectMinTime, s32FlyReflectMaxTime (kparam.json)
   function landingBounce(S, vmax, sup, nrm) {
     if (S.flyT < FLY_MIN && !S.forceReflect) return;                           // ForceReflect (a fast-ray hit) skips the NonReflectFlyTime rule
@@ -767,6 +768,7 @@
   }
 
   function step(S, input) {
+    const pos0 = S.pos.slice();   // P20: where the ball started the frame, for the roll
     S.frame++; S.events.length = 0; moveMonos(S); flyMonos(S); animMonos(S); if (S.crumbleCool > 0) S.crumbleCool--;
     let inp = input.L !== undefined ? input : Object.assign(tank(input.fwd || 0, input.turn || 0), { dash: input.dash, tap: input.tap, flip: input.flip, P: input.fwd ? Math.abs(input.fwd) : undefined });
     const R = radius(S), stepUp = Math.max(0.5 * R, 1.0), climb = Math.max(CLIMB * R, 1.0), tp = tableParams(S);
@@ -942,7 +944,7 @@
           const m = axisAngle([vz / mh, 0, -vx / mh], w); b.rot = mmul(m, b.rot); S.R = mmul(m, S.R);   // mDistortRot = m x mDistortRot, mRot = m x mRot
         }
         const v = mvec(b.rot, [-b.fluidVec[0], -b.fluidVec[1], -b.fluidVec[2]]); S.pos = [b.posi[0] + v[0], b.posi[1] + v[1], b.posi[2] + v[2]]; S.vy = 0; moved = 0;
-      } else { const g = cw.on ? 0 : ballGravity(S); S.vy = cw.on ? 0 : S.vy - g; S.pos[1] += S.vy + (cw.on ? 0 : S.dy); }
+      } else { const g = cw.on || S.fallT >= FALL_GRAV_MAX ? 0 : ballGravity(S); S.vy = cw.on ? 0 : S.vy - g; S.pos[1] += S.vy + (cw.on ? 0 : S.dy); }
       S.dpts = distortPoints(S, R, S.pos, vIn, cw.on);
       const c = rayContacts(S, R, oldP, { stop: false, pts: S.dpts });
       S.lastRay = { c, old: oldP };
@@ -992,6 +994,15 @@
         if (vn < 0) { hitPow = Math.max(hitPow, impactPower(vx0, vz0, nx, nz, vIn, vmax)); vx -= vn * nx; vz -= vn * nz; }
       }
     } else for (const n of hitWalls(S, R, false, cw.on ? 0.05 : undefined)) { if (S.hit.kind && S.noClimbKinds.has(S.hit.kind[n[2]])) noClimb = true; { const T3 = S.hit.tris, o3 = n[2] * 9; meshTop = Math.max(meshTop, T3[o3 + 1], T3[o3 + 4], T3[o3 + 7]); } addWall(n[0], n[1], null); const vn = vx * n[0] + vz * n[1]; if (vn < 0) { hitPow = Math.max(hitPow, impactPower(vx0, vz0, n[0], n[1], vIn, vmax)); vx -= vn * n[0]; vz -= vn * n[1]; } }
+    if (S.ray && S.rayObjs && !S.noObjGuard) for (const o of S.objs) {                 // P6 guard (A175, not from the engine): the rays can miss a thin or low-hit wall (the 18 fixed points leave gaps), and the ball centre then ends up inside a solid object. Push it out of the nearest side face
+      if (o.state !== 'map' || o.catchMm <= S.diam * 10 || Math.hypot(o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]) > R + o.maxlen) continue;
+      const l = mvec(mtr(o.rot), [S.pos[0] - o.pos[0], S.pos[1] - o.pos[1], S.pos[2] - o.pos[2]]);
+      if (l[0] <= o.lo[0] || l[0] >= o.hi[0] || l[2] <= o.lo[2] || l[2] >= o.hi[2] || l[1] <= o.lo[1] || l[1] >= o.hi[1]) continue;
+      const c4 = [[0, l[0] - o.lo[0], o.lo[0] - R * 0.98, -1], [0, o.hi[0] - l[0], o.hi[0] + R * 0.98, 1], [2, l[2] - o.lo[2], o.lo[2] - R * 0.98, -1], [2, o.hi[2] - l[2], o.hi[2] + R * 0.98, 1]].sort((p, q) => p[1] - q[1])[0];
+      const nl = l.slice(); nl[c4[0]] = c4[2]; const w = mvec(o.rot, nl), nn = mvec(o.rot, c4[0] === 0 ? [c4[3], 0, 0] : [0, 0, c4[3]]);
+      S.pos[0] = o.pos[0] + w[0]; S.pos[2] = o.pos[2] + w[2]; const vn = vx * nn[0] + vz * nn[2]; if (vn < 0) { vx -= vn * nn[0]; vz -= vn * nn[2]; }
+      S.objGuard = (S.objGuard || 0) + 1;
+    }
     const crumbled0 = S.crumbled;
     if (hitPow > 0 && !cw.on && !cwWasOn) crumbleHit(S, hitPow, vIn, vmax);   // sMonoCrumble does nothing while climbing
     const wasHold = S.holdIn; holdInWall(S, walls, crumbled0);
@@ -1060,7 +1071,7 @@
     // vertical. Flight bookkeeping is sStatFly: FlyTime counts frames in the air, FlyFallTime the frames moving down
     if (!S.ray) {
       if (S.grounded || cw.on) { S.flyT = 0; S.fallT = 0; } else { S.flyT++; if (S.vy < 0) S.fallT++; }
-      const g = cw.on ? 0 : ballGravity(S); S.vy = cw.on ? 0 : S.vy - g;
+      const g = cw.on || S.fallT >= FALL_GRAV_MAX ? 0 : ballGravity(S); S.vy = cw.on ? 0 : S.vy - g;
       let y = S.pos[1] + S.vy; const sup = supportAt(S, S.pos[0], S.pos[2], y - R + stepW + Math.max(0, -S.vy), y - R + climbW + Math.max(0, -S.vy));
       if (sup !== null && y - R <= sup) {
         if (S.vy < 0 && !S.grounded && !cw.on && !S.reflV && !S.noReflect) landingBounce(S, vmax, sup);   // landing from the air (sReflection, Fly branch, A107)
@@ -1069,7 +1080,11 @@
       S.pos[1] = y; S.grounded = !cw.on && sup !== null && Math.abs(y - R - sup) < 1e-3;
     }
     // roll: the surface moves with the ball, axis = up x motion
-    if (moved > 1e-6) {
+    const dxr = S.pos[0] - pos0[0], dyr = S.pos[1] - pos0[1], dzr = S.pos[2] - pos0[2];
+    if (S.grounded && !cw.on && !S.ib.st && Math.hypot(dxr, dyr, dzr) > Math.max(moved, 1e-6) * 1.02 + 1e-6 && Math.hypot(dxr, dyr, dzr) < 3 * R) {   // P20 (A175): the ground moved the ball (slope, ray correction, wall hold) by more than its own move: the roll follows the real position change, axis = ground normal x motion
+      const gn = S.gNorm || [0, 1, 0], mvv = [dxr, dyr, dzr], dn = mvv[0] * gn[0] + mvv[1] * gn[1] + mvv[2] * gn[2], tv = [mvv[0] - gn[0] * dn, mvv[1] - gn[1] * dn, mvv[2] - gn[2] * dn], tl = Math.hypot(tv[0], tv[1], tv[2]);
+      if (tl > 1e-6) { const ax = [gn[1] * tv[2] - gn[2] * tv[1], gn[2] * tv[0] - gn[0] * tv[2], gn[0] * tv[1] - gn[1] * tv[0]], al = Math.hypot(ax[0], ax[1], ax[2]) || 1; S.R = mmul(axisAngle([ax[0] / al, ax[1] / al, ax[2] / al], tl / R), S.R); }
+    } else if (moved > 1e-6) {
       const axis = norm([mz, 0, -mx]);
       S.R = mmul(axisAngle(axis, moved / R), S.R);   // the contact point must move back relative to the ball's centre: tests/roll.js (A124). The sign was reversed before (tester: rolling backwards)
     }
@@ -1088,7 +1103,7 @@
       if (!S.pickRaw && !engineHit(S, o, v, R)) continue;                   // sCheckHitMono: the engine's pickup test (A29). Pac-Man: returns true at once (MonoHit.cppi, A160)
       const Rt = mtr(S.R), lp = mvec(Rt, v);                                // relative position kept as it was at pickup, no clamping (gYm_MonoHitSetInfo)
       o.state = 'ball'; o.lpos = lp; o.lrot = mmul(Rt, o.rot); o.near = nearIbitsu(S, o); S.attached.push(o); S.picked++; if (S.info[o.n].ibi) S.ibiList.push(o);
-      const add = o.boxvol * o.addRatio * addRatio(S); o.addVol = add; o.crumbleVol = add; if (!o.rotHome) o.rotHome = o.rot; grow(S, add);
+      const add = o.boxvol * o.addRatio * addRatio(S); o.addVol = add; o.crumbleVol = S.keepKinds && S.keepKinds.has(o.n) ? 1e15 : add;   // S.keepKinds: items that never crumble off (Tekken trick items, P10, A175) if (!o.rotHome) o.rotHome = o.rot; grow(S, add);
       S.events.push({ type: 'pickup', name: o.n, add }); if (S.target && o.n === S.target && !S.won) { S.won = true; S.events.push({ type: 'won' }); }
     }
     cullStuck(S, R);

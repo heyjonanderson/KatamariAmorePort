@@ -27,7 +27,7 @@
     const e = m.edges[g.edge], dx = Math.abs(T(nodeX(m, e[1]) - nodeX(m, e[0]))), dz = Math.abs(T(nodeZ(m, e[1]) - nodeZ(m, e[0])));
     const t = dz < dx ? [Math.PI / 2, 3 * Math.PI / 2] : [Math.PI, 0]; return t[g.dir ? 1 : 0];
   }
-  function pose(P, g) { const q = lerp(P.maze, g, g.prog); return { x: q.x, z: q.z, ang: angle(P.maze, g) }; }
+  function pose(P, g) { const q = lerp(P.maze, g, g.prog), a = angle(P.maze, g); return { x: q.x, z: q.z, ang: a, face: a === 0 || a === Math.PI ? a + Math.PI : a }; }   // face: the model angle in the port's world. The port negates z, which turns a model that goes along z round (a turn of pi); a ghost along x already faces right (P11, tests/pacface.js)
   // FUN_00050ef8: at the end of an edge a walking ghost takes a random one of the other edges (at most 4, in table order) that share the node. A dead end turns it round
   function walkNext(P, g) {
     const m = P.maze, node = endNode(m, g), c = [];

@@ -343,7 +343,7 @@ function draw(alpha) {
   { const cw = vp[3] * bpos[0] + vp[7] * bpos[1] + vp[11] * bpos[2] + vp[15]; if (cw > 0.01) G.ballScr = { x: (vp[0] * bpos[0] + vp[4] * bpos[1] + vp[8] * bpos[2] + vp[12]) / cw * 0.5 + 0.5, y: 0.5 - (vp[1] * bpos[0] + vp[5] * bpos[1] + vp[9] * bpos[2] + vp[13]) / cw * 0.5, r: R / cw * 0.5 * h / Math.tan(0.45) / h }; }   // screen position and radius (as a fraction of screen height) for the 2D effects
   // attached objects: world = T(ball) * R * [lrot | lpos]
   const blink = MODE === 'extra' && EXG === 1 && PAC && PAC.blinkOff;   // Pac-Man stunned: ball, prince and models flash, 10 frames on and 10 off (FUN_00050a4c)
-  for (const o of (blink ? [] : S.attached)) {
+  for (const o of (blink || (MODE === 'extra' && EXG === 1) ? [] : S.attached)) {   // Pac-Man eats what it picks up: nothing is drawn on its model (tester, P11)
     const an = S.info[o.n].anim, m = og.mods[an ? an.frames[Math.floor((o.aph || 0) + alpha * an.speed * 3) % an.frames.length] : o.model] || og.mods[o.model]; if (!m) continue;   // stuck monos animate at three times the speed (A59)
     const wr = KSim.mmul(S.R, o.lrot), wp = KSim.mvec(S.R, o.lpos);
     drawModel(og, m, objMat(wr, [bpos[0] + wp[0], bpos[1] + wp[1], bpos[2] + wp[2]]));
@@ -424,13 +424,24 @@ function tekPopup(W, H) {
 // reaches the number the trick needs (8 mushrooms, 8 grapes, 8 beehives, 10 rabbits, 10 fish, 10 boars). Order and icons are the sheet's; the exact position is a guess from the screenshot
 function tekHud(W, H, gs) {
   if (!(MODE === 'extra' && EXG === 2) || !UI.EXTEK) return;
-  const keys = Object.keys(play.info), cnt = [0, 0, 0, 0, 0, 0]; for (const o of S.attached) { const k = TEK_CATS.indexOf(keys.indexOf(o.n)); if (k >= 0) cnt[k]++; }
+  const cnt = EX.tek ? EX.tek.slice() : [0, 0, 0, 0, 0, 0];
   const rh = Math.max(16, gs * 0.17), x0 = 10, y0 = gs * 0.64 + gs * 0.26 + 26, colW = rh * 3.3;
   for (let k = 0; k < 6; k++) {
     const col = k < 3 ? 0 : 1, row = k % 3, x = x0 + col * colW, y = y0 + row * rh * 1.05, ic = TEK_ICON[k], iw = ic[2] - ic[0], ih = ic[3] - ic[1], sc = rh * 0.9 / 40;
     hx.drawImage(UI.EXTEK, ic[0], ic[1], iw, ih, x + (rh * 0.9 - iw * sc) / 2, y + (rh * 0.9 - ih * sc) / 2, iw * sc, ih * sc);
     hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 3; drawNum(String(Math.min(99, cnt[k])).padStart(2, '0'), x + rh * 1.1, y, rh * 0.9, cnt[k] >= TEK_MIN[k] ? 'NUMO' : 'NUMW'); hx.restore();
   }
+}
+// Pac-Man maze map (tester: the original shows the maze map, P11). The art for it was not found, so this draws the walkways from the maze table (north up, the ball facing +z at yaw 0), with the dots, the ghosts and Pac-Man. Position and look are guesses
+function pacMap(W, H, gs) {
+  if (!(MODE === 'extra' && EXG === 1) || !MAZE || !PAC) return;
+  const N = MAZE.nodes, sz = Math.min(150, W * 0.3), pad = 6, sx = (sz - 2 * pad) / 300, x0 = 10, y0 = gs * 0.64 + gs * 0.26 + 52, X = x => x0 + pad + (x + 150) * sx, Z = z => y0 + pad + (150 - z) * sx;
+  hx.save(); hx.globalAlpha = 0.8; hx.fillStyle = '#000b'; hx.fillRect(x0, y0, sz, sz); hx.strokeStyle = '#3aa0ff'; hx.lineWidth = 2; hx.beginPath();
+  for (const e of MAZE.edges) { hx.moveTo(X(N[e[0]][0]), Z(-N[e[0]][1])); hx.lineTo(X(N[e[1]][0]), Z(-N[e[1]][1])); }
+  hx.stroke(); hx.fillStyle = '#ffd890';
+  for (const o of S.objs) if ((o.n === 'COCKIE' || o.n === 'PCOCKIE') && o.state === 'map') hx.fillRect(X(o.pos[0]) - 1, Z(o.pos[2]) - 1, o.n === 'PCOCKIE' ? 4 : 2, o.n === 'PCOCKIE' ? 4 : 2);
+  const cols = ['#ff3030', '#40b0ff', '#ff9a30', '#ff80c0']; PAC.ghosts.forEach((g, i) => { const q = KPac.pose(PAC, g); hx.fillStyle = g.st === 1 ? '#5060ff' : g.st === 2 ? '#fff' : cols[i]; hx.beginPath(); hx.arc(X(q.x), Z(-q.z), 3.5, 0, 7); hx.fill(); });
+  hx.fillStyle = '#ffe800'; hx.beginPath(); hx.arc(X(S.pos[0]), Z(S.pos[2]), 4.5, 0, 7); hx.fill(); hx.restore();
 }
 function galBanner(W, H) {
   const b = typeof EX !== 'undefined' && EX && EX.banner; if (!(MODE === 'extra' && EXG === 3 && b && UI.EXGAL1)) return;
@@ -445,7 +456,7 @@ function drawHud() {
   if (!G.ready || !S) return;
   echoDraw(W, H);
   galBanner(W, H); tekPopup(W, H);
-  const gs = Math.max(120, Math.min(190, Math.min(W, H) * 0.3)); tekHud(W, H, gs);
+  const gs = Math.max(120, Math.min(190, Math.min(W, H) * 0.3)); tekHud(W, H, gs); pacMap(W, H, gs);
   // size gauge (A140, FUN_00031568): the green back gear (GiSIZEB) and the rainbow front gear (GiSIZEF) are both scaled from the screen corner by s = 0.3 + 0.7 * min(1.5, (diameter - start) / (goal - start)), and pulse against each other:
   // back * (1 + 0.05 sin a), front * (1 - 0.05 sin a), where a steps by 45 degrees every 3 frames (24 frame cycle). Which of the two takes the plus sign is my guess (the back one is drawn first); gs is my full size
   const prog = MODE === 'exact' ? 0 : Math.min(1.5, (S.diam - S.startDiam) / Math.max(S.goal - S.startDiam, 1e-6)), gsc = 0.3 + 0.7 * prog, pul = 0.05 * Math.sin(Math.PI / 4 * (Math.floor(S.frame / 3) + 1));
@@ -735,7 +746,8 @@ const TEK_CATS = [4, 8, 12, 13, 18, 22], TEK_MIN = [8, 8, 8, 10, 10, 10];   // t
 const TEK_DOUBLE = [[400, 0, 1], [800, 0, 2], [1000, 1, 2], [1600, 1, 3], [1200, 2, 1], [1600, 2, 3], [2000, 2, 5], [2000, 4, 2], [2400, 5, 2], [3200, 5, 1], [4800, 5, 3], [6400, 5, 4]];
 const TEK_TRIPLE = [[1600, 0, 1, 3], [3200, 0, 2, 1], [4000, 1, 2, 3], [4800, 2, 1, 3], [8000, 4, 2, 1], [9600, 5, 2, 1], [12800, 5, 1, 3]];
 let EX = { score: 0, chain: 0, chainT: -999, dots: 0, hit: false, techs: [] }, MAZE = null, PAC = null, GALD = null, GAL = null;
-function exInit() { EX = { score: 0, chain: 0, chainT: -999, dots: S.objs.filter(o => o.n === 'COCKIE' || o.n === 'PCOCKIE').length, hit: false, techs: [], waka: false, musicAt: -1 }; if (EXG === 1 && MAZE) pacInit(); if (EXG === 3 && GALD) galInit(); }
+function exInit() { if (EXG === 2) { const ks = Object.keys(play.info); S.keepKinds = new Set(TEK_CATS.map(i => ks[i])); }   // Tekken: the six trick items never fall off the ball (tester, P10)
+  EX = { score: 0, chain: 0, chainT: -999, dots: S.objs.filter(o => o.n === 'COCKIE' || o.n === 'PCOCKIE').length, hit: false, techs: [], waka: false, musicAt: -1, tek: [0, 0, 0, 0, 0, 0] }; if (EXG === 1 && MAZE) pacInit(); if (EXG === 3 && GALD) galInit(); }
 function exHud() { return 'score ' + EX.score + (EXG === 1 ? '   dots left ' + pacRemain() : ''); }
 // ---- Pac-Man (FUN_00050a4c per frame before the step, FUN_00050698 after it, FUN_000508c8 at the start) ----
 // The objects are the stage's own list in the binary's order (Pacman::LAYOUT_*): 0..3 ghosts, 4..7 frightened, 8..11 frightened and flashing, 12..15 eyes, 16..20 fruit, 21..24 power pellets, 25..27 the three Pac-Man models
@@ -754,7 +766,7 @@ function pacInit() {
 }
 function pacPlace() {
   const O = S.objs, sh = KPac.shown(PAC);
-  PAC.ghosts.forEach((g, i) => { const q = KPac.pose(PAC, g); for (const j of [i, i + 4, i + 8, i + 12]) { const o = O[j]; if (o.state !== 'map' && o.state !== 'xhid') continue; o.ppos = o.state === 'map' ? o.pos.slice() : null; o.pos[0] = q.x; o.pos[2] = -q.z; o.rot = eulY(q.ang); o.top = o.pos[1] + o.hi[1]; } });
+  PAC.ghosts.forEach((g, i) => { const q = KPac.pose(PAC, g); for (const j of [i, i + 4, i + 8, i + 12]) { const o = O[j]; if (o.state !== 'map' && o.state !== 'xhid') continue; o.ppos = o.state === 'map' ? o.pos.slice() : null; o.pos[0] = q.x; o.pos[2] = -q.z; o.rot = eulY(q.face); o.top = o.pos[1] + o.hi[1]; } });
   for (let j = 0; j < 16; j++) xshow(O[j], sh[j]);
 }
 function pacPlay(n) { if (PAC.mus !== n) { PAC.mus = n; KSnd.bgm(n); } }   // FUN_000454cc: asking for the track that is already loaded changes nothing
@@ -796,14 +808,15 @@ function pacPost() {
 }
 function exPre() { if (EXG === 1 && PAC) pacPre(); if (EXG === 3 && GAL) galPre(); }
 function exPick(name) {
+  if (EXG === 2 && EX.tek) { const k = TEK_CATS.indexOf(Object.keys(play.info).indexOf(name)); if (k >= 0) EX.tek[k]++; }   // cumulative trick item counts (P10: the HUD count never goes down)
   if (EXG === 1 && PAC) {
     const k = KPac.NAMES.indexOf(name); if (k >= 0) PAC.score += KPac.PTS[k];   // FUN_0005054c
     if (name === 'COCKIE') { PAC.cookies++; KSnd.se(EX.waka ? 's12' : 's11'); EX.waka = !EX.waka; }   // FUN_0001446c: ids 0x29 and 0x2a alternate
     else if (k >= 2) KSnd.se('s03');   // fruit: id 0x21
   }
 }
-function tekScore() {   // ExTekken::calcScore
-  const keys = Object.keys(play.info), cnt = [0, 0, 0, 0, 0, 0]; for (const o of S.attached) { const k = TEK_CATS.indexOf(keys.indexOf(o.n)); if (k >= 0) cnt[k]++; }
+function tekScore() {   // ExTekken::calcScore (the original counts the monos attached at the end; the trick items never fall off here, so the pickup counts are the same)
+  const cnt = EX.tek ? EX.tek.slice() : [0, 0, 0, 0, 0, 0];
   const t = []; for (let n = 0; n < 3; n++) { let best = -1, run = 0; for (let i = 0; i < 6; i++) { if (cnt[i] >= run && cnt[i] >= TEK_MIN[i]) { best = i; run = cnt[i]; } } if (best < 0) break; t.push(best); cnt[best] = 0; }
   let sc = 0; for (const k of t) sc += Math.floor(2 ** k * 200);
   const tri = TEK_TRIPLE.find(r => r[1] === t[0] && r[2] === t[1] && r[3] === t[2]);
