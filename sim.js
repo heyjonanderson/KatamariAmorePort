@@ -19,7 +19,7 @@
   const engineCatchMm = i => Math.floor(2000 * Math.cbrt(3 * i.boxvol * i.vol_ratio / KP.getRatio / (4 * Math.PI)));
   const CLIMB = 0.5;                 // PLACEHOLDER (P19, A98): too-big objects whose top is at most CLIMB * radius above the ball's bottom are rolled onto at once, like the step-up. Anything higher is climbed with the engine's wall climb
   // Wall climb (KatamariMain sClimbWall/sClimbWallTop, KatamariHit sCheckClimbWall/sEnableClimbWall/gYm_KatamariDisableClimbWall; constants from the KATA_CLIMB_PARAM struct in the binary, A79, A98)
-  const CW = { angleCos: Math.cos(0.4 * Math.PI / 2), distRatio: 0.7, topTime: 10, maxSpd: 0.95, forbid: 10, accel: 0.1, speedPerDiam: 0.015, camCos: Math.cos(Math.PI / 3) };
+  const CW = { angleCos: Math.cos(0.4 * Math.PI / 2), distRatio: 0.7, topTime: 10, maxSpd: 0.95, forbid: 10, accel: 0.1, speedPerDiam: 0.015, camCos: Math.cos(Math.PI / 3), noHitMax: 2 };   // noHitMax is mine (A177): the engine ends a climb on a frame with no hit at all (one frame of grace); the port's own keep-climbing rule on mesh walls may carry it two frames, not up to the wall's highest vertex
   let GRID = 40;                                                  // set per stage in create: big stages (the ball starts at metres) need bigger cells
 
   // ---- small math ----
@@ -1033,7 +1033,8 @@
         const pa2 = S.yaw + (st.mdir >= 0 ? st.phi : 0), mv = Math.sin(pa2) * cw.norm[0] + Math.cos(pa2) * cw.norm[1];
         if (-mv >= CW.angleCos) ok1 = true;
       }
-      if (!ok1 && (!S.ray || S.climbKeep) && cw.on && !cw.top && walls.length === 0 && dir !== 0 && S.pos[1] - R < cw.wallTop) ok1 = true;   // a sphere rising past a wall loses contact before its bottom clears the top (the engine tests several directions around the ball, so the contact lasts); keep climbing until the bottom is over the top (P19)
+      const hadHit = walls.length > 0 || (S.lastRay && S.lastRay.c && S.lastRay.c.ground.length > 0); cw.noHit = hadHit || !cw.on ? 0 : (cw.noHit || 0) + 1;   // frames of this climb with no ray contact at all
+      if (!ok1 && (!S.ray || (S.climbKeep && cw.noHit <= CW.noHitMax)) && cw.on && !cw.top && walls.length === 0 && dir !== 0 && S.pos[1] - R < cw.wallTop) ok1 = true;   // a sphere rising past a wall loses contact before its bottom clears the top (the engine tests several directions around the ball, so the contact lasts); keep climbing until the bottom is over the top (P19)
       if (ok1 && !cw.on && walls.length === 1) cw.wallTop = walls[0].o ? walls[0].o.top : meshTop;
       if (ok1) { if (!cw.top) cw.eff = 1; cw.forbid = 0; cw.on = true; }
       else cwOff();
