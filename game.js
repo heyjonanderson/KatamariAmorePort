@@ -369,7 +369,7 @@ function draw(alpha) {
   if (blink) return;
   if (MODE === 'extra' && EXG === 1 && PAC && og) {   // Pac-Man: the Pac-Man model (the powered one while the ghosts are blue) takes the place of the ball core, turned the way the camera looks (FUN_00050c74: yaw + pi; size is my guess, A160)
     const nm = PAC.fright > 0 ? 'PACMAN3' : 'PACMAN', pi = S.info[nm], pm = pi && og.mods[pi.model];
-    if (pm) { const R0 = S.startDiam / 2, Rd = R0 + (R - R0) * 0.38, yw = prevYaw + (S.yaw - prevYaw) * alpha; bindGroup(og); drawModel(og, pm, M.fromR3(eulY(yw), bpos, Rd / R0 * (1 + 0.05 * pulse))); return; }
+    if (pm) { const R0 = S.startDiam / 2, Rd = R0 + (R - R0) * 0.38, yw = prevYaw + (S.yaw - prevYaw) * alpha; bindGroup(og); drawModel(og, pm, M.fromR3(eulY(-yw), bpos, Rd / R0 * (1 + 0.05 * pulse))); return; }
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, ball.vbo); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ball.ibo);
   gl.vertexAttribPointer(L.pos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(L.nrm, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(L.uv, 2, gl.FLOAT, false, 32, 24);
@@ -746,7 +746,8 @@ const TEK_CATS = [4, 8, 12, 13, 18, 22], TEK_MIN = [8, 8, 8, 10, 10, 10];   // t
 const TEK_DOUBLE = [[400, 0, 1], [800, 0, 2], [1000, 1, 2], [1600, 1, 3], [1200, 2, 1], [1600, 2, 3], [2000, 2, 5], [2000, 4, 2], [2400, 5, 2], [3200, 5, 1], [4800, 5, 3], [6400, 5, 4]];
 const TEK_TRIPLE = [[1600, 0, 1, 3], [3200, 0, 2, 1], [4000, 1, 2, 3], [4800, 2, 1, 3], [8000, 4, 2, 1], [9600, 5, 2, 1], [12800, 5, 1, 3]];
 let EX = { score: 0, chain: 0, chainT: -999, dots: 0, hit: false, techs: [] }, MAZE = null, PAC = null, GALD = null, GAL = null;
-function exInit() { if (EXG === 2) { const ks = Object.keys(play.info); S.keepKinds = new Set(TEK_CATS.map(i => ks[i])); }   // Tekken: the six trick items never fall off the ball (tester, P10)
+function exInit() { if (EXG === 1) S.noWallCrumble = true;   // Pac-Man: a wall hit never shakes dots off, only a ghost does (testers, 2026-12-09)
+  if (EXG === 2) { const ks = Object.keys(play.info); S.keepKinds = new Set(TEK_CATS.map(i => ks[i])); }   // Tekken: the six trick items never fall off the ball (tester, P10)
   EX = { score: 0, chain: 0, chainT: -999, dots: S.objs.filter(o => o.n === 'COCKIE' || o.n === 'PCOCKIE').length, hit: false, techs: [], waka: false, musicAt: -1, tek: [0, 0, 0, 0, 0, 0] }; if (EXG === 1 && MAZE) pacInit(); if (EXG === 3 && GALD) galInit(); }
 function exHud() { return 'score ' + EX.score + (EXG === 1 ? '   dots left ' + pacRemain() : ''); }
 // ---- Pac-Man (FUN_00050a4c per frame before the step, FUN_00050698 after it, FUN_000508c8 at the start) ----

@@ -1004,7 +1004,7 @@
       S.objGuard = (S.objGuard || 0) + 1;
     }
     const crumbled0 = S.crumbled;
-    if (hitPow > 0 && !cw.on && !cwWasOn) crumbleHit(S, hitPow, vIn, vmax);   // sMonoCrumble does nothing while climbing
+    if (hitPow > 0 && !cw.on && !cwWasOn && !S.noWallCrumble) crumbleHit(S, hitPow, vIn, vmax);   // sMonoCrumble does nothing while climbing
     const wasHold = S.holdIn; holdInWall(S, walls, crumbled0);
     if (S.ray && S.holdIn && S.lastRay) {                                              // sAdjustPosi, HoldInWall: the flat move is taken back (position = old position - correction) and on the first held frame the move becomes the wall normal x 0.05 x top speed (A142)
       const { c, old } = S.lastRay; S.pos[0] = old[0] - c.total[0]; S.pos[2] = old[2] - c.total[2];
@@ -1103,7 +1103,7 @@
       if (!S.pickRaw && !engineHit(S, o, v, R)) continue;                   // sCheckHitMono: the engine's pickup test (A29). Pac-Man: returns true at once (MonoHit.cppi, A160)
       const Rt = mtr(S.R), lp = mvec(Rt, v);                                // relative position kept as it was at pickup, no clamping (gYm_MonoHitSetInfo)
       o.state = 'ball'; o.lpos = lp; o.lrot = mmul(Rt, o.rot); o.near = nearIbitsu(S, o); S.attached.push(o); S.picked++; if (S.info[o.n].ibi) S.ibiList.push(o);
-      const add = o.boxvol * o.addRatio * addRatio(S); o.addVol = add; o.crumbleVol = S.keepKinds && S.keepKinds.has(o.n) ? 1e15 : add;   // S.keepKinds: items that never crumble off (Tekken trick items, P10, A175) if (!o.rotHome) o.rotHome = o.rot; grow(S, add);
+      const add = o.boxvol * o.addRatio * addRatio(S); o.addVol = add; o.crumbleVol = S.keepKinds && S.keepKinds.has(o.n) ? 1e15 : add; if (!o.rotHome) o.rotHome = o.rot; grow(S, add);   // S.keepKinds: items that never crumble off (Tekken trick items, P10, A175)
       S.events.push({ type: 'pickup', name: o.n, add }); if (S.target && o.n === S.target && !S.won) { S.won = true; S.events.push({ type: 'won' }); }
     }
     cullStuck(S, R);
