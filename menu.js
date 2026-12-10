@@ -162,6 +162,7 @@ async function briefExtra() {
 
 (async function () {
   KT.fit($('box')); await KT.load();
+  if (KT.lang === 'ja') { $('tLogo').style.display = 'none'; $('tLogoJa').style.display = 'block'; document.title = '塊魂 モバイル 2'; }
   $('tLang').textContent = KT.LANGS.find(x => x[0] === KT.lang)[1] + ' \u25B8'; $('tLang').onclick = e => { e.stopPropagation(); KT.nextLang(); location.reload(); };
   if (qs.get('screen')) KSnd.bgm('KD_BGM_00'); if (qs.get('screen') === 'pack') packScreen(); else if (qs.get('screen') === 'stage') stageScreen(); else if (qs.get('screen') === 'mode') modeScreen(); else if (qs.get('screen') === 'demo') demo(stageScreen); else logo();
 })();
