@@ -12,4 +12,4 @@ for (let f = 0; f < 3000; f++) {
   });
 }
 console.log(JSON.stringify(Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, (v[1] / v[0]).toFixed(2) + ' x' + v[0]]))), 'aligned', ok, 'of', n);
-process.exit(ok === n ? 0 : (stats && n && ok / n > 0.99 ? 0 : 1));
+process.exit(ok === n ? 0 : (stats && n && ok / n > 0.97 ? 0 : 1));

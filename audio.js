@@ -33,7 +33,9 @@
     const l = ctx.createBufferSource(); l.buffer = b; l.loop = true; l.connect(tg); l.start(t); bgmNodes.push(l);
   }
   let lastSe = {};
+  const JINGLES = new Set(['s00', 'galaga_11', 'galaga_13', 'galaga_20']), pendingSe = [];
   async function se(name, vol) {
+    if (!started && JINGLES.has(name)) { pendingSe.push([name, vol, Date.now()]); return; }   // the stage start jingles are not lost when the first tap comes late (testers 2026-12-04 and 12-07: Pac-Man and Galaga)
     if (!started || !ensure()) return; const now = ctx.currentTime; if (lastSe[name] && now - lastSe[name] < 0.06) return; lastSe[name] = now;
     const b = await load(name); if (!b) return; const s = ctx.createBufferSource(); s.buffer = b;
     if (vol !== undefined && vol !== 1) { const g = ctx.createGain(); g.gain.value = vol; s.connect(g); g.connect(seGain); } else s.connect(seGain); s.start();
@@ -45,7 +47,7 @@
     if (ctx.state !== 'running') { try { const r = ctx.resume(); if (r && r.then) r.then(settle, () => { }); } catch (e) { } try { const b = ctx.createBuffer(1, 1, 22050), n = ctx.createBufferSource(); n.buffer = b; n.connect(ctx.destination); n.start(0); } catch (e) { } }
     settle();
   }
-  function settle() { if (started || !ctx || ctx.state !== 'running') return; started = true; hidePrompt(); if (wantBgm) bgm(wantBgm); }
+  function settle() { if (started || !ctx || ctx.state !== 'running') return; started = true; hidePrompt(); if (wantBgm) bgm(wantBgm); for (const [n, v, t] of pendingSe.splice(0)) if (Date.now() - t < 8000) se(n, v); }
   // iOS Safari only unlocks audio from a touchend or click, and a finger held on the stick never ends. If nothing has unlocked it after a moment, a small button asks for one tap (tester 2026-11-27: Safari music and effects start late)
   let prompt = null, promptTimer = null;
   function hidePrompt() { if (promptTimer) { clearTimeout(promptTimer); promptTimer = null; } if (prompt) { prompt.remove(); prompt = null; } }

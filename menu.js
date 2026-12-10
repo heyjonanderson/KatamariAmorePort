@@ -48,25 +48,35 @@ function modeScreen() {
   $('mBack').onclick = stageScreen;
 }
 
+// Stage unlock order (R2-F3): stage k+1 of a pack opens when Story is cleared on stage k. Testers can open everything with the button on the stage screen or ?unlock=all
+const readOpt = () => { try { return JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) { return {}; } };
+function stageOpen(i) {
+  if (qs.get('unlock') === 'all' || readOpt().openAll) return true;
+  try { const st = STAGES()[i - 1], r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[st] || {}; return !!r.cleared; } catch (e) { return true; }
+}
 function stageScreen() {
   KSnd.bgm('KD_BGM_01'); show('sStage'); KT.setPack(pack); $('stHdr').textContent = KT.group('PACK_STAGE')[0]; $('stInfo').textContent = '';
   const names = KT.group('STAGE_NAME'), box = $('stTiles'); box.innerHTML = '';
   STAGES().forEach((st, i) => {
     const col = i % 3, row = Math.floor(i / 3), x = 22 + col * 156, y = 44 + row * 118, ax = (i % 2) * 202, ay = [1, 135, 269][Math.floor(i / 2)];   // thumbnails sit 2 across, 3 down in ModSTAG1 (A39; packs 2 and 3 checked against the images, same layout)
-    const t = document.createElement('div'); t.className = 'tile' + (i >= PLAYABLE ? ' off' : ''); t.style.left = x + 'px'; t.style.top = y + 'px'; t.style.backgroundImage = `url(ui/MODE/ModSTAG${pack}.png)`; t.style.backgroundPosition = `${-ax * 308 / 512 - 1}px ${-ay * 308 / 512 - 1}px`;
+    const locked = i > 0 && i < PLAYABLE && !stageOpen(i);   // in each pack only stage 1 starts open; the next one opens when Story is cleared on the one before (testers 2026-12-05, from the original)
+    const t = document.createElement('div'); t.className = 'tile' + (i >= PLAYABLE || locked ? ' off' : ''); t.style.left = x + 'px'; t.style.top = y + 'px'; t.style.backgroundImage = `url(ui/MODE/ModSTAG${pack}.png)`; t.style.backgroundPosition = `${-ax * 308 / 512 - 1}px ${-ay * 308 / 512 - 1}px`;
     const l = document.createElement('div'); l.className = 'tlab'; l.style.left = (x - 3) + 'px'; l.style.top = (y + 88) + 'px'; l.textContent = names[i] || st;
     box.appendChild(t); box.appendChild(l);
     { let r = {}; try { r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[st] || {}; } catch (e) {}
       const txt = true ? (r.story ? 'best ' + KT.fmtTime(r.story) : '') : mode === 'exact' ? (r.exactMm !== undefined ? 'best: off by ' + KT.fmtSize(r.exactMm / 10) : '') : (r[mode] ? 'best ' + (r[mode] >= 100 ? (r[mode] / 100).toFixed(2) + ' m' : r[mode].toFixed(1) + ' cm') : '');
       if (txt) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 62) + 'px'; f.style.color = '#8dff8d'; f.textContent = (r.cleared ? '\u2713 ' : '') + txt; box.appendChild(f); } }
     if (i >= PLAYABLE) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'not ported'; box.appendChild(f); }
+    else if (locked) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'locked'; box.appendChild(f); }
     else if (pack > 1) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'untested'; box.appendChild(f); }
     else if (i > 0) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'rough'; box.appendChild(f); }
-    t.onclick = () => { if (i >= PLAYABLE) { $('stInfo').textContent = KT.group('COMING_SOON')[0].replace('\n', ' '); return; } KSnd.se('KD_SE_common_00'); stageIdx = i; modeScreen(); };
+    t.onclick = () => { if (i >= PLAYABLE) { $('stInfo').textContent = KT.group('COMING_SOON')[0].replace('\n', ' '); return; } if (locked) { $('stInfo').textContent = 'Clear Story mode on ' + (names[i - 1] || 'the stage before') + ' to open this stage.'; return; } KSnd.se('KD_SE_common_00'); stageIdx = i; modeScreen(); };
   });
   { const col = (() => { try { return JSON.parse(localStorage.getItem('kam_col') || '{}'); } catch (e) { return {}; } })(), found = !!(col.extra && col.extra[pack - 1]) || qs.get('unlock') === 'extra', b = $('stExtra'), nm = KT.group('STAGE_NAME')[6] || 'Extra Stage'; let r = {}; try { r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[EXTRA[pack - 1]] || {}; } catch (e) {}
     b.textContent = found ? nm + (r.score ? '  (best ' + r.score + ')' : '') : nm + ' (locked)'; b.className = 'small' + (found ? '' : ' off');
     b.onclick = () => { if (!found) { $('stInfo').textContent = 'Find the mini-game item in stage ' + (pack === 1 ? 'two' : pack === 2 ? 'four' : 'five') + ' of this pack.'; return; } KSnd.se('KD_SE_common_00'); briefExtra(); }; }
+  { const b = $('stOpen'), set = () => { b.textContent = readOpt().openAll ? 'All stages open (tap to lock)' : 'Open all stages'; };
+    set(); b.onclick = () => { const o = readOpt(); o.openAll = !o.openAll; try { localStorage.setItem('kam_opt', JSON.stringify(o)); } catch (e) {} stageScreen(); }; }
   $('stBack').onclick = packScreen; $('stPack').onclick = packScreen; $('stDemo').onclick = () => demo(stageScreen); $('stRec').onclick = () => recScreen('story'); $('stAlb').onclick = () => albScreen(0);
 }
 
@@ -75,8 +85,8 @@ function stageScreen() {
 // Exact Size records: the original shows Not Good, Almost or Great (SCORE_SIZE strings 0 to 2) with the miss. GUESS: Great = exact, Almost = inside the stage's tolerance, Not Good = outside it (the result texts SIZE_RES03, 01 and 02 use the same split).
 // Optional (kam_opt perfect): Far-off, Close and Perfect, as the tester suggested
 function exLabel(r) {
-  const o = (() => { try { return JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) { return {}; } })(), g = KT.group('SCORE_SIZE'), k = r.exactMm === 0 ? 2 : r.exactTol !== undefined && r.exactMm <= r.exactTol ? 1 : 0;
-  const txt = o.perfect ? ['Far-off!', 'Close!', 'Perfect!'][k] : (g[k] || '').replace(/!?$/, '!'); return txt + ' ';
+  const o = (() => { try { return JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) { return {}; } })(), g = KT.group('SCORE_SIZE'), k = r.exactMm === 0 || r.exactPerfect ? 2 : r.exactTol !== undefined && r.exactMm <= r.exactTol ? 1 : 0;
+  const txt = o.perfect || r.exactPerfect ? ['Far-off!', 'Close!', 'Perfect!'][k] : (g[k] || '').replace(/!?$/, '!'); return txt + ' ';
 }
 function recScreen(m) {
   show('sRec'); KT.setPack(pack); const names = KT.group('STAGE_NAME'), sc = KT.group('SCORE_CONT'), order = ['story', 'timeattack', 'exact', 'eternal'], mi = Math.max(0, order.indexOf(m));

@@ -207,6 +207,7 @@ const bSnd = document.getElementById('bSnd'); const syncSnd = () => { bSnd.textC
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const PAD_R = 70;   // the old stick modes (?ctl=stick, ?ctl=tank and the keyboard HUD)
 const padR = () => Math.max(40, 32 * window.innerWidth / 480);   // the engine's full push is 32 points on a 480 point wide screen (A121); scaled with the screen width, never under 40 px
+window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') $('bDash').style.display = 'block'; }, true);   // a touch screen on a PC (ROG Ally, tablets with a mouse): the media query says fine pointer, so show the dash button on the first touch (tester 2026-12-02)
 canvas.addEventListener('pointerdown', e => {
   if (e.clientX > window.innerWidth * 0.62 || pads.S) return;
   pads.S = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); G.touched = true;
@@ -523,6 +524,9 @@ function showResult() {
   const endN = S.won ? KT.pages([names[0], names[1]], v).length : 0, pages = KT.pages(names, v);
   const fPage = [].concat(...names.map(n => Array.isArray(n) ? n : KT.group(n))).map(t => /(^|\n)F[1-9]/.test(t)); let res01 = false;   // the F1 line marker sets the dialog's value at +0x18; the result scene plays res_01 once, the first time that value is non-zero (FUN_000419c8, A172)
   $('res').style.display = 'block'; $('rRetry').style.display = $('rMenu').style.display = 'none';
+  { const sc = $('rScore'), ln = []; ln.push('Size  ' + fmtDiam(S.diam));   // the final score on the result screen, as the testers asked (2026-12-01): size, time, and the object total below it. The layout is mine
+    if (MODE === 'exact') ln.push('Goal  ' + fmtDiam(S.goal)); if (MODE === 'extra') ln.push('Score  ' + EX.score); else ln.push('Time  ' + KT.fmtTime(elapsed));
+    if (MODE !== 'extra') ln.push('Objects  ' + S.picked); sc.textContent = ''; for (const t of ln) { const d = document.createElement('div'); d.textContent = t; sc.appendChild(d); } sc.style.display = 'block'; }
   const done = () => { $('rRetry').style.display = $('rMenu').style.display = 'block'; };
   if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (S.won && i === endN) { KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, 2600); } });   // success: res_00 once the end dialog is over (A94)
   failSnd = !S.won; if (failSnd) { KSnd.se('KD_SE_over_01'); (function again() { if (!failSnd) return; setTimeout(() => { if (!failSnd) return; KSnd.se('KD_SE_over_00' + (failN++ % 2 ? '_2' : '')); again(); }, (KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS)) / KSim.FPS * 1000); })(); }   // failure: over_01, then over_00 / over_00_2 alternating every 1 to 5 s (FUN_0003342c, A94)
@@ -732,7 +736,7 @@ function saveRecord() {
   try {
     const rec = JSON.parse(localStorage.getItem('kam_rec') || '{}'), r = rec[STAGE] = rec[STAGE] || {}, el = S.frame / KSim.FPS;
     if (MODE === 'story') { if (S.won && (!r.story || el < r.story)) { r.story = +el.toFixed(1); r.newBest = true; } r.cleared = r.cleared || !!S.won; }
-    else if (MODE === 'exact') { const e = exactErr(); if (r.exactMm === undefined || e < r.exactMm) { r.exactMm = e; r.exactTol = play.mis.exact_tol_mm; r.newBest = true; } }
+    else if (MODE === 'exact') { const e = exactRaw(); if (r.exactMm === undefined || e < r.exactMm) { r.exactMm = e; r.exactTol = play.mis.exact_tol_mm; r.exactPerfect = !!(OPT.perfect && e > 0 && e <= 10); r.newBest = true; } }   // the Records keep the real miss (tester 2026-12-09: the result said 44cm2mm and Records said plus or minus 0); the Perfect label is kept with the record
     else if (MODE === 'extra') { if (!r.score || EX.score > r.score) { r.score = EX.score; r.newBest = true; } }
     else { const k = MODE; if (!r[k] || S.diam > r[k]) { r[k] = +S.diam.toFixed(1); r.newBest = true; } }
     localStorage.setItem('kam_rec', JSON.stringify(rec)); return r.newBest;
@@ -831,7 +835,7 @@ function galInit() {
   S.pickRaw = true; S.noClimbAll = true;
   const ctx = {
     show: (i, on) => xshow(O[i], on),
-    place: (i, x, z, a) => { const o = O[i]; if (o.state !== 'map' && o.state !== 'xhid') return; o.ppos = o.state === 'map' ? o.pos.slice() : null; o.pos[0] = x; o.pos[2] = -z; o.rot = eulY(a); },
+    place: (i, x, z, a) => { const o = O[i]; if (o.state !== 'map' && o.state !== 'xhid') return; o.ppos = o.state === 'map' ? o.pos.slice() : null; o.pos[0] = x; o.pos[2] = -z; o.rot = eulY(-a); },   // eulerView turns the other way from the path angle (the path heading is (sin a, cos a) in world x and z), so ships point along their motion (tester 2026-12-07, A177)
     att: i => O[i].state === 'ball',
     drop: f => galDrop(f),
     // tractor beam (A164): BOSSBEAM[0] is mono 0x7c, the three TRACTOR monos 0x88 to 0x8a, one CAPTAMA (0x8b + beam) hangs behind a boss that carries captured things
@@ -868,7 +872,7 @@ function galDrop(f) {   // FUN_00054618: a shot throws off 20% of what is attach
 // ("Next is Stage 2. Concentrate!"). The port shows entries 7 and 8 over the King screen at the stage hand-over, with the game held, then starts the stage banner
 function kingTalk(idx, done) {
   const KT = window.KText; if (!KT) { done(); return; }
-  talk = true; $('rRetry').style.display = $('rMenu').style.display = 'none'; $('res').style.display = 'block';
+  talk = true; $('rRetry').style.display = $('rMenu').style.display = 'none'; $('res').style.display = 'block'; $('rScore').style.display = 'none';
   const pages = KT.pages([[KT.group('START_GAME')[idx] || '']]);
   if (dlgRes) dlgRes.stop();
   dlgRes = KT.dialog($('rDlg'), pages, () => { dlgRes.stop(); $('res').style.display = 'none'; talk = false; done(); });
@@ -906,4 +910,5 @@ function exTick() {
 
 // ---- exact size mode ----
 // Roll to the target size, then "Stop with this size" in the pause menu (the King's own line asks for it). Target and tolerance come from the stage's MISSION_DATA_EXT (A91).
-function exactErr() { const e = Math.abs(Math.floor(S.diam * 10 + 1e-6) - play.mis.exact_mm); return OPT.perfect && e <= 10 ? 0 : e; }   // whole mm away from the target
+function exactRaw() { return Math.abs(Math.floor(S.diam * 10 + 1e-6) - play.mis.exact_mm); }   // the real miss in whole mm
+function exactErr() { const e = exactRaw(); return OPT.perfect && e <= 10 ? 0 : e; }   // whole mm away from the target; with the Perfect option a miss of 1 cm or less counts as exact for the King's line and the label
