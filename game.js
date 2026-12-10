@@ -384,7 +384,9 @@ function draw(alpha) {
   gl.vertexAttribPointer(L.pos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(L.nrm, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(L.uv, 2, gl.FLOAT, false, 32, 24);
   { const R0 = S.startDiam / 2, Rd = R0 + (R - R0) * 0.38;   // the core is drawn smaller than the physical ball: diameter = start + (d - start) * DispScaleRatio 0.38 (KatamariMain.cppi gYm_KatamariMakeScaleMatrix, drawn with mScaleDisp, A111)
     gl.uniformMatrix4fv(L.model, false, M.fromR3(S.R, bpos, Rd * (1 + 0.05 * pulse))); } gl.uniform1f(L.use, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ball.tex);
+  if (OPT.ballflat) gl.uniform1f(L.flat, 1);   // E7 option: the ball is drawn without lighting, the objects keep the chosen lighting
   gl.drawElements(gl.TRIANGLES, ball.n, gl.UNSIGNED_SHORT, 0);
+  gl.uniform1f(L.flat, 0);
 }
 
 // ---- HUD: original art (GAMEDATA / IMAGE .dat), layout is mine (PLACEHOLDER P16) ----
@@ -707,7 +709,7 @@ for (const [id, q, label, go] of CONFIRMS) $(id).onclick = () => {
   go();
 };
 const syncSet = () => { $('pLight').textContent = 'Lighting: ' + LIGHTS[SET.light][0]; $('pTex').textContent = 'Textures: ' + FILTERS[SET.filter]; };
-const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 cm counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size']];
+const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 cm counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size']];
 function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = label + ': ' + (OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : 'off (original)'); }
 for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); if (G.S) { G.S.climbLock = !!OPT.climb; G.S.convMul = OPT.convfast ? 4 : 1; G.S.dashRefill = !!OPT.refill; } };
 $('pLight').onclick = () => { SET.light = (SET.light + 1) % LIGHTS.length; saveSet(); syncSet(); };
