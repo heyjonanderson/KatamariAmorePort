@@ -769,6 +769,7 @@
 
   function step(S, input) {
     const pos0 = S.pos.slice();   // P20: where the ball started the frame, for the roll
+    const passP0 = S.pos.slice();   // for the pass-through guard at the end of the step (A179)
     S.frame++; S.events.length = 0; moveMonos(S); flyMonos(S); animMonos(S); if (S.crumbleCool > 0) S.crumbleCool--;
     let inp = input.L !== undefined ? input : Object.assign(tank(input.fwd || 0, input.turn || 0), { dash: input.dash, tap: input.tap, flip: input.flip, P: input.fwd ? Math.abs(input.fwd) : undefined });
     const R = radius(S), stepUp = Math.max(0.5 * R, 1.0), climb = Math.max(CLIMB * R, 1.0), tp = tableParams(S);
@@ -1118,6 +1119,10 @@
     if (!S.won && !S.target && !S.noWin && S.diam >= S.goal) { S.won = true; S.events.push({ type: 'won' }); }
     if (S.ray) convergeRay(S, vmax, S.lastRay ? S.lastRay.c.ground : []); else converge(S, R, vmax);
     S.pos[1] += S.lift; S.liftApplied = S.lift;
+    if (S.ray && !S.noPassGuard && S.hit && (S.pos[0] !== passP0[0] || S.pos[2] !== passP0[2])) {   // A179 (not from the engine): the ball centre never crosses a wall polygon inside its face. A crush or hold correction at a wall end could move the ball 20 cm through a wall (South American Ruins at 25 cm, testers 12/9 to 12/12)
+      const h = segHit(S, passP0, S.pos);
+      if (h) { S.pos[0] = passP0[0]; S.pos[1] = passP0[1]; S.pos[2] = passP0[2]; S.v[0] = 0; S.v[1] = 0; S.passFix = (S.passFix || 0) + 1; }
+    }
   }
 
   const API = { crumbleOne, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
