@@ -1040,7 +1040,8 @@
         const pa2 = S.yaw + (st.mdir >= 0 ? st.phi : 0), mv = Math.sin(pa2) * cw.norm[0] + Math.cos(pa2) * cw.norm[1];
         if (-mv >= CW.angleCos) ok1 = true;
       }
-      if (!ok1 && (!S.ray || S.climbKeep) && cw.on && !cw.top && walls.length === 0 && dir !== 0 && S.pos[1] - R < cw.wallTop) ok1 = true;   // a sphere rising past a wall loses contact before its bottom clears the top (the engine tests several directions around the ball, so the contact lasts); keep climbing until the bottom is over the top (P19)
+      if (cw.on && (walls.length > 0 || ok1)) cw.gap = 0;
+      if (!ok1 && (!S.ray || S.climbKeep) && cw.on && !cw.top && walls.length === 0 && dir !== 0 && S.pos[1] - R < cw.wallTop && (cw.gap = (cw.gap || 0) + 1) <= (S.keepMax || 1e9)) ok1 = true;   // a sphere rising past a wall loses contact before its bottom clears the top (the engine tests several directions around the ball, so the contact lasts); keep climbing until the bottom is over the top (P19)
       if (ok1 && !cw.on && walls.length === 1) cw.wallTop = walls[0].o ? walls[0].o.top : meshTop;
       if (ok1) { if (!cw.top) cw.eff = 1; cw.forbid = 0; cw.on = true; }
       else cwOff();
