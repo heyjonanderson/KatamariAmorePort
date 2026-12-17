@@ -694,6 +694,12 @@
     }
   }
   function setVvol(S, v) { if (v === (S.vvol || 0)) return; const r0 = radius(S); S.vvol = v; S.diam = diamFromVol(S.volume + v); if (S.diam > 99900) S.diam = 99900; S.pos[1] += radius(S) - r0; }   // the size is worked out from the real volume plus the virtual one
+  function attachMono(S, o, v) {                              // the pickup itself, also used to force a pickup (the Tekken statue, A180)
+    const Rt = mtr(S.R), lp = mvec(Rt, v);                                // relative position kept as it was at pickup, no clamping (gYm_MonoHitSetInfo)
+    o.state = 'ball'; o.lpos = lp; o.lrot = mmul(Rt, o.rot); o.near = nearIbitsu(S, o); S.attached.push(o); S.picked++; if (S.info[o.n].ibi) S.ibiList.push(o);
+    const add = o.boxvol * o.addRatio * addRatio(S); o.addVol = add; o.crumbleVol = S.keepKinds && S.keepKinds.has(o.n) ? 1e15 : add; if (!o.rotHome) o.rotHome = o.rot; grow(S, add);   // S.keepKinds: items that never crumble off (Tekken trick items, P10, A175)
+    S.events.push({ type: 'pickup', name: o.n, add }); if (S.target && o.n === S.target && !S.won) { S.won = true; S.events.push({ type: 'won' }); }
+  }
   function takeOff(S, i) {                                   // Galaga tractor beam (FUN_00054b48): the object leaves the ball and its volume comes off, but it is not thrown
     const o = S.attached[i]; S.attached.splice(i, 1);
     const k = S.ibiList.indexOf(o); if (k >= 0) S.ibiList.splice(k, 1);
@@ -1102,10 +1108,7 @@
       const v = [o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]];
       if (Math.hypot(v[0], v[1], v[2]) > R + o.maxlen) continue;            // broad phase: ball radius + object bounding radius >= distance (gYm_MonoHitCheck)
       if (!S.pickRaw && !engineHit(S, o, v, R)) continue;                   // sCheckHitMono: the engine's pickup test (A29). Pac-Man: returns true at once (MonoHit.cppi, A160)
-      const Rt = mtr(S.R), lp = mvec(Rt, v);                                // relative position kept as it was at pickup, no clamping (gYm_MonoHitSetInfo)
-      o.state = 'ball'; o.lpos = lp; o.lrot = mmul(Rt, o.rot); o.near = nearIbitsu(S, o); S.attached.push(o); S.picked++; if (S.info[o.n].ibi) S.ibiList.push(o);
-      const add = o.boxvol * o.addRatio * addRatio(S); o.addVol = add; o.crumbleVol = S.keepKinds && S.keepKinds.has(o.n) ? 1e15 : add; if (!o.rotHome) o.rotHome = o.rot; grow(S, add);   // S.keepKinds: items that never crumble off (Tekken trick items, P10, A175)
-      S.events.push({ type: 'pickup', name: o.n, add }); if (S.target && o.n === S.target && !S.won) { S.won = true; S.events.push({ type: 'won' }); }
+      attachMono(S, o, v);
     }
     cullStuck(S, R);
     // object layers (MP_INF): layer 0 is live until the ball reaches its 'until' diameter, then the next area opens (P21: the whole mechanism is inferred)
@@ -1125,6 +1128,6 @@
     }
   }
 
-  const API = { crumbleOne, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
+  const API = { crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KSim = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

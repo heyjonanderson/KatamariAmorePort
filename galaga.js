@@ -215,8 +215,8 @@
       }
       // shots: a diving enemy that is not a boss and is in the window fires at the ball while a shot is free (FUN_0005452c, FUN_00054558)
       if (!locked && !att && !sl.dropped && sl.lives > 0 && ball.diam >= FIRE_DIAM && sl.st === 4 && sl.f65 === 0 && sl.z >= WINDOW[0] && sl.z <= WINDOW[1] && row[6] !== 0) {
-        const b = G.bullets.find(q => !q.on);
-        if (b) { b.on = true; b.x = sl.x; b.z = sl.z; b.tz = BULLET_END_Z; b.tx = sl.x + (ball.x - sl.x) * (BULLET_END_Z - sl.z) / (ball.z - sl.z); ctx.show(b.mono, true); ctx.place(b.mono, b.x, b.z, 0); G.events.push({ t: 'shot' }); }
+        const b = G.bullets.some(q => q.on && q.owner === sl.i) ? null : G.bullets.find(q => !q.on);   // one shot per ship at a time (tester 2026-12-10, A180)
+        if (b) { b.on = true; b.owner = sl.i; b.x = sl.x; b.z = sl.z; b.tz = BULLET_END_Z; b.tx = sl.x + (ball.x - sl.x) * (BULLET_END_Z - sl.z) / (ball.z - sl.z); ctx.show(b.mono, true); ctx.place(b.mono, b.x, b.z, 0); G.events.push({ t: 'shot' }); }
       }
       if (att && !sl.wasAtt && row[6] === 0 && sl.beam >= 0 && sl.beam < 4) { const b = G.beams[sl.beam]; if (b.on) stopBeam(G, b); rescue(G, b, sl.beam); }   // a boss picked up while it holds captured things
       sl.wasAtt = att;

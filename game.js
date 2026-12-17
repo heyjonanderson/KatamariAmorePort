@@ -155,7 +155,7 @@ const cam = { yaw: 0, ready: false, idx: 0, trans: 0, far: 800, back: 20, up: 8,
 const keys = {};
 const pads = { S: null };                    // touch stick: {id, ox, oy, x, y}. One floating stick on the left, like the original (A70)
 let touchDash = false, touchFlip = false, lastPick = null;
-let last_dt = 0.016, acc = 0, last = 0, prevPos = [0,0,0], prevYaw = 0, lost = false, ouji = { pat: 0, t: 0 };
+let last_dt = 0.016, acc = 0, last = 0, prevPos = [0,0,0], prevYaw = 0, lost = false, overN = 0, ouji = { pat: 0, t: 0 };
 const UI = {};                                // HUD images
 
 
@@ -169,7 +169,7 @@ function restart() {
   S = KSim.create(play, Object.assign(MODE === 'story' ? {} : { noTarget: true }, { set: { story: 'S', timeattack: 'T', exact: 'J', eternal: 'E', extra: 'T' }[MODE] || 'S' }, qs.get('catch') ? { catchMode: qs.get('catch') } : {}, qs.get('cull') === 'off' ? { noCull: true } : {}, qs.get('ceil') === 'off' ? { noCeil: true } : {}, qs.get('hit') === 'sphere' ? { ray: false } : {}, { climbLock: !!OPT.climb })); G.S = S; talk = false; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; if (MODE === 'extra') { S.noWin = true; exInit(); } resShown = false; activeCatch = null; pulse = 0; puffs.length = 0; bang = 0; airT = 0; lastPick = null; if (ball) { ball.mult.fill(1); ball.dirty = true; for (let i = 0; i < ball.mult.length; i++) { const o = i * 8; ball.data[o] = ball.data[o + 3]; ball.data[o + 1] = ball.data[o + 4]; ball.data[o + 2] = ball.data[o + 5]; } } if (dlgRes) { dlgRes.stop(); dlgRes = null; } $('res').style.display = 'none';
   for (let i = 0; i < 60; i++) KSim.step(S, { fwd: 0, turn: 0 });   // settle on the floor, same as the bot test
   S.frame = 0; S.events.length = 0;
-  prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; toast = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
+  prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; overN = 0; toast = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
   { const tl = play.mis.time_limit_n || [240, 120, 300, 240, 10000, 10000]; S.timeLimit = { story: tl[2], timeattack: tl[3], exact: tl[4], eternal: tl[5], extra: tl[1] }[MODE]; if (!(S.timeLimit < 10000)) S.timeLimit = Infinity; else if (OPT.minute && (MODE === 'story' || MODE === 'timeattack')) S.timeLimit += 60; }   // TIME_LIMIT_1: [par, ?, story, time attack, exact, eternal]; 10000 s means no limit (A90)
   if (MODE === 'extra' && EXG === 3) S.timeLimit = Infinity;   // Galaga has no time limit; it ends after stage 3 (tester, A173)
   if (MODE === 'exact') S.goal = play.mis.exact_mm / 10;   // MISSION_DATA_EXT: the exact-size target, in mm (A91)
@@ -324,7 +324,7 @@ function draw(alpha) {
   gl.enableVertexAttribArray(L.pos); gl.enableVertexAttribArray(L.nrm); gl.enableVertexAttribArray(L.uv);
   { // see-through cutout (option, off by default): map and loose objects that are nearer the camera than the ball centre fade out in a disc round the ball on screen. The original has no such thing (A167)
     const fy = Math.max(2 * Math.atan(Math.tan(24 * Math.PI / 180) * h / w), VIEWWIDE ? 2 * Math.atan(Math.tan(24 * Math.PI / 180) / 1.5) : 0), cw = vp[3] * pos[0] + vp[7] * pos[1] + vp[11] * pos[2] + vp[15];
-    if (OPT.cutout && !GALCAM && cw > 0.05) gl.uniform4f(L.cut, (vp[0] * pos[0] + vp[4] * pos[1] + vp[8] * pos[2] + vp[12]) / cw, (vp[1] * pos[0] + vp[5] * pos[1] + vp[9] * pos[2] + vp[13]) / cw, Math.min(OPT.cutbig ? 0.85 : 0.6, (OPT.cutbig ? 2.6 : 1.6) * R / (cw * Math.tan(fy / 2))), cw - R * 0.9); else gl.uniform4f(L.cut, 0, 0, 0, 0);
+    if ((OPT.cutout || OPT.cutbig) && !GALCAM && cw > 0.05) gl.uniform4f(L.cut, (vp[0] * pos[0] + vp[4] * pos[1] + vp[8] * pos[2] + vp[12]) / cw, (vp[1] * pos[0] + vp[5] * pos[1] + vp[9] * pos[2] + vp[13]) / cw, Math.min(OPT.cutbig ? 0.85 : 0.6, (OPT.cutbig ? 2.6 : 1.6) * R / (cw * Math.tan(fy / 2))), cw - R * 0.9); else gl.uniform4f(L.cut, 0, 0, 0, 0);
     gl.uniform1f(L.asp, w / h);
   }
   // map
@@ -450,7 +450,7 @@ function pacMap(W, H, gs) {
   hx.save(); hx.globalAlpha = 0.8; hx.fillStyle = '#000b'; hx.fillRect(x0, y0, sz, sz); hx.strokeStyle = '#3aa0ff'; hx.lineWidth = 2; hx.beginPath();
   for (const e of MAZE.edges) { hx.moveTo(X(N[e[0]][0]), Z(-N[e[0]][1])); hx.lineTo(X(N[e[1]][0]), Z(-N[e[1]][1])); }
   hx.stroke(); hx.fillStyle = '#ffd890';
-  for (const o of S.objs) if ((o.n === 'COCKIE' || o.n === 'PCOCKIE') && o.state === 'map') hx.fillRect(X(o.pos[0]) - 1, Z(o.pos[2]) - 1, o.n === 'PCOCKIE' ? 4 : 2, o.n === 'PCOCKIE' ? 4 : 2);
+  for (const o of S.objs) if ((o.n === 'COCKIE' || o.n === 'PCOCKIE') && o.state === 'map' && !o.dropped)   /* thrown-off dots are not drawn on the small map (testers 2026-12-10, A180) */ hx.fillRect(X(o.pos[0]) - 1, Z(o.pos[2]) - 1, o.n === 'PCOCKIE' ? 4 : 2, o.n === 'PCOCKIE' ? 4 : 2);
   const cols = ['#ff3030', '#40b0ff', '#ff9a30', '#ff80c0']; PAC.ghosts.forEach((g, i) => { const q = KPac.pose(PAC, g); hx.fillStyle = g.st === 1 ? '#5060ff' : g.st === 2 ? '#fff' : cols[i]; hx.beginPath(); hx.arc(X(q.x), Z(-q.z), 3.5, 0, 7); hx.fill(); });
   hx.fillStyle = '#ffe800'; hx.beginPath(); hx.arc(X(S.pos[0]), Z(S.pos[2]), 4.5, 0, 7); hx.fill(); hx.restore();
 }
@@ -480,7 +480,7 @@ function drawHud() {
   // timer, as in the original: minutes left in white beside a clock whose needle sweeps once a minute. The last minute turns red and counts seconds (A70)
   const inf = !isFinite(S.timeLimit), el = S.frame / KSim.FPS, left = inf ? el : Math.max(0, S.timeLimit - el), ts = Math.max(64, Math.min(96, Math.min(W, H) * 0.16)), tx = W - ts - 12, ty = 12;
   const lastMin = !inf && left < 60, face = lastMin ? UI.TIMERH : UI.TIMER;
-  const showTimer = MODE !== 'exact' && MODE !== 'eternal';   // no clock in Exact Size and Eternal (tester)
+  const showTimer = MODE !== 'exact' && MODE !== 'eternal' && !(MODE === 'extra' && EXG === 3);   // no clock in Exact Size and Eternal (tester)
   if (face && showTimer) hx.drawImage(face, tx, ty, ts, ts);
   if (showTimer) { const cx = tx + ts / 2, cy = ty + ts / 2, a = (el % 60) / 60 * Math.PI * 2, len = ts * 0.4, sx = Math.sin(a), sy = -Math.cos(a), px = -sy, py = sx, bw = ts * 0.045;
     hx.beginPath(); hx.moveTo(cx + sx * len, cy + sy * len); hx.lineTo(cx + px * bw, cy + py * bw); hx.lineTo(cx - px * bw, cy - py * bw); hx.closePath(); hx.fillStyle = '#fff'; hx.fill();
@@ -630,6 +630,7 @@ function frame(now) {
   while (acc >= stepDt && n < 5) {
     prevPos = S.pos.slice(); prevYaw = S.yaw;
     const over = S.won || lost;
+    if (over && !(MODE === 'extra' && EXG === 2 && (overN = (overN || 0) + 1) <= 90)) { acc -= stepDt; n++; G.frames++; continue; }   // the stage is over (time up, goal cleared, caught): the sim and the timer stop at once (testers 2026-12-10, A180). Kuma keeps 3 s of zero-input rolling so the ball slows and settles after the statue
     if (MODE === 'extra' && !over) exPre();
     KSim.step(S, over ? { L: 0, R: 0 } : MODE === 'extra' && EXG === 3 && GAL ? galInp(inp) : inp); if (MODE === 'extra' && EXG === 3 && GAL) galFix(); camStep();
     let gotPick = false;
@@ -748,7 +749,7 @@ function saveRecord() {
     if (MODE === 'story') { if (S.won && (!r.story || el < r.story)) { r.story = +el.toFixed(1); r.newBest = true; } r.cleared = r.cleared || !!S.won; }
     else if (MODE === 'exact') { const e = exactRaw(); if (r.exactMm === undefined || e < r.exactMm) { r.exactMm = e; r.exactTol = play.mis.exact_tol_mm; r.exactPerfect = !!(OPT.perfect && e > 0 && e <= 10); r.newBest = true; } }   // the Records keep the real miss (tester 2026-12-09: the result said 44cm2mm and Records said plus or minus 0); the Perfect label is kept with the record
     else if (MODE === 'extra') { if (!r.score || EX.score > r.score) { r.score = EX.score; r.newBest = true; } }
-    else { const k = MODE; if (!r[k] || S.diam > r[k]) { r[k] = +S.diam.toFixed(1); r.newBest = true; } }
+    else { const k = MODE; if (!r[k] || S.diam > r[k]) { r[k] = Math.floor(S.diam * 10 + 1e-6) / 10; r.newBest = true; } }
     localStorage.setItem('kam_rec', JSON.stringify(rec)); return r.newBest;
   } catch (e) { return false; }
 }
@@ -792,7 +793,7 @@ function pacTierReset() { PAC.cur = 0; pacTierCall(); }
 function pacDrop() {   // FUN_00050790: 20% of the attached pac-dots come off, 10 points each are taken off the score
   const att = S.objs.filter(o => o.n === 'COCKIE' && o.state === 'ball'); if (!att.length) return;
   const k = KPac.dropCount(att.length); PAC.score -= KPac.PTS[0] * k; let left = k;   // the first one is thrown before the count is tested, so at least one comes off
-  for (const o of att) { o.stopLand = true; KSim.crumbleOne(S, S.attached.indexOf(o), 1.0); KSnd.se('KD_SE_game_05'); if (--left < 1) break; }
+  for (const o of att) { o.stopLand = true; o.dropped = true; KSim.crumbleOne(S, S.attached.indexOf(o), 1.0); KSnd.se('KD_SE_game_05'); if (--left < 1) break; }
 }
 function pacPre() {
   const O = S.objs, P = PAC;
@@ -869,7 +870,7 @@ function galInp(inp) { if (inp.side) S.yaw = inp.side > 0 ? Math.PI / 2 : -Math.
 function galFix() {   // FUN_00055338: x between -70 and 70, z fixed at -60
   S.yaw = 0; if (S.pos[0] > KGal.PLAYER_X) { S.pos[0] = KGal.PLAYER_X; if (S.v[0] > 0) S.v[0] = 0; } else if (S.pos[0] < -KGal.PLAYER_X) { S.pos[0] = -KGal.PLAYER_X; if (S.v[0] < 0) S.v[0] = 0; }
   S.pos[2] = -60; S.v[1] = 0;
-  if (GAL && GAL.lockX !== null) { S.pos[0] = GAL.lockX; S.v[0] = 0; }   // held in the beam at its x
+  if (GAL && GAL.lockX !== null) { const dx = GAL.lockX - S.pos[0]; S.pos[0] += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(Math.abs(dx) * 0.12, 0.4)); S.v[0] = 0; }   // held in the beam at its x: it is drawn in to the beam centre in a few frames instead of jumping there (tester 2026-12-10, 'pushes sideways instead of grabbing'; the speed is a guess, A180)
   if (GAL) { const keys = Object.keys(play.info); const v = KGal.virt(GAL, ty => { const i = play.info[keys[ty - 1]]; return i ? i.boxvol * i.add_ratio : 0; }); KSim.setVvol(S, v * (S.addRows && S.addRows.length ? KSim.interpRows(S.addRows, S.diam, 1) : 1)); }   // virtual volume of the captured enemies (FUN_000533b8 times the add-volume ratio, FUN_0001de50)
 }
 function galScore() { const keys = Object.keys(play.info); return KGal.score(GAL, S.attached.filter(o => o.state === 'ball').map(o => keys.indexOf(o.n) + 1)); }
@@ -912,7 +913,7 @@ function tekSeq() {   // FUN_00032880: state 2 waits for kuma_down (id 46) and 3
   if (i0 === 3) q.p = 60;
 }
 function exTick() {
-  if (EXG === 2 && !EX.hit) { const R = S.diam / 2; for (const o of S.objs) if (o.n === 'HEIHACHI' && o.state === 'map' && Math.hypot(o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]) <= R + o.maxlen) { EX.hit = true; EX.score = tekScore(); EX.seq = { c: 0, st: 2, dur: EX.techs.length ? 31 : 1, i: 0, p: 15, pd: 0 }; KSnd.se('kuma_down'); break; } }   // touching the statue (mono name index 0x1a, MonoHit) sets clearFlag 1 and plays id 46; the run is over when the trick popup (FUN_00032880) reaches clearFlag 4 (A161)
+  if (EXG === 2 && !EX.hit) { const R = S.diam / 2; for (const o of S.objs) if (o.n === 'HEIHACHI' && o.state === 'map' && Math.hypot(o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]) <= R + o.maxlen) { EX.hit = true; EX.score = tekScore(); if (!o.noStatueRoll) { const sv = [o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]]; KSim.attachMono(S, o, sv); } /* the statue is rolled up when it triggers the run's end: it counts and adds its size (testers 2026-12-10, A180) */ EX.seq = { c: 0, st: 2, dur: EX.techs.length ? 31 : 1, i: 0, p: 15, pd: 0 }; KSnd.se('kuma_down'); break; } }   // touching the statue (mono name index 0x1a, MonoHit) sets clearFlag 1 and plays id 46; the run is over when the trick popup (FUN_00032880) reaches clearFlag 4 (A161)
   if (EXG === 2 && EX.seq) tekSeq();
   if (EXG === 3 && GAL) EX.score = galScore();
   if (EXG === 1 && PAC) { pacPost(); if (EX.dots && pacRemain() === 0) { S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); } }   // Game::sCheck1P: no pac-dot or pellet left on the map is a success (GameClear.cppi)
