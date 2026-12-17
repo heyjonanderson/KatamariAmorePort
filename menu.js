@@ -72,10 +72,10 @@ function stageScreen() {
     else if (i > 0) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'rough'; box.appendChild(f); }
     t.onclick = () => { if (i >= PLAYABLE) { $('stInfo').textContent = KT.group('COMING_SOON')[0].replace('\n', ' '); return; } if (locked) { $('stInfo').textContent = 'Clear Story mode on ' + (names[i - 1] || 'the stage before') + ' to open this stage.'; return; } KSnd.se('KD_SE_common_00'); stageIdx = i; modeScreen(); };
   });
-  { const col = (() => { try { return JSON.parse(localStorage.getItem('kam_col') || '{}'); } catch (e) { return {}; } })(), found = !!(col.extra && col.extra[pack - 1]) || qs.get('unlock') === 'extra', b = $('stExtra'), nm = KT.group('STAGE_NAME')[6] || 'Extra Stage'; let r = {}; try { r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[EXTRA[pack - 1]] || {}; } catch (e) {}
+  { const col = (() => { try { return JSON.parse(localStorage.getItem('kam_col') || '{}'); } catch (e) { return {}; } })(), found = !!(col.extra && col.extra[pack - 1]) || qs.get('unlock') === 'extra' || qs.get('unlock') === 'all' || !!readOpt().openAll, b = $('stExtra'), nm = KT.group('STAGE_NAME')[6] || 'Extra Stage'; let r = {}; try { r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[EXTRA[pack - 1]] || {}; } catch (e) {}
     b.textContent = found ? nm + (r.score ? '  (best ' + r.score + ')' : '') : nm + ' (locked)'; b.className = 'small' + (found ? '' : ' off');
     b.onclick = () => { if (!found) { $('stInfo').textContent = 'Find the mini-game item in stage ' + (pack === 1 ? 'two' : pack === 2 ? 'four' : 'five') + ' of this pack.'; return; } KSnd.se('KD_SE_common_00'); briefExtra(); }; }
-  { const b = $('stOpen'), set = () => { b.textContent = readOpt().openAll ? 'All stages open (tap to lock)' : 'Open all stages'; };
+  { const b = $('stOpen'), set = () => { b.textContent = readOpt().openAll ? 'All stages and extras open (tap to lock)' : 'Open all stages and extras'; };
     set(); b.onclick = () => { const o = readOpt(); o.openAll = !o.openAll; try { localStorage.setItem('kam_opt', JSON.stringify(o)); } catch (e) {} stageScreen(); }; }
   $('stBack').onclick = packScreen; $('stPack').onclick = packScreen; $('stDemo').onclick = () => demo(stageScreen); $('stRec').onclick = () => recScreen('story'); $('stAlb').onclick = () => albScreen(0);
 }

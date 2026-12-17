@@ -5,6 +5,8 @@ const $ = id => document.getElementById(id);
 const canvas = $('c');
 const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 const qs = new URLSearchParams(location.search);
+const OFFSW = (qs.get('off') || '').split(',').map(v => v.trim());   // test switches for the white lines on dash (P16): ?off=lines (speed lines), puffs (dust), echo (zoom echo), btn (dash button hidden but still tappable), or all. Not for play
+const OFF = k => OFFSW.includes(k) || OFFSW.includes('all');
 const STAGE = qs.get('stage') || 'S001', MODE = qs.get('mode') || 'story';
 const STAGE_N = parseInt(STAGE.slice(1), 10), PACK = STAGE_N <= 7 ? 1 : STAGE_N <= 14 ? 2 : 3, LOCAL = (STAGE_N - 1) % 7;   // 7 stage slots per pack: the sixth is the mini-game extra (FUN_00041520: pack digit, stage mod 7)   // story: catch the target; timeattack: biggest in the time limit; eternal: no limit
 if (!qs.has('stage') && location.replace) location.replace('menu.html');
@@ -226,6 +228,7 @@ const endPad = e => { if (pads.S && pads.S.id === e.pointerId) pads.S = null; };
 canvas.addEventListener('pointerup', endPad); canvas.addEventListener('pointercancel', endPad);
 $('bRestart').onclick = restartUI; $('bAgain').onclick = restartUI;
 $('bTurn').addEventListener('pointerdown', e => { touchFlip = true; e.stopPropagation(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bTurn').addEventListener(ev, () => { touchFlip = false; });
+if (OFF('btn')) { $('bDash').style.opacity = '0.02'; $('bDash').style.transition = 'none'; }
 $('bDash').addEventListener('pointerdown', e => { touchDash = true; e.stopPropagation(); }); $('bDash').addEventListener('pointerup', () => { touchDash = false; }); $('bDash').addEventListener('pointercancel', () => { touchDash = false; });
 
 // ---- drawing ----
@@ -284,7 +287,7 @@ function camStep() {   // once per sim frame. A new row is picked only when the 
 // Zoom echo when the camera steps out (FUN_00034e58, 34e90, 34f94, called from FUN_00029948 with 0, 3.0 and 30 frames, A108): the frame as it was is kept, and for 30 frames four copies are drawn over the scene.
 // x runs 1 to 3 and y 1 to 0 in equal steps; copy i (4 down to 1) is scaled max(x - i/10, 1) about the centre at alpha 0.25 * y
 const echo = { on: false, want: false, x: 1, y: 1, dx: 0, dy: 0, n: 0, img: null };
-function echoStart() { echo.want = true; echo.on = false; echo.x = 1; echo.y = 1; echo.dx = (3 - 1) / 30; echo.dy = (0 - 1) / 30; echo.n = 30; }
+function echoStart() { if (OFF('echo')) return; echo.want = true; echo.on = false; echo.x = 1; echo.y = 1; echo.dx = (3 - 1) / 30; echo.dy = (0 - 1) / 30; echo.n = 30; }
 function echoCapture() { if (!echo.want) return; echo.want = false; if (!echo.img) echo.img = document.createElement('canvas'); echo.img.width = canvas.width; echo.img.height = canvas.height; try { echo.img.getContext('2d').drawImage(canvas, 0, 0); echo.on = true; } catch (e) {} }
 function echoDraw(W, H) {
   if (!echo.on || !echo.img) return;
@@ -563,7 +566,7 @@ function spawnDust(over) {
 }
 function projPt(x, y, z) { const m = G.vp; if (!m) return null; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < 0.05) return null; return { x: (m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5, y: 0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5, w }; }
 function drawPuffs(W, H, now) {
-  if (!UI.FX3) return;
+  if (!UI.FX3 || OFF('puffs')) return;
   for (let i = puffs.length - 1; i >= 0; i--) {
     const q = puffs[i], age = now - q.t0; if (age >= q.life) { puffs.splice(i, 1); continue; }
     const dt = last_dt || 0.016; q.v[1] -= 0.5 * dt * KSim.radius(S) * 4; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; q.v[0] *= 0.96; q.v[2] *= 0.96;
@@ -584,7 +587,7 @@ const rings = []; let fxDash = 0;
 function drawFx() {
   const sc = G.ballScr, W = hudc.width, H = hudc.height, now = performance.now(), over = S.won || lost;
   fxDash = (S.dash && !over && S.speed > 0.1) ? Math.min(1, fxDash + 0.12) : Math.max(0, fxDash - 0.08);
-  if (fxDash > 0 && UI.FX1) {
+  if (fxDash > 0 && UI.FX1 && !OFF('lines')) {
     hx.save(); hx.globalAlpha = 0.5 * fxDash;
     for (let k = 0; k < 16; k++) {
       const side = k % 2 ? 1 : -1, spread = ((k * 0.6180339) % 1) * 0.26, x = 0.5 + side * (0.26 + spread) , ph = ((now / 260 + k * 0.37) % 1), y = ph * 1.3 - 0.15, len = H * (0.22 + 0.1 * ((k * 0.37) % 1));

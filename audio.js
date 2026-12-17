@@ -8,6 +8,8 @@
   function ensure() {
     if (ctx) return ctx;
     const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return null;
+    // iOS 17+: Web Audio is 'ambient' by default and the ring/silent switch mutes it. 'playback' ignores the switch, like a video does (A185: the player taps Start to opt in, the sound setting still mutes). Older browsers have no audioSession and skip this
+    try { if (root.navigator && root.navigator.audioSession) root.navigator.audioSession.type = 'playback'; } catch (e) { }
     ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
     bgmGain = ctx.createGain(); bgmGain.gain.value = 0.55; bgmGain.connect(master); seGain = ctx.createGain(); seGain.gain.value = 0.9; seGain.connect(master);
     return ctx;
