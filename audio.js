@@ -32,12 +32,15 @@
     if (a) { const s = ctx.createBufferSource(); s.buffer = a; s.connect(tg); s.start(t); bgmNodes.push(s); t += a.duration; }
     const l = ctx.createBufferSource(); l.buffer = b; l.loop = true; l.connect(tg); l.start(t); bgmNodes.push(l);
   }
+  const jingleSrc = new Set();
+  function stopJingles() { for (const n of jingleSrc) { try { n.stop(); } catch (e) { } } jingleSrc.clear(); for (let i = pendingSe.length - 1; i >= 0; i--) if (JINGLES.has(pendingSe[i][0])) pendingSe.splice(i, 1); }
   let lastSe = {};
   const JINGLES = new Set(['s00', 'galaga_11', 'galaga_13', 'galaga_20']), pendingSe = [];
   async function se(name, vol) {
-    if (!started && JINGLES.has(name)) { pendingSe.push([name, vol, Date.now()]); return; }   // the stage start jingles are not lost when the first tap comes late (testers 2026-12-04 and 12-07: Pac-Man and Galaga)
+    if (!started && JINGLES.has(name)) { for (let i = pendingSe.length - 1; i >= 0; i--) if (JINGLES.has(pendingSe[i][0])) pendingSe.splice(i, 1); pendingSe.push([name, vol, Date.now()]); return; }   // one waiting jingle only: restarts before the first tap used to queue one copy each and all of them played at the tap (tester 2026-12-16: the Galaga theme several times at once, A183)   // the stage start jingles are not lost when the first tap comes late (testers 2026-12-04 and 12-07: Pac-Man and Galaga)
     if (!started || !ensure()) return; const now = ctx.currentTime; if (lastSe[name] && now - lastSe[name] < 0.06) return; lastSe[name] = now;
     const b = await load(name); if (!b) return; const s = ctx.createBufferSource(); s.buffer = b;
+    if (JINGLES.has(name)) { stopJingles(); jingleSrc.add(s); s.onended = () => jingleSrc.delete(s); }   // a stage jingle replaces the one still playing, so restarts and new waves never stack them (A183)
     if (vol !== undefined && vol !== 1) { const g = ctx.createGain(); g.gain.value = vol; s.connect(g); g.connect(seGain); } else s.connect(seGain); s.start();
   }
   // iOS Safari only unlocks audio from 'touchend' or 'click' (not touchstart or pointerdown) and can re-suspend or 'interrupt' the context, so every gesture tries to resume it until it reports running,
@@ -64,5 +67,5 @@
   root.addEventListener('pagehide', () => { for (const n of bgmNodes) { try { n.stop(); } catch (e) { } } bgmNodes = []; try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { } started = false; });
   root.addEventListener('pageshow', e => { if (e.persisted) start(); });
   if (root.document) root.document.addEventListener('visibilitychange', () => { if (!root.document.hidden && ctx && ctx.state !== 'running') { started = false; start(); } });
-  root.KSnd = { bgm, stopBgm, se, start, setMuted, isMuted: () => muted, preload: names => { if (ensure()) names.forEach(load); } };
+  root.KSnd = { bgm, stopBgm, stopJingles, se, start, setMuted, isMuted: () => muted, preload: names => { if (ensure()) names.forEach(load); } };
 })(typeof window !== 'undefined' ? window : globalThis);
