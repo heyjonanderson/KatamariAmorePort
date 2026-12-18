@@ -78,6 +78,7 @@ for st in STAGES:
         # layer i opens when the ball reaches the size of record i+1
         by_mode[sn] = [dict(set=recs_[n_][1], until=(recs_[n_+1][0] if n_ + 1 < len(recs_) else -1.0)) for n_ in range(len(recs_))]
     layers = by_mode['PL_STORY']; mis['layers_by_mode'] = dict(S=by_mode['PL_STORY'], T=by_mode.get('PL_TIME_ATTACK', layers), J=by_mode.get('PL_JUST_SIZE', layers), E=by_mode.get('PL_ETERNAL', layers))
+    if 'PL_FREE' in by_mode: mis['layers_by_mode']['F'] = by_mode['PL_FREE']   # stage 1 only: the free (trial) version's own set order, played as Trial Level (A197)
     mis['layers'] = layers
     sp_ch = [x for x in e if x[1] == 'SPLINE']; mis['splines'] = {}
     if sp_ch:
