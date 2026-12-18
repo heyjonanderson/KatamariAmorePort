@@ -31,7 +31,7 @@
   const LANGS = [['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano'], ['es', 'Español'], ['ja', '日本語']];
   let lang = 'en'; try { const l = localStorage.getItem('kl_lang'); if (LANGS.some(x => x[0] === l)) lang = l; } catch (e) {}
   const nextLang = () => { const c = LANGS[(LANGS.findIndex(x => x[0] === lang) + 1) % LANGS.length][0]; try { localStorage.setItem('kl_lang', c); } catch (e) {} return c; };
-  async function load() { T = await (await fetch('data/strings_' + lang + '.json?v=14')).json(); return root.KText; }
+  async function load() { T = await (root.KData ? (await root.KData.ready, root.KData.json('data/strings_' + lang + '.json?v=14')) : (await fetch('data/strings_' + lang + '.json?v=14')).json()); return root.KText; }
   const fmtSize = cm => { const t = Math.floor(cm * 10 + 1e-6), m = Math.floor(t / 1000), c = Math.floor((t % 1000) / 10), mm = t % 10; return m > 0 ? m + 'm' + String(c).padStart(2, '0') + 'cm' + mm + 'mm' : c > 0 ? c + 'cm' + mm + 'mm' : mm + 'mm'; };   // A72
   root.KText = { load, setPack, LANGS, nextLang, get lang() { return lang; }, group, groupN, clean, fill, pages, fmtTime, fmtSize, dialog, fit };
 })(window);

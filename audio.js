@@ -16,7 +16,7 @@
   }
   function load(name) {
     if (buf.has(name)) return Promise.resolve(buf.get(name)); if (pending.has(name)) return pending.get(name);
-    const p = fetch(BASE + name + '.m4a').then(r => r.ok ? r : fetch(BASE + name + '.wav')).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); })   // everything is AAC now (A68); the .wav is only a fallback
+    const D = root.KData, p = (D ? D.ready.then(() => D.buf(BASE + name + '.m4a').catch(() => D.buf(BASE + name + '.wav'))) : fetch(BASE + name + '.m4a').then(r => r.ok ? r : fetch(BASE + name + '.wav')).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }))   // everything is AAC now (A68); the .wav is only a fallback
       .then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => { buf.set(name, b); return b; }).catch(() => null);
     pending.set(name, p); return p;
   }

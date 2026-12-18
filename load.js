@@ -31,6 +31,7 @@
   }
   // fetch with byte progress: onBytes(done, total). Falls back to a plain read when the body cannot be streamed.
   async function fetchBuf(url, onBytes) {
+    if (root.KData && root.KData.has(url)) { const b = await root.KData.buf(url); onBytes && onBytes(b.byteLength, b.byteLength); return b; }
     const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
     const total = +r.headers.get('content-length') || 0;
     if (!r.body || !r.body.getReader || !onBytes) { const b = await r.arrayBuffer(); onBytes && onBytes(b.byteLength, b.byteLength); return b; }

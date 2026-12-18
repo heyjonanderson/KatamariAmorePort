@@ -112,7 +112,7 @@ function albScreen(si) {
   let opt = {}; try { opt = JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) {}
   if (opt.sizeroll && items.length) (async () => {
     plays = plays || {};
-    if (!plays[st]) { try { plays[st] = await (await fetch(`data/${st}/play.json?v=39`)).json(); } catch (e) { return; } }
+    if (!plays[st]) { try { plays[st] = await (window.KData ? (await KData.ready, KData.json(`data/${st}/play.json?v=39`)) : (await fetch(`data/${st}/play.json?v=39`)).json()); } catch (e) { return; } }
     const info = plays[st].info, rows = box.children;
     const byLab = {}; for (const key in info) { const q = info[key], l = q.label || key, m = Math.floor(2000 * Math.cbrt(3 * q.boxvol * q.vol_ratio / 0.1 / (4 * Math.PI))); if (byLab[l] === undefined || m < byLab[l]) byLab[l] = m; }   // the Collection is keyed by the item's label (game.js runItems), not by the model key, so the lookup missed every row (tester 2026-12-09, A173); several models can share a label, the smallest size is shown
     items.forEach(([k], j) => { const mm = byLab[k]; if (mm === undefined || !rows[j]) return; const t = document.createElement('span'); t.textContent = ' \u2265 ' + KT.fmtSize(mm / 10); t.style.opacity = '0.7'; rows[j].children[0].appendChild(t); });

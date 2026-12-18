@@ -10,13 +10,13 @@
   const W = 480, H = 320, BAND = 66, SH = H - BAND, STEP = 1000 / 30;
   let DATA = null;
   const img = {};
-  const loadImg = src => img[src] || (img[src] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
+  const loadImg = src => img[src] || (img[src] = window.KData ? KData.ready.then(() => KData.img(src)).catch(() => null) : new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
   // sound id -> file (the table at 0x89064, A94): 3 game_21, 4 and 5 oujih, 6 to 25 game_00 to game_19, 26 to 29 game_27 to game_30, 81 game_20, 82 and 83 res, 84 to 86 over
   const seName = id => id <= 2 ? 'KD_SE_common_0' + id : id === 3 ? 'KD_SE_game_21' : id <= 5 ? 'KD_SE_oujih_0' + (id - 4) : id <= 25 ? 'KD_SE_game_' + String(id - 6).padStart(2, '0') : id <= 29 ? 'KD_SE_game_' + (id + 1) : id === 81 ? 'KD_SE_game_20' : id <= 83 ? 'KD_SE_res_0' + (id - 82) : id === 84 ? 'KD_SE_over_00' : id === 85 ? 'KD_SE_over_00_2' : id === 86 ? 'KD_SE_over_01' : null;
   const bgmName = id => id <= 2 ? 'KD_BGM_0' + id : id === 3 ? 'BGM_ST00' : id <= 6 ? 'KD_BGM_0' + id : id <= 12 ? 'BGM_ST0' + (id - 6) : 'BGM_ST' + String(id - 5).padStart(2, '0');
 
   async function play(o) {
-    if (!DATA) DATA = await (await fetch('data/intro.json?v=38')).json();
+    if (!DATA) DATA = await (window.KData ? (await KData.ready, KData.json('data/intro.json?v=38')) : (await fetch('data/intro.json?v=38')).json());
     const P = DATA[o.pack], cv = o.canvas, g = cv.getContext('2d'), texts = o.texts;
     const bal = await loadImg('ui/IMAGE/SYSBAL.png'), tint = document.createElement('canvas'); tint.width = W; tint.height = H;
     const sheets = {}; await Promise.all([...new Set(P.sprites.map(s => s[0]))].map(async n => { sheets[n] = await loadImg(`ui/OP${o.pack}/${n}.png`); }));

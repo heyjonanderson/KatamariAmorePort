@@ -62,7 +62,10 @@ const L = { pos: gl.getAttribLocation(P, 'aPos'), nrm: gl.getAttribLocation(P, '
 
 // ---- loading (same data layout as the viewer) ----
 const pow2 = n => (n & (n - 1)) === 0;
-function loadImage(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img ' + url)); i.src = url; }); }
+function loadImage0(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img ' + url)); i.src = url; }); }
+// the one data layer (pack.js): files come from the mounted pack when it has them, from the web otherwise. Without pack.js (tests) it is plain fetch.
+const KD = window.KData || { ready: Promise.resolve(), has: () => false, buf: async u => (await fetch(u)).arrayBuffer(), json: async u => (await fetch(u)).json(), img: loadImage0 };
+const loadImage = KD.img;
 // ---- settings (A67): lighting and texture filtering, kept in localStorage. The original's own values are not in the data, so these are choices, not a copy ----
 // Back-face culling (A8, A117): the engine enables GL_CULL_FACE with glFrontFace(GL_CW) (FUN_0000dd90) and the model data agrees: the signed volume of every closed object is negative, i.e. faces are clockwise seen from outside in data axes. The port mirrors x in the projection (P20), so on screen the front faces turn counter-clockwise: default GL front face
 // Optional improvements (default off, the original behaviour stays the default). Saved in the browser; changed from the pause menu.
@@ -98,12 +101,12 @@ function makeTex(img) {
 }
 const NOLOAD = { step() {}, set() {}, grow() {}, expect() {}, label() {}, end() {} };   // used when load.js is absent (tests)
 async function getBuf(url, task, units) {   // units = how much of the progress bar this file is worth; moves as bytes arrive
-  if (!window.KLoad) return (await fetch(url)).arrayBuffer();
+  if (!window.KLoad || KD.has(url)) return KD.buf(url);
   let sent = 0; const b = await KLoad.fetchBuf(url, (d, t) => { const u = units * d / Math.max(t, 1); task.step(u - sent); sent = u; }); task.step(units - sent); return b;
 }
 async function loadGroup(stage, tag, task) {
   task = task || NOLOAD; const base = `data/${stage}/`;
-  task.grow(5); const man = await (await fetch(`${base}${tag}.json?v=13`)).json(); task.step(1);
+  task.grow(5); const man = await KD.json(`${base}${tag}.json?v=13`); task.step(1);
   const blob = await getBuf(`${base}${tag}.bin?v=13`, task, 4);
   const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, blob, gl.STATIC_DRAW);
   const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, blob, gl.STATIC_DRAW);
@@ -681,7 +684,7 @@ function frame(now) {
 (async function init() {
   const task = window.KLoad ? KLoad.begin('Loading stage', { expect: 8, cover: true }) : NOLOAD;
   try {
-    play = await (await fetch(`data/${STAGE}/play.json?v=39`)).json(); if (MODE === 'extra' && EXG === 1) MAZE = await (await fetch('data/S007/maze.json?v=1')).json(); if (MODE === 'extra' && EXG === 3) GALD = await (await fetch('data/S021/galaga.json?v=2')).json(); task.step(2); if (window.KText && !(window.__noText)) { try { await KText.load(); KText.setPack(PACK); if (KText.lang !== 'en') { const nm = await (await fetch(`data/${STAGE}/names_${KText.lang}.json?v=38`)).json(); for (const k in nm) if (play.info[k]) play.info[k].label = nm[k]; } }   // object names in the chosen language (MONONAME.dat, A95)
+    await KD.ready; play = await KD.json(`data/${STAGE}/play.json?v=39`); if (MODE === 'extra' && EXG === 1) MAZE = await KD.json('data/S007/maze.json?v=1'); if (MODE === 'extra' && EXG === 3) GALD = await KD.json('data/S021/galaga.json?v=2'); task.step(2); if (window.KText && !(window.__noText)) { try { await KText.load(); KText.setPack(PACK); if (KText.lang !== 'en') { const nm = await KD.json(`data/${STAGE}/names_${KText.lang}.json?v=38`); for (const k in nm) if (play.info[k]) play.info[k].label = nm[k]; } }   // object names in the chosen language (MONONAME.dat, A95)
          catch (e) { G.err.push('text ' + e.message); } } task.step(1);
     mg = await loadGroup(STAGE, 'map', task); og = await loadGroup(STAGE, 'obj', task);
     try { const cg = await loadGroup('common', 'core', task); ball = makeBallCore(cg, parseInt(STAGE.slice(1), 10)); } catch (e) { G.err.push('core ' + e); ball = makeBall(); }
