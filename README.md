@@ -35,6 +35,35 @@ Run `python3 serve.py` (or `serve.bat` on Windows) and open the address it print
 
 **Still mine:** parts of the camera wall avoidance (A112), the angle rule for steering (A113), which sound plays while objects act, menu layout and transitions, the intro's text font, and touch controls.
 
+## Settings and presets
+
+The pause menu has a switch for every port change, plus three presets. A first visit starts on Amore. Reset to recommended sets Amore and the original lighting. OG sets Classic and the original lighting. Presets only flip switches, so you can change any one afterwards.
+
+| Switch | What it does | Amore | Classic | Easy |
+|---|---|---|---|---|
+| Extra minute on timed runs | Adds 60 seconds to timed runs. Restart to apply. Runs with it do not count for records. | off | off | on |
+| Repeating object sounds off | Stops sounds that repeat over and over. | off | off | off |
+| Wide view | Keeps the 33 degree vertical angle on wide windows. | phones only | off | phones only |
+| Straight wall climb | Lets you climb a wall without sliding sideways. | on | off | on |
+| Long draw distance | Stops objects being clipped by distance. | on | off | on |
+| See-through cutout | Fades things that block the view of the ball. | off | off | off |
+| Larger see-through cutout | Makes the cutout bigger. | off | off | off |
+| Flat lighting on the ball | Lights the ball flat, objects keep the chosen lighting. | on | off | on |
+| Smoother keyboard steering | Ramps steering up and down and turns faster. | on | off | on |
+| Size to roll up shown | Shows the size you roll up in the Collection. | on | off | on |
+| Objects sink 4x faster | Makes objects sink into the ball four times faster. | off | off | off |
+| Dash meter refills | Refills the dash meter when you stop dashing. | on | off | on |
+| Exact Size perfect counts | Within 1 percent of the goal (1 cm at least) counts as perfect, with Far-off, Close and Perfect labels. | on | off | on |
+| Pac-Man dots left | Shows the dots left instead of the size. | on | off | on |
+| Dash meter never runs out | Removes the dash limit. | off | off | on |
+| Crash keeps objects | Stops a crash shaking objects off the ball. | off | off | on |
+| Combo x3 label | Kuma: any three tricks show the Combo x3 picture. The score is unchanged. | on | off | on |
+| Plain mode text | No goal line in Time Attack and Eternal (a short line instead), no 0 picked in Story. | on | off | on |
+| Pick tag at the bottom left | Moves the last rolled-up object tag from the top right to the bottom left. | on | off | on |
+| Royal Warp | Falling off the map shows the King and a message instead of a plain note. | on | off | on |
+
+Amore is for players who want the changes this port adds. Classic is for players who want the original game as it was. Easy is Amore plus an extra minute, endless dash, and objects that stay on the ball after a crash.
+
 ## Design policy
 
 The original game is the default. Where a tester asks for something the original did not do, it goes in as an optional toggle, off by default, so a run matches the original unless the player opts in. The pause menu has these toggles, saved in the browser:

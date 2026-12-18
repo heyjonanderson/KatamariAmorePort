@@ -75,9 +75,9 @@ if (OPT.wide === undefined) { try { if (matchMedia('(pointer: coarse)').matches 
 const saveOpt = () => { try { localStorage.setItem('kam_opt', JSON.stringify(OPT)); } catch (e) {} };
 // Presets (A195, owner 2026-12-18): Amore is the recommended set (the port's improvements on), Classic is the original unchanged, Easy is Amore plus an extra minute, unlimited dash and no objects shaken off by a crash. Every option stays a switch of its own.
 const PHONE = (() => { try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700; } catch (e) { return false; } })();
-const AMORE = { perfect: 1, refill: 1, ballflat: 1, kbsmooth: 1, climb: 1, sizeroll: 1, pachud: 1, far: 1, wide: PHONE ? 1 : 0 };
+const AMORE = { perfect: 1, refill: 1, ballflat: 1, kbsmooth: 1, climb: 1, sizeroll: 1, pachud: 1, far: 1, wide: PHONE ? 1 : 0, combo3: 1, modetext: 1, pickleft: 1, royalwarp: 1 };
 const PRESETS = { amore: ['Amore (recommended)', AMORE], classic: ['Classic (original)', { far: 0, wide: 0 }], easy: ['Easy', Object.assign({}, AMORE, { minute: 1, dashinf: 1, nocrumble: 1 })] };
-const PKEYS = ['minute', 'quiet', 'wide', 'climb', 'far', 'cutout', 'cutbig', 'ballflat', 'kbsmooth', 'sizeroll', 'convfast', 'refill', 'perfect', 'pachud', 'dashinf', 'nocrumble'];
+const PKEYS = ['minute', 'quiet', 'wide', 'climb', 'far', 'cutout', 'cutbig', 'ballflat', 'kbsmooth', 'sizeroll', 'convfast', 'refill', 'perfect', 'pachud', 'dashinf', 'nocrumble', 'combo3', 'modetext', 'pickleft', 'royalwarp'];
 function applyPreset(name, alsoLook) { const set = PRESETS[name][1]; for (const k of PKEYS) OPT[k] = !!set[k]; if (alsoLook) { SET.light = 0; SET.filter = 0; } }
 const presetNow = () => Object.keys(PRESETS).find(n => PKEYS.every(k => !!OPT[k] === !!PRESETS[n][1][k])) || null;
 try { if (localStorage.getItem('kam_opt') === null) { for (const k of PKEYS) OPT[k] = !!AMORE[k]; saveOpt(); } } catch (e) {}   // first visit: the recommended set
@@ -183,7 +183,7 @@ function restart() {
   S = KSim.create(play, Object.assign(MODE === 'story' ? {} : { noTarget: true }, { set: TRIAL ? 'F' : { story: 'S', timeattack: 'T', exact: 'J', eternal: 'E', extra: 'T' }[MODE] || 'S' }, qs.get('catch') ? { catchMode: qs.get('catch') } : {}, qs.get('cull') === 'off' ? { noCull: true } : {}, qs.get('ceil') === 'off' ? { noCeil: true } : {}, qs.get('hit') === 'sphere' ? { ray: false } : {}, { climbLock: !!OPT.climb })); G.S = S; talk = false; applyOptSim(); if (MODE === 'extra') { S.noWin = true; exInit(); } resShown = false; activeCatch = null; pulse = 0; puffs.length = 0; bang = 0; airT = 0; lastPick = null; if (ball) { ball.mult.fill(1); ball.dirty = true; for (let i = 0; i < ball.mult.length; i++) { const o = i * 8; ball.data[o] = ball.data[o + 3]; ball.data[o + 1] = ball.data[o + 4]; ball.data[o + 2] = ball.data[o + 5]; } } if (dlgRes) { dlgRes.stop(); dlgRes = null; } $('res').style.display = 'none';
   for (let i = 0; i < 60; i++) KSim.step(S, { fwd: 0, turn: 0 });   // settle on the floor, same as the bot test
   S.frame = 0; S.events.length = 0;
-  prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; overN = 0; toast = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
+  prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; overN = 0; toast = null; warp = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
   { const tl = play.mis.time_limit_n || [240, 120, 300, 240, 10000, 10000]; S.timeLimit = { story: tl[2], timeattack: TRIAL ? tl[1] : tl[3], exact: tl[4], eternal: tl[5], extra: tl[1] }[MODE]; if (!(S.timeLimit < 10000)) S.timeLimit = Infinity; else if (OPT.minute && (MODE === 'story' || MODE === 'timeattack')) S.timeLimit += 60; }   // TIME_LIMIT_1: [par, ?, story, time attack, exact, eternal]; 10000 s means no limit (A90)
   if (MODE === 'extra' && EXG === 3) S.timeLimit = Infinity;   // Galaga has no time limit; it ends after stage 3 (tester, A173)
   if (MODE === 'exact') S.goal = play.mis.exact_mm / 10;   // MISSION_DATA_EXT: the exact-size target, in mm (A91)
@@ -443,7 +443,7 @@ function tekPopup(W, H) {
   const q = MODE === 'extra' && EXG === 2 && EX && EX.seq; if (!q || q.st !== 3) return;
   const ja = window.KText && KText.lang === 'ja', img = ja ? UI.EXTEKJ : UI.EXTEK, tab = ja ? TEK_NAME.j : TEK_NAME.e; if (!img) return;
   const t = EX.techs, b = EX.bonus || 0, items = t.length ? t.map(k => ({ r: tab[k], ic: TEK_ICON[k] })) : [{ r: tab[6] }];
-  if (b >= 2) items.push({ r: TEK_COMBO[b] });
+  if (b >= 2) items.push({ r: TEK_COMBO[OPT.combo3 && t.length === 3 ? 3 : b] });   // combo3: any three tricks show the x3 picture, the score stays the binary's
   const shown = Math.min(q.i + 1, items.length), lh = Math.min(H * 0.13, 60), sc = lh / 52, cy0 = H * 0.5 - (items.length - 1) * lh * 0.5, prog = 1 - Math.max(q.p, 0) / 15;
   items.slice(0, shown).forEach((it, k) => {
     const [x0, y0, x1, y1] = it.r, w = (x1 - x0) * sc, h = (y1 - y0) * sc, pop = k === shown - 1 && q.i < items.length ? 1 + 0.5 * (1 - prog) : 1, ic = it.ic, iw = ic ? (ic[2] - ic[0]) * sc : 0, tot = w + (ic ? iw + 10 : 0);
@@ -497,7 +497,7 @@ function drawHud() {
   // size number
   const nh = gs * 0.26; if (MODE !== 'exact') { hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 4; drawNum(MODE === 'extra' && EXG === 1 && OPT.pachud ? String(pacRemain()) : fmtDiamHud(S.diam), 10, gs * 0.64, nh, 'NUMW'); hx.restore(); }   // Exact Size: the size is the puzzle, so it is not shown (tester)
   // goal marker text
-  hx.fillStyle = '#fff'; hx.font = '12px system-ui, sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText((MODE === 'extra' ? exHud() : S.targetLabel ? 'catch: ' + S.targetLabel + ' (' + fmtDiam(S.goal) + ')' : MODE === 'exact' ? 'make it ' + fmtDiam(S.goal) : MODE === 'timeattack' || MODE === 'eternal' ? '' : 'goal ' + fmtDiam(S.goal)) + '   ' + S.picked + ' picked', 10, gs * 0.64 + nh + 18); hx.shadowBlur = 0;
+  hx.fillStyle = '#fff'; hx.font = '12px system-ui, sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText((MODE === 'extra' ? exHud() : S.targetLabel ? 'catch: ' + S.targetLabel + ' (' + fmtDiam(S.goal) + ')' : MODE === 'exact' ? 'make it ' + fmtDiam(S.goal) : MODE === 'timeattack' || MODE === 'eternal' ? (OPT.modetext ? modeTxt() : '') : 'goal ' + fmtDiam(S.goal)) + (OPT.modetext && MODE === 'story' && !S.picked ? '' : '   ' + S.picked + ' picked'), 10, gs * 0.64 + nh + 18); hx.shadowBlur = 0;
   // timer, as in the original: minutes left in white beside a clock whose needle sweeps once a minute. The last minute turns red and counts seconds (A70)
   const inf = !isFinite(S.timeLimit), el = tFrame() / KSim.FPS, left = inf ? el : Math.max(0, S.timeLimit - el), ts = Math.max(64, Math.min(96, Math.min(W, H) * 0.16)), tx = W - ts - 12, ty = 12;
   const lastMin = !inf && left < 60, face = lastMin ? UI.TIMERH : UI.TIMER;
@@ -513,10 +513,10 @@ function drawHud() {
   if (S.dashCool > 0 || S.dashT > 0) { const f = S.dashCool > 0 ? 1 - S.dashCool / 240 : 1 - S.dashT / 240; hx.fillStyle = '#0006'; hx.fillRect(tx, ty + ts + 4, ts, 5); hx.fillStyle = S.dashCool > 0 ? '#888' : '#ffd24a'; hx.fillRect(tx, ty + ts + 4, ts * f, 5); }
   // last thing picked up: round tag with the object drawn in it and its name under it (the icon is the real model, drawn in draw() into iconCv)
   if (lastPick && UI.MONO) {
-    const ms = ts * 0.98, mx = W - ms - 14, my = ty + ts + 16, r = ms * 0.36;
+    const ms = ts * 0.98, L = !!OPT.pickleft, mx = L ? 14 : W - ms - 14, my = L ? H - ms - ms * 0.3 - 14 : ty + ts + 16, r = ms * 0.36;
     hx.drawImage(UI.MONO, mx, my, ms, ms);
     hx.save(); hx.beginPath(); hx.arc(mx + ms / 2, my + ms / 2, r, 0, Math.PI * 2); hx.clip(); hx.drawImage(iconCv, mx + ms / 2 - r, my + ms / 2 - r, r * 2, r * 2); hx.restore();
-    hx.save(); hx.font = `bold ${Math.round(ms * 0.19)}px system-ui, sans-serif`; hx.textAlign = 'right'; hx.fillStyle = '#fff'; hx.shadowColor = '#000'; hx.shadowBlur = 4; hx.fillText(lastPick.label, W - 8, my + ms + ms * 0.2); hx.restore();
+    hx.save(); hx.font = `bold ${Math.round(ms * 0.19)}px system-ui, sans-serif`; hx.textAlign = L ? 'left' : 'right'; hx.fillStyle = '#fff'; hx.shadowColor = '#000'; hx.shadowBlur = 4; hx.fillText(lastPick.label, L ? 8 : W - 8, my + ms + ms * 0.2); hx.restore();
   }
   // prince in the bottom right corner over the earth, like the original (GiOUJI frames: walk cycle, leaning when dashing)
   if (UI.EARTH && UI.OUJI) {
@@ -539,7 +539,7 @@ function drawHud() {
 G.setToast = t => { toast = t; };   // test hook
 // The in-game banner (FUN_00034418): 30 frames fade in (1/30 per frame), then the dialog engine types the text at one character per frame (FUN_0003fa9c state 5) and, with the end marker set, finishes on the next frame (state 6 to 7), then 30 frames fade out. No fixed hold: 60 + characters + 2 frames (A172).
 const bannerToast = text => { const n = 60 + text.replace(/\n/g, '').length + 2; return { t: n, t0: n, face: true, text }; };
-let toast = null, resShown = false, dlgRes = null, failSnd = false, failN = 0;
+let warp = null, toast = null, resShown = false, dlgRes = null, failSnd = false, failN = 0;
 
 // End of a run: the King comments in his own words (STRING.dat). The rules below are the original's own (FUN_00041520, A92)
 function showResult() {
@@ -621,8 +621,31 @@ function hud() {
   drawHud();
   if (S && G.ready) drawFx();
   if (!S) return;
+  if (warp) drawWarp();
   if (toast) { drawToast(); toast.t -= last_dt * KSim.FPS; if (toast.t <= 0) toast = null; }   // counted in game time, not per drawn frame, so a 120 Hz screen does not run it twice as fast (A173, P3)
   if ((S.won || lost) && !resShown) showResult();
+}
+
+// Royal Warp (the Amore preset, Nonny's idea from Katamari Damacy REROLL): when the ball falls out of the map the screen goes dark with the King's head and a title, then the ball is back and the King's head sits above it with a dark speech bubble that types out a line. The wording is mine
+const WARPTXT = { en: { title: 'Sending you back to the map...', lines: ['Whoa! Hold on tight!', 'You rolled right off the edge. Back on the ground you go.'] } };
+function drawWarp() {
+  const cv = $('hud'), x = cv.getContext('2d'), W = cv.width, H = cv.height, tx = WARPTXT[(window.KText && KText.lang) || 'en'] || WARPTXT.en, k = last_dt * KSim.FPS;
+  warp.t += k; const fh = H * 0.2, fw = fh * 64 / 118, line = tx.lines.join('\n');
+  if (warp.ph === 1) {
+    const a = Math.min(1, warp.t / 12, (54 - warp.t) / 12 + 0.0); x.save(); x.globalAlpha = Math.max(0, Math.min(1, a)); x.fillStyle = '#05030f'; x.fillRect(0, 0, W, H);
+    if (UI.KFACE) x.drawImage(UI.KFACE, 0, 0, 64, 118, W / 2 - fw / 2, H * 0.28 + Math.sin(warp.t * 0.2) * fh * 0.04, fw, fh);
+    const fs = Math.round(H * 0.045); x.font = `bold ${fs}px sans-serif`; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText(tx.title.slice(0, Math.floor(warp.t / 1.2)), W / 2, H * 0.28 + fh + fs * 1.6); x.restore();
+    if (warp.t >= 54) { warp.ph = 2; warp.t = 0; }
+    return;
+  }
+  const typed = Math.floor(warp.t / 1.5), total = line.length, fs = Math.round(H * 0.04), bw = Math.min(W * 0.8, 520), bh = fs * 4.4, bx = W / 2 - bw / 2, by = H * 0.56, a = Math.min(1, (total * 1.5 + 90 - warp.t) / 20);
+  if (a <= 0) { warp = null; return; }
+  x.save(); x.globalAlpha = a; if (UI.KFACE) x.drawImage(UI.KFACE, 0, 0, 64, 118, W / 2 - fw * 0.35, by - fh * 0.9, fw * 0.7, fh * 0.9 * 0.999 + 0);
+  x.fillStyle = '#140a2acc'; x.strokeStyle = '#ffd24a'; x.lineWidth = 2; x.beginPath(); x.roundRect(bx, by, bw, bh, 14); x.fill(); x.stroke();
+  x.font = `bold ${fs}px sans-serif`; x.textAlign = 'left'; x.fillStyle = '#fff'; const shown = line.slice(0, typed); let row = 0, cur = '';
+  const words = shown.split(/(\n)/); const maxW = bw - 28, rows = [];
+  for (const part of words) { if (part === '\n') { rows.push(cur); cur = ''; continue; } for (const w of part.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > maxW) { rows.push(cur); cur = w; } else cur = t; } }
+  rows.push(cur); rows.forEach((ln, i) => x.fillText(ln, bx + 14, by + fs * 1.4 + i * fs * 1.25)); x.restore();
 }
 
 // The in-game message (FUN_000341a0): at the upper left, the King's head with a small colour field behind it, bobbing up and down. The original's mouth does not move (tester video, A173). Plain messages with no head stay centred.
@@ -652,6 +675,7 @@ function frame(now) {
   while (acc >= stepDt && n < 5) {
     prevPos = S.pos.slice(); prevYaw = S.yaw;
     const over = S.won || lost;
+    if (warp && warp.ph === 1) { acc -= stepDt; n++; continue; }   // Royal Warp: the world stands still while the screen is dark
     if (over && !(MODE === 'extra' && EXG === 2 && (overN = (overN || 0) + 1) <= 90)) { acc -= stepDt; n++; G.frames++; continue; }   // the stage is over (time up, goal cleared, caught): the sim and the timer stop at once (testers 2026-12-10, A180). Kuma keeps 3 s of zero-input rolling so the ball slows and settles after the statue
     if (MODE === 'extra' && !over) exPre();
     KSim.step(S, over || (EXG === 2 && EX.hit) ? { L: 0, R: 0 } : MODE === 'extra' && EXG === 3 && GAL ? galInp(inp) : inp); if (MODE === 'extra' && EXG === 3 && GAL) galFix(); camStep();
@@ -674,7 +698,7 @@ function frame(now) {
     }
     if (gotPick && !(MODE === 'extra' && EXG === 1)) KSnd.se(MODE === 'extra' && EXG === 2 ? 'kuma_dm_s_0' + (1 + Math.floor(Math.random() * 3)) : 'KD_SE_game_0' + Math.floor(Math.random() * 3));   // Pac-Man has its own pick-up sounds (FUN_0001446c); Tekken picks one of ids 53 to 55 (MonoHit.cppi SND_SE_TEKKEN07 to 09)   // MonoHit: when anything was picked up this frame, one of SND_SE_CATCH0..2 (ids 6 to 8 = game_00 to game_02) at random (A99)
     if (activeCatch && !over && S.frame >= activeCatch.next) { if (activeCatch.se) KSnd.se('KD2_SE_mono_' + String(activeCatch.se).padStart(2, '0')); activeCatch.next = S.frame + activeCatch.every; }   // the original repeats the object's own sound every N frames while it sits on the ball (MonoMain catchSE)
-    if (S.events.some(e => e.type === 'recover')) { prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; toast = { t: 2 * KSim.FPS, text: 'Back on the map' }; }   // fell out of the map: respawn at the recover point (A56)
+    if (S.events.some(e => e.type === 'recover')) { prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; if (OPT.royalwarp) warp = { ph: 1, t: 0 }; else toast = { t: 2 * KSim.FPS, text: 'Back on the map' }; }   // fell out of the map: respawn at the recover point (A56)
     if (!over && isFinite(S.timeLimit) && S.timeLimit * KSim.FPS - S.frame <= 30 * KSim.FPS && S.frame % KSim.FPS === 0) KSnd.se('KD_SE_game_19');   // last 30 seconds: a 1 s sound (id 0x19, game_19) is restarted whenever it is not playing (A94)
     if (isFinite(S.timeLimit) && S.timeLimit > 60 && S.frame === Math.round((S.timeLimit - 60) * KSim.FPS) && window.KText) toast = bannerToast(KText.clean(KText.group('REMAIN_1MIN')[0]));   // "1 minute remaining", from FUN_00024xxx: shown when the remaining-frames counter hits 60 s (A93)
     if (MODE === 'extra' && !over) exTick();
@@ -732,7 +756,7 @@ for (const [id, q, label, go] of CONFIRMS) $(id).onclick = () => {
   go();
 };
 const syncSet = () => { $('pLight').textContent = 'Lighting: ' + LIGHTS[SET.light][0]; $('pTex').textContent = 'Textures: ' + FILTERS[SET.filter]; };
-const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size'], ['pOInf', 'dashinf', 'Dash meter never runs out'], ['pONoCr', 'nocrumble', 'A crash does not shake objects off the ball']];
+const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size'], ['pOInf', 'dashinf', 'Dash meter never runs out'], ['pONoCr', 'nocrumble', 'A crash does not shake objects off the ball'], ['pOCombo', 'combo3', 'Kuma: show Combo x3 for any three tricks (score unchanged)'], ['pOModeTxt', 'modetext', 'Plain mode text under the size (no goal line in Time Attack and Eternal, no 0 picked in Story)'], ['pOPickL', 'pickleft', 'Last rolled-up object tag at the bottom left'], ['pOWarp', 'royalwarp', 'Royal Warp: the King sends you back to the map with a message']];
 function applyOptSim() { if (!S) return; S.climbLock = !!OPT.climb; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; }
 function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = label + ': ' + (OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : 'off (original)'); if (typeof syncPresets === 'function') syncPresets(); }
 for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); applyOptSim(); };
@@ -768,6 +792,10 @@ function collect(name) {
 }
 function saveAlbum() { if (!S.won) return;   // every mode counts: the result builder (FUN_00040e20) calls the album update (FUN_000413b4) whatever the mode (A127). Whether a failed Story run counts is not known, so only finished runs are kept
   const c = colLoad(), a = c.alb[STAGE] = c.alb[STAGE] || {}; for (const k in runItems) a[k] = Math.max(a[k] || 0, runItems[k]); colSave(c); }
+
+// Mode text lines (the Amore preset): my own wording, translations are drafts. The original draws nothing here in Time Attack and Eternal
+const MODETXT = { en: { timeattack: 'Grow large within the time limit', eternal: 'No goals, roll to your heart\u2019s content' } };
+function modeTxt() { const L = (window.KText && KText.lang) || 'en', t = MODETXT[L] || MODETXT.en; return t[MODE] || ''; }
 
 // ---- records (localStorage, per stage and mode): best clear time for story, biggest ball for the other two ----
 function saveRecord() {
