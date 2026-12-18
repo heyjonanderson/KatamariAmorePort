@@ -1,6 +1,6 @@
 // Path-planning bot. Grid BFS over free cells (floor + walls + too-big objects blocked), replans as the ball grows.
 // Usage: node tests/bot2.js [stage] [maxFrames] [cell cm]
-// Env switches for a stage that needs them: DROP=1 (drop links off cliffs; S005 needs it, the bot is shut in a plateau pocket without it), PURSUIT=n (aim n radii ahead and roll while turning, about 7% faster on S002 at n=6, off by default), DASH=n (hold dash on straights longer than n radii; slower on S002, off by default). The end of a run prints speed statistics.
+// SIZEEVERY=n prints the diameter every n frames (growth curve). Env switches for a stage that needs them: DROP=1 (drop links off cliffs; S005 needs it, the bot is shut in a plateau pocket without it), PURSUIT=n (aim n radii ahead and roll while turning, about 7% faster on S002 at n=6, off by default), DASH=n (hold dash on straights longer than n radii; slower on S002, off by default). The end of a run prints speed statistics.
 const fs = require('fs'), path = require('path'), K = require('../sim.js');
 const stage = process.argv[2] || 'S001', maxF = +(process.argv[3] || 60000), CELLMIN = +(process.argv[4] || 4); let CELL = CELLMIN;
 const play = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', stage, 'play.json'), 'utf8'));
@@ -75,6 +75,7 @@ let noTarget = 0, lastPos = S.pos.slice(), stuckT = 0;
 const INPLOG = process.env.INPLOG, STOPDIAM = +(process.env.STOPDIAM || 0), INP = [];
 if (process.env.REPLAY) for (const i of JSON.parse(fs.readFileSync(process.env.REPLAY, 'utf8'))) K.step(S, i);   // REPLAY=file: step a logged input run first, then let the bot carry on from that state   // INPLOG=file STOPDIAM=cm: write the bot's inputs up to that size, so a browser can replay them (same sim, same state)
 for (let f = 0; f < maxF && !S.won && S.frame < maxF && !(STOPDIAM && S.diam >= STOPDIAM); f++) {
+  if (process.env.SIZEEVERY && S.frame % +process.env.SIZEEVERY === 0) console.log('SIZE', S.frame, (S.frame / 30).toFixed(1) + 's', S.diam.toFixed(2) + 'cm');   // growth curve, one line per SIZEEVERY frames
   if (S.frame - planFrame > (plan && plan.target && plan.target.n === S.target ? 12 : 90) || !plan || !plan.route || plan.target.state !== 'map') replan();
   if (plan && plan.target) { if (plan.target !== globalThis.__curT) { globalThis.__curT = plan.target; globalThis.__curSince = S.frame; } else if (S.frame - globalThis.__curSince > 1200 && !(plan.target.path && plan.target.path.speed > 0)) { skip.set(plan.target, S.frame + 6000); log.push('gave up on ' + plan.target.n + ' at frame ' + S.frame + ' (no pickup in 1200 frames)'); globalThis.__curT = null; plan = null; replan(); } }   // the same target for 1200 frames without picking it up: it cannot be reached the way the planner thinks (a pickup through a slab, say), leave it for a while
   let inp = { fwd: 0, turn: 0 };
