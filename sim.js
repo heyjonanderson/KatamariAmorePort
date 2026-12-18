@@ -645,6 +645,7 @@
     S.events.push({ type: 'bounce', v: S.reflVy, fall: T[1] });
   }
   function crumbleHit(S, total, vIn, vmax) {                 // gYm_MonoCrumble
+    if (S.noCrumble) return;   // optional (Easy preset, A195): a crash does not shake objects off the ball
     if (total <= CR.angle || S.crumbleCool > 0) return;
     const smin = vmax * CR.spd, cs = Math.max(0, Math.min(vIn, vmax) - smin) / (vmax - smin); if (cs <= 0) return;
     const power = (total - CR.angle) / (1 - CR.angle);
@@ -842,6 +843,7 @@
           }
         }
       }
+      if (S.dashInf) { ds.dur = DASH.maxDur; ds.forbid = false; }   // optional (Easy preset, A195): the dash meter never runs out
       if (S.dashRefill && !ds.on && !ds.spin && !ds.forbid && ds.dur < DASH.maxDur) ds.dur++;   // optional (off by default): the engine only refills after the meter runs out (OujiDash.cppi sDashResetParam); this gives the budget back at one frame per frame while not dashing
       S.dash = ds.on; S.wheelSpin = ds.spin;
       S.dashT = ds.forbid ? 0 : DASH.maxDur - ds.dur; S.dashCool = ds.forbid ? ds.fw : 0;   // for the HUD meter: budget spent, or forbid time left
