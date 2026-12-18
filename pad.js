@@ -1,0 +1,62 @@
+// Gamepad support (A200). One poller for both pages. Layout follows the console games (We Love Katamari and Beautiful Katamari on Xbox, Katamari Damacy REROLL):
+//   left stick = the left side of the ball, right stick = the right side (tank controls): both up rolls forward, both down rolls back, one stick turns, opposite sticks spin
+//   dash = quickly push the sticks up and down (alternating), also RT or A
+//   quick 180 degree turn = press both sticks in (L3 + R3), also LT or B
+//   Start = pause. In menus: D-pad or left stick moves, A picks, B goes back.
+// Standard mapping (Xbox layout) only. On first use the body gets the class noscreen, which hides the touch buttons (game.html).
+(function (root) {
+  'use strict';
+  const DZ = 0.18, st = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, b: [], dash: false, used: 0, connected: false }, handlers = {};
+  let prev = [], flips = [], lastSign = [0, 0], dashUntil = 0, navCool = 0, navRootFn = null, focusEl = null;
+  const dz = v => { const a = Math.abs(v); return a < DZ ? 0 : Math.sign(v) * Math.min(1, (a - DZ) / (1 - DZ)); };
+  const on = (n, f) => { (handlers[n] = handlers[n] || []).push(f); };
+  const fire = n => { for (const f of handlers[n] || []) { try { f(); } catch (e) {} } };
+  function touchUsed() { if (typeof document !== 'undefined' && document.body) document.body.classList.add('noscreen'); }
+  function pick() { const g = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of g) if (p && p.connected) return p; return null; }
+  function visible(el) { if (!el || !el.getBoundingClientRect) return false; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && cs.pointerEvents !== 'none' && !el.classList.contains('off') && !el.disabled; }
+  function targets(rootEl) { return [...rootEl.querySelectorAll('button, .btn, .tile, .small, [data-pad]')].filter(visible); }
+  function setFocus(el) { if (focusEl) focusEl.classList.remove('padfocus'); focusEl = el; if (el) { el.classList.add('padfocus'); try { el.dispatchEvent(new MouseEvent('mouseenter')); el.scrollIntoView({ block: 'nearest' }); } catch (e) {} } }
+  function move(dx, dy) {
+    const rootEl = navRootFn && navRootFn(); if (!rootEl) { setFocus(null); return; }
+    const list = targets(rootEl); if (!list.length) return;
+    if (!focusEl || !list.includes(focusEl)) { setFocus(list[0]); return; }
+    const c = r => [r.left + r.width / 2, r.top + r.height / 2], [fx, fy] = c(focusEl.getBoundingClientRect()); let best = null, bs = 1e9;
+    for (const el of list) { if (el === focusEl) continue; const [x, y] = c(el.getBoundingClientRect()), ax = x - fx, ay = y - fy, along = ax * dx + ay * dy; if (along <= 2) continue; const across = Math.abs(ax * dy) + Math.abs(ay * dx), s = along + across * 2; if (s < bs) { bs = s; best = el; } }
+    if (best) setFocus(best);
+  }
+  function press() {
+    const rootEl = navRootFn && navRootFn(); if (!rootEl) return;
+    const list = targets(rootEl); if (focusEl && list.includes(focusEl)) { focusEl.click(); return; }
+    const dlg = [...rootEl.querySelectorAll('.dlg')].find(visible); (dlg || rootEl).click();
+  }
+  function poll(now) {
+    requestAnimationFrame(poll);
+    const p = pick(); st.connected = !!p; if (!p) { prev = []; st.lx = st.ly = st.rx = st.ry = 0; st.dash = false; return; }
+    const a = p.axes, bt = p.buttons.map(x => (typeof x === 'object' ? x.pressed : x === 1)), val = i => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
+    st.lx = dz(a[0] || 0); st.ly = dz(a[1] || 0); st.rx = dz(a[2] || 0); st.ry = dz(a[3] || 0); st.lt = val(6); st.rt = val(7); st.b = bt;
+    const edge = i => bt[i] && !prev[i]; let any = false;
+    for (let i = 0; i < bt.length; i++) if (edge(i)) any = true;
+    if (any || Math.max(Math.abs(st.lx), Math.abs(st.ly), Math.abs(st.rx), Math.abs(st.ry)) > 0.35) { st.used = now; touchUsed(); }
+    // dash gesture: both sticks flipping up and down quickly (the console games' dash)
+    const y = [st.ly, st.ry];
+    for (let k = 0; k < 2; k++) { const s = Math.abs(y[k]) > 0.6 ? Math.sign(y[k]) : 0; if (s && lastSign[k] && s !== lastSign[k]) flips.push(now); if (s) lastSign[k] = s; }
+    flips = flips.filter(t => now - t < 700); if (flips.length >= 4) dashUntil = now + 450;
+    st.dash = now < dashUntil || val(7) > 0.4 || bt[0];
+    st.flip = val(6) > 0.5 || bt[1] || (bt[10] && bt[11]);
+    if (edge(9)) fire('start');
+    if (edge(1)) fire('back');
+    if (edge(8)) fire('select');
+    // menus
+    const menuMode = !!(navRootFn && navRootFn());
+    if (menuMode) {
+      if (edge(0)) press();
+      const dx = (bt[15] ? 1 : 0) - (bt[14] ? 1 : 0) || (Math.abs(st.lx) > 0.6 ? Math.sign(st.lx) : 0), dy = (bt[13] ? 1 : 0) - (bt[12] ? 1 : 0) || (Math.abs(st.ly) > 0.6 ? Math.sign(st.ly) : 0);
+      if ((dx || dy) && now > navCool) { move(dx, dy); navCool = now + (edge(12) || edge(13) || edge(14) || edge(15) ? 220 : 170); }
+      if (!bt[12] && !bt[13] && !bt[14] && !bt[15] && Math.abs(st.lx) < 0.4 && Math.abs(st.ly) < 0.4) navCool = 0;
+      if (edge(1)) fire('menuback');
+    } else setFocus(null);
+    prev = bt;
+  }
+  root.KPad = { state: st, on, navRoot: f => { navRootFn = f; }, start() { if (!root.__kpadLoop) { root.__kpadLoop = true; requestAnimationFrame(poll); } }, touchUsed };
+  KPad.start();
+})(typeof window !== 'undefined' ? window : globalThis);

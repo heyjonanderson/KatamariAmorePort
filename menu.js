@@ -167,3 +167,9 @@ async function briefExtra() {
   $('tLang').textContent = KT.LANGS.find(x => x[0] === KT.lang)[1] + ' \u25B8'; $('tLang').onclick = e => { e.stopPropagation(); KT.nextLang(); location.reload(); };
   if (qs.get('screen')) KSnd.bgm('KD_BGM_00'); if (qs.get('screen') === 'pack') packScreen(); else if (qs.get('screen') === 'stage') stageScreen(); else if (qs.get('screen') === 'mode') modeScreen(); else if (qs.get('screen') === 'demo') demo(stageScreen); else logo();
 })();
+
+// gamepad (A200, pad.js): D-pad or left stick moves between the buttons, A picks, B goes back
+if (window.KPad) {
+  KPad.navRoot(() => document.querySelector('.scr.on'));
+  KPad.on('menuback', () => { const r = document.querySelector('.scr.on'); const b = r && [...r.querySelectorAll('[id$="Back"], .back')].find(e => e.offsetParent !== null); if (b) b.click(); });
+}

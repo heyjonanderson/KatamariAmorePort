@@ -194,7 +194,10 @@ function restart() {
 // ---- input ----
 // Keyboard (easy mode): forward/back and left/right are mixed into two stick values. Touch: drag on the left half = left stick, right half = right stick.
 let kbF = 0, kbL = 0;
+let lastKb = 0;   // the last keyboard or touch input, so the gamepad only takes over when it was used after them (A200)
 function readInput() {
+  const gp = window.KPad && KPad.state;
+  if (gp && gp.connected && gp.used > lastKb) return { L: -gp.ly, R: -gp.ry, dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };   // console layout: the sticks are the two sides of the ball (pad.js)
   const dash = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space || touchDash), flip = !!(keys.KeyQ || keys.KeyE || touchFlip);
   const p = pads.S;
   const ctl = qs.get('ctl');
@@ -224,13 +227,14 @@ function readInput() {
   const t = KSim.tank(fwd, left * (fwd ? 0.5 : 1));     // while driving, steer gently; standing still, spin
   return { L: t.L, R: t.R, dash, flip, P: fwd ? 1 : undefined };
 }
-window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyR') restartUI(); if (e.code === 'Escape' || e.code === 'KeyP') setPause(!paused); if (e.code === 'KeyM') { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+const KBGAME = /^(Arrow|Key[WASDQE]|Shift|Space)/;
+window.addEventListener('keydown', e => { if (KBGAME.test(e.code)) { lastKb = performance.now(); if (document.body) document.body.classList.add('noscreen'); } keys[e.code] = true; if (e.code === 'KeyR') restartUI(); if (e.code === 'Escape' || e.code === 'KeyP') setPause(!paused); if (e.code === 'KeyM') { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 const bSnd = document.getElementById('bSnd'); const syncSnd = () => { bSnd.textContent = KSnd.isMuted() ? 'Sound off' : 'Sound on'; }; bSnd.onclick = () => { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); }; syncSnd();
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const PAD_R = 70;   // the old stick modes (?ctl=stick, ?ctl=tank and the keyboard HUD)
 const padR = () => Math.max(40, 32 * window.innerWidth / 480);   // the engine's full push is 32 points on a 480 point wide screen (A121); scaled with the screen width, never under 40 px
-window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') $('bDash').style.display = 'block'; }, true);   // a touch screen on a PC (ROG Ally, tablets with a mouse): the media query says fine pointer, so show the dash button on the first touch (tester 2026-12-02)
+window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { $('bDash').style.display = 'block'; lastKb = performance.now(); document.body.classList.remove('noscreen'); } }, true);   // a touch screen on a PC (ROG Ally, tablets with a mouse): the media query says fine pointer, so show the dash button on the first touch (tester 2026-12-02)
 canvas.addEventListener('pointerdown', e => {
   if (e.clientX > window.innerWidth * 0.62 || pads.S) return;
   pads.S = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); G.touched = true;
@@ -331,7 +335,7 @@ function draw(alpha) {
   const tgt = GALCAM ? [0, 0, 0] : [pos[0] + cfx * cam.ahead, pos[1] + cam.lookUp, pos[2] + cfz * cam.ahead];
   const rb = [eyeFull[0] - pos[0], eyeFull[1] - pos[1], eyeFull[2] - pos[2]], lb = Math.hypot(rb[0], rb[1], rb[2]) || 1;   // the test ray: ball to the wanted eye
   const d0 = [eyeFull[0] - tgt[0], eyeFull[1] - tgt[1], eyeFull[2] - tgt[2]], len0 = Math.hypot(d0[0], d0[1], d0[2]) || 1, hz = Math.hypot(d0[0], d0[2]) || 1, e0 = Math.atan2(d0[1], hz);   // the swing turns the eye round the look-at point (c60c: eye = look + R * (eye - look))
-  let e = e0; { const t = GALCAM || (EXG === 2 && S.hitWater) ? null : KSim.rayHit(S, pos[0], pos[1], pos[2], rb[0] / lb, rb[1] / lb, rb[2] / lb, lb, CAMSIDE !== '2');
+  let e = e0; { const t = GALCAM || (EXG === 2 && S.hitWater) || (MODE === 'extra' && EXG === 1 && !OPT.pacray) ? null : KSim.rayHit(S, pos[0], pos[1], pos[2], rb[0] / lb, rb[1] / lb, rb[2] / lb, lb, CAMSIDE !== '2');
     if (t !== null) { const f = t / lb, sw = Math.min(10 + 75 * Math.min(1, Math.max(0, 1 - f)), 85 - e0 * 180 / Math.PI); e = e0 + Math.max(0, sw) * Math.PI / 180; } }
   cam.e = e; cam.L = lb;
   const eye = GALCAM ? eyeFull : [tgt[0] + d0[0] / hz * Math.cos(e) * len0, Math.max(0.1, tgt[1] + Math.sin(e) * len0), tgt[2] + d0[2] / hz * Math.cos(e) * len0];
@@ -531,7 +535,7 @@ function drawHud() {
     }
   }
   // touch stick: drawn where it is held, and parked at the lower left on touch screens while idle
-  { const p = pads.S, coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (p || coarse) { const ps = 150, bx = p ? p.ox : ps * 0.75 + 14, by = p ? p.oy : H - ps * 0.75 - 18;
+  { const p = pads.S, coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches && !document.body.classList.contains('noscreen'); if (p || coarse) { const ps = 150, bx = p ? p.ox : ps * 0.75 + 14, by = p ? p.oy : H - ps * 0.75 - 18;
     hx.save(); hx.globalAlpha = p ? 0.9 : 0.5; if (UI.PAD) hx.drawImage(UI.PAD, bx - ps / 2, by - ps / 2, ps, ps);
     let kx = 0, ky = 0; if (p) { kx = p.x - p.ox; ky = p.y - p.oy; const R0 = (qs.get('ctl') === 'stick' || qs.get('ctl') === 'tank') ? PAD_R : padR() * 2, m = Math.hypot(kx, ky); if (m > R0) { kx *= R0 / m; ky *= R0 / m; } kx *= 0.6; ky *= 0.6; }
     if (UI.PADC) hx.drawImage(UI.PADC, bx + kx - 32, by + ky - 32, 64, 64); hx.restore(); } }
@@ -987,3 +991,10 @@ function exTick() {
 const perfMm = () => Math.max(10, Math.floor((play.mis.exact_mm || 0) * 0.01 + 1e-9));   // A195: the Perfect option counts a miss of 1 percent of the goal or less (1 cm at least), Nonny 2026-12-09
 function exactRaw() { return Math.abs(Math.floor(S.diam * 10 + 1e-6) - play.mis.exact_mm); }   // the real miss in whole mm
 function exactErr() { const e = exactRaw(); return OPT.perfect && e <= perfMm() ? 0 : e; }   // whole mm away from the target; with the Perfect option a miss of 1 cm or less counts as exact for the King's line and the label
+
+// ---- gamepad (A200, pad.js): Start pauses, B resumes, the pause menu and the result card work with the D-pad and A ----
+if (window.KPad) {
+  KPad.on('start', () => { if (G.ready && !(S && (S.won || lost))) setPause(!paused); });
+  KPad.on('menuback', () => { if (paused) setPause(false); });
+  KPad.navRoot(() => paused ? $('pause') : ($('res') && $('res').style.display !== 'none' && $('res').style.display ? $('res') : null));
+}

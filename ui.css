@@ -57,3 +57,5 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-
 @keyframes kblink { 0%, 49.99% { visibility: hidden; } 50%, 100% { visibility: visible; } }
 .kng2 { animation: kblink 1.0667s steps(1, end) infinite; }
 .small.off{opacity:.5}
+
+.padfocus { outline: 3px solid #ffd24a !important; outline-offset: 2px; }
