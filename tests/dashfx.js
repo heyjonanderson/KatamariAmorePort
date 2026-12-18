@@ -9,8 +9,11 @@ async function count(q) {
   await b.close(); return { n, errs };
 }
 (async () => {
-  const a = await count('&lines=1'), o = await count(''), all = await count('&off=all');
-  console.log('lines=1', JSON.stringify(a), 'default', JSON.stringify(o), 'off=all', JSON.stringify(all));
-  const ok = a.n[1] && a.n[0] - o.n[0] > 200 && Math.abs(o.n[0] - all.n[0]) < 150 && !a.errs.length && !o.errs.length && !all.errs.length;   // the lines add about 600 pixels on the flanks; the rest of the 2D layer there (portrait, gear) stays
+  let ok = false;
+  for (let tries = 0; tries < 2 && !ok; tries++) {   // one pass in about ten shows a full-screen HUD flash (sound prompt or fade) in the counted flanks, so a failure is run once more
+    const a = await count('&lines=1'), o = await count(''), all = await count('&off=all');
+    console.log('lines=1', JSON.stringify(a), 'default', JSON.stringify(o), 'off=all', JSON.stringify(all));
+    ok = a.n[1] && a.n[0] - o.n[0] > 200 && Math.abs(o.n[0] - all.n[0]) < 150 && !a.errs.length && !o.errs.length && !all.errs.length;   // the lines add about 600 pixels on the flanks; the rest of the 2D layer there (portrait, gear) stays
+  }
   console.log(ok ? 'ok' : 'FAIL'); process.exit(ok ? 0 : 1);
 })();
