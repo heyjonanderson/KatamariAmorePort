@@ -37,10 +37,11 @@ function packScreen() {
 function modeScreen() {
   KSnd.bgm('KD_BGM_01'); show('sMode'); $('sTitle').onclick = null; KT.setPack(pack); $('mHdr').textContent = KT.group('SELECT_MODE')[0];
   const box = $('mBtns'); box.innerHTML = ''; $('mInfo').textContent = '';
-  MODES.forEach((m, i) => {
+  const list = MODES.concat(stageIdx === 0 && pack === 1 ? [{ id: 'trial', name: 'Trial Level', info: -2 }] : []);   // A197: the free version's stage 1 layout
+  list.forEach((m, i) => {
     const b = document.createElement('div'); b.className = 'btn ' + (m.off ? 'g off' : (m.id === mode ? 'y' : 'g')); b.style.left = '170px'; b.style.top = (34 + i * 46) + 'px'; b.textContent = m.name;
     if (m.off) { const s = document.createElement('small'); s.textContent = 'soon'; b.appendChild(s); }
-    const info = () => { $('mInfo').textContent = m.info >= 0 ? KT.group('SELECT_MODEINFO')[m.info] : KT.group('SELECT_TAIL')[0]; };
+    const info = () => { $('mInfo').textContent = m.info === -2 ? 'The short version of John’s Room: its own object layout, 2 minutes, grow as big as you can.' : m.info >= 0 ? KT.group('SELECT_MODEINFO')[m.info] : KT.group('SELECT_TAIL')[0]; };
     b.onmouseenter = info;
     b.onclick = () => { info(); if (m.off) return; KSnd.se('KD_SE_common_00'); mode = m.id; brief(stageIdx); };
     box.appendChild(b);
@@ -112,7 +113,7 @@ function albScreen(si) {
   let opt = {}; try { opt = JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) {}
   if (opt.sizeroll && items.length) (async () => {
     plays = plays || {};
-    if (!plays[st]) { try { plays[st] = await (window.KData ? (await KData.ready, KData.json(`data/${st}/play.json?v=39`)) : (await fetch(`data/${st}/play.json?v=39`)).json()); } catch (e) { return; } }
+    if (!plays[st]) { try { plays[st] = await (window.KData ? (await KData.ready, KData.json(`data/${st}/play.json?v=40`)) : (await fetch(`data/${st}/play.json?v=40`)).json()); } catch (e) { return; } }
     const info = plays[st].info, rows = box.children;
     const byLab = {}; for (const key in info) { const q = info[key], l = q.label || key, m = Math.floor(2000 * Math.cbrt(3 * q.boxvol * q.vol_ratio / 0.1 / (4 * Math.PI))); if (byLab[l] === undefined || m < byLab[l]) byLab[l] = m; }   // the Collection is keyed by the item's label (game.js runItems), not by the model key, so the lookup missed every row (tester 2026-12-09, A173); several models can share a label, the smallest size is shown
     items.forEach(([k], j) => { const mm = byLab[k]; if (mm === undefined || !rows[j]) return; const t = document.createElement('span'); t.textContent = ' \u2265 ' + KT.fmtSize(mm / 10); t.style.opacity = '0.7'; rows[j].children[0].appendChild(t); });
@@ -139,12 +140,12 @@ const demoSeen = () => { try { return !!localStorage.getItem(demoKey()); } catch
 async function brief(i) {
   if (mode === 'story' && i === 0 && !demoSeen() && !qs.get('nodemo')) { demo(() => brief(0)); return; }
   const st = STAGES()[i]; KT.setPack(pack); plays = plays || {};
-  if (!plays[st]) { const t = KLoad.begin('Loading stage data', { expect: 1, now: true }); try { plays[st] = JSON.parse(new TextDecoder().decode(await KLoad.fetchBuf(`data/${st}/play.json?v=39`, (d, n) => t.set(d / n)))); } finally { t.end(); } }
+  if (!plays[st]) { const t = KLoad.begin('Loading stage data', { expect: 1, now: true }); try { plays[st] = JSON.parse(new TextDecoder().decode(await KLoad.fetchBuf(`data/${st}/play.json?v=40`, (d, n) => t.set(d / n)))); } finally { t.end(); } }
   const p = plays[st];
   const goal = KT.group('TARGET_ID')[i] || '', tl = p.mis.time_limit_n || [], v = { goal };
   let pages;
   if (mode === 'story') { v.time = KT.fmtTime(tl[2] || 300); pages = KT.pages([[KT.group('STORY_INFO')[i]], 'STORY_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(0, 4)], v); }
-  else if (mode === 'timeattack') { v.time = KT.fmtTime(tl[3] || 240); const ti = KT.group('TIME_INFO'), tc = KT.group('TIME_INFO_COM'); pages = KT.pages([[ti[i * 2], ti[i * 2 + 1]], tc, [KT.group('START_GAME')[i]], KT.group('START_COM').slice(4, 6)], v); }
+  else if (mode === 'timeattack' || mode === 'trial') { v.time = KT.fmtTime((mode === 'trial' ? tl[1] : tl[3]) || 240); const ti = KT.group('TIME_INFO'), tc = KT.group('TIME_INFO_COM'); pages = KT.pages([[ti[i * 2], ti[i * 2 + 1]], tc, [KT.group('START_GAME')[i]], KT.group('START_COM').slice(4, 6)], v); }
   else if (mode === 'exact') { v.size = KT.fmtSize(p.mis.exact_mm / 10); pages = KT.pages([[KT.group('SIZE_INFO')[i]], 'SIZE_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(6, 8)], v); }
   else { const ei = KT.group('ETER_INFO'); pages = KT.pages([[ei[i * 2], ei[i * 2 + 1]], 'ETER_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(8, 10)], v); }
   KSnd.bgm('KD_BGM_02'); show('sKing');   // the King's stage intro plays BGM2 Fugue #7777 (tester, A173)

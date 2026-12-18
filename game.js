@@ -7,7 +7,7 @@ const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 const qs = new URLSearchParams(location.search);
 const OFFSW = (qs.get('off') || '').split(',').map(v => v.trim());   // test switches for the white lines on dash (P16): ?off=lines (speed lines), puffs (dust), echo (zoom echo), btn (dash button hidden but still tappable), or all. Not for play
 const OFF = k => OFFSW.includes(k) || OFFSW.includes('all');
-const STAGE = qs.get('stage') || 'S001', MODE = qs.get('mode') || 'story';
+const STAGE = qs.get('stage') || 'S001', MODE0 = qs.get('mode') || 'story', TRIAL = MODE0 === 'trial', MODE = TRIAL ? 'timeattack' : MODE0;   // Trial Level (A197): stage 1 Time Attack with the free version's own object sets and the 120 s limit
 const STAGE_N = parseInt(STAGE.slice(1), 10), PACK = STAGE_N <= 7 ? 1 : STAGE_N <= 14 ? 2 : 3, LOCAL = (STAGE_N - 1) % 7;   // 7 stage slots per pack: the sixth is the mini-game extra (FUN_00041520: pack digit, stage mod 7)   // story: catch the target; timeattack: biggest in the time limit; eternal: no limit
 if (!qs.has('stage') && location.replace) location.replace('menu.html');
 const G = { err: [], ready: false, S: null, frames: 0 };
@@ -180,11 +180,11 @@ let activeCatch = null, paused = false, talk = false;
 function restartUI() { const t = window.KLoad ? KLoad.begin('Restarting', { now: true }) : NOLOAD; setTimeout(() => { restart(); t.end(); }, 40); }
 function restart() {
   if (KSnd.stopJingles) KSnd.stopJingles();   // a restart is a new scene in the original: the stage jingle of the old run does not play on under the new one (A183)
-  S = KSim.create(play, Object.assign(MODE === 'story' ? {} : { noTarget: true }, { set: { story: 'S', timeattack: 'T', exact: 'J', eternal: 'E', extra: 'T' }[MODE] || 'S' }, qs.get('catch') ? { catchMode: qs.get('catch') } : {}, qs.get('cull') === 'off' ? { noCull: true } : {}, qs.get('ceil') === 'off' ? { noCeil: true } : {}, qs.get('hit') === 'sphere' ? { ray: false } : {}, { climbLock: !!OPT.climb })); G.S = S; talk = false; applyOptSim(); if (MODE === 'extra') { S.noWin = true; exInit(); } resShown = false; activeCatch = null; pulse = 0; puffs.length = 0; bang = 0; airT = 0; lastPick = null; if (ball) { ball.mult.fill(1); ball.dirty = true; for (let i = 0; i < ball.mult.length; i++) { const o = i * 8; ball.data[o] = ball.data[o + 3]; ball.data[o + 1] = ball.data[o + 4]; ball.data[o + 2] = ball.data[o + 5]; } } if (dlgRes) { dlgRes.stop(); dlgRes = null; } $('res').style.display = 'none';
+  S = KSim.create(play, Object.assign(MODE === 'story' ? {} : { noTarget: true }, { set: TRIAL ? 'F' : { story: 'S', timeattack: 'T', exact: 'J', eternal: 'E', extra: 'T' }[MODE] || 'S' }, qs.get('catch') ? { catchMode: qs.get('catch') } : {}, qs.get('cull') === 'off' ? { noCull: true } : {}, qs.get('ceil') === 'off' ? { noCeil: true } : {}, qs.get('hit') === 'sphere' ? { ray: false } : {}, { climbLock: !!OPT.climb })); G.S = S; talk = false; applyOptSim(); if (MODE === 'extra') { S.noWin = true; exInit(); } resShown = false; activeCatch = null; pulse = 0; puffs.length = 0; bang = 0; airT = 0; lastPick = null; if (ball) { ball.mult.fill(1); ball.dirty = true; for (let i = 0; i < ball.mult.length; i++) { const o = i * 8; ball.data[o] = ball.data[o + 3]; ball.data[o + 1] = ball.data[o + 4]; ball.data[o + 2] = ball.data[o + 5]; } } if (dlgRes) { dlgRes.stop(); dlgRes = null; } $('res').style.display = 'none';
   for (let i = 0; i < 60; i++) KSim.step(S, { fwd: 0, turn: 0 });   // settle on the floor, same as the bot test
   S.frame = 0; S.events.length = 0;
   prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; overN = 0; toast = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
-  { const tl = play.mis.time_limit_n || [240, 120, 300, 240, 10000, 10000]; S.timeLimit = { story: tl[2], timeattack: tl[3], exact: tl[4], eternal: tl[5], extra: tl[1] }[MODE]; if (!(S.timeLimit < 10000)) S.timeLimit = Infinity; else if (OPT.minute && (MODE === 'story' || MODE === 'timeattack')) S.timeLimit += 60; }   // TIME_LIMIT_1: [par, ?, story, time attack, exact, eternal]; 10000 s means no limit (A90)
+  { const tl = play.mis.time_limit_n || [240, 120, 300, 240, 10000, 10000]; S.timeLimit = { story: tl[2], timeattack: TRIAL ? tl[1] : tl[3], exact: tl[4], eternal: tl[5], extra: tl[1] }[MODE]; if (!(S.timeLimit < 10000)) S.timeLimit = Infinity; else if (OPT.minute && (MODE === 'story' || MODE === 'timeattack')) S.timeLimit += 60; }   // TIME_LIMIT_1: [par, ?, story, time attack, exact, eternal]; 10000 s means no limit (A90)
   if (MODE === 'extra' && EXG === 3) S.timeLimit = Infinity;   // Galaga has no time limit; it ends after stage 3 (tester, A173)
   if (MODE === 'exact') S.goal = play.mis.exact_mm / 10;   // MISSION_DATA_EXT: the exact-size target, in mm (A91)
   $('msg').style.display = 'none'; acc = 0;
@@ -562,7 +562,7 @@ function showResult() {
   if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (S.won && i === endN) { KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, 2600); } });   // success: res_00 once the end dialog is over (A94)
   failSnd = !S.won; if (failSnd) { KSnd.se('KD_SE_over_01'); (function again() { if (!failSnd) return; setTimeout(() => { if (!failSnd) return; KSnd.se('KD_SE_over_00' + (failN++ % 2 ? '_2' : '')); again(); }, (KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS)) / KSim.FPS * 1000); })(); }   // failure: over_01, then over_00 / over_00_2 alternating every 1 to 5 s (FUN_0003342c, A94)
 }
-$('rRetry').onclick = () => { failSnd = false; restartUI(); }; $('rMenu').onclick = () => { failSnd = false; location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE; };
+$('rRetry').onclick = () => { failSnd = false; restartUI(); }; $('rMenu').onclick = () => { failSnd = false; location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE0; };
 if (window.KText) KText.fit($('rbox'));
 
 // ---- dust kicked up by the ball (GiFx03, small soft puffs) and a "!" over the prince when things fall off (GiHAND is an exclamation mark, not a hand). Original sprites, my timing (A66) ----
@@ -692,7 +692,7 @@ function frame(now) {
 (async function init() {
   const task = window.KLoad ? KLoad.begin('Loading stage', { expect: 8, cover: true }) : NOLOAD;
   try {
-    await KD.ready; play = await KD.json(`data/${STAGE}/play.json?v=39`); if (MODE === 'extra' && EXG === 1) MAZE = await KD.json('data/S007/maze.json?v=1'); if (MODE === 'extra' && EXG === 3) GALD = await KD.json('data/S021/galaga.json?v=2'); task.step(2); if (window.KText && !(window.__noText)) { try { await KText.load(); KText.setPack(PACK); if (KText.lang !== 'en') { const nm = await KD.json(`data/${STAGE}/names_${KText.lang}.json?v=38`); for (const k in nm) if (play.info[k]) play.info[k].label = nm[k]; } }   // object names in the chosen language (MONONAME.dat, A95)
+    await KD.ready; play = await KD.json(`data/${STAGE}/play.json?v=40`); if (MODE === 'extra' && EXG === 1) MAZE = await KD.json('data/S007/maze.json?v=1'); if (MODE === 'extra' && EXG === 3) GALD = await KD.json('data/S021/galaga.json?v=2'); task.step(2); if (window.KText && !(window.__noText)) { try { await KText.load(); KText.setPack(PACK); if (KText.lang !== 'en') { const nm = await KD.json(`data/${STAGE}/names_${KText.lang}.json?v=38`); for (const k in nm) if (play.info[k]) play.info[k].label = nm[k]; } }   // object names in the chosen language (MONONAME.dat, A95)
          catch (e) { G.err.push('text ' + e.message); } } task.step(1);
     mg = await loadGroup(STAGE, 'map', task); og = await loadGroup(STAGE, 'obj', task);
     try { const cg = await loadGroup('common', 'core', task); ball = makeBallCore(cg, parseInt(STAGE.slice(1), 10)); } catch (e) { G.err.push('core ' + e); ball = makeBall(); }
@@ -723,7 +723,7 @@ $('bStop').style.display = MODE === 'exact' || MODE === 'eternal' ? 'block' : 'n
 $('bStop').onclick = () => { setPause(true); $(MODE === 'exact' ? 'pStop' : 'pQuit').onclick(); };
 $('bPause').onclick = () => setPause(true); $('pResume').onclick = () => setPause(false);
 // Restart, quit and the two ways of ending a run ask the question from the original's PAUSE_MENU strings first: 0 exit to the menu, 1 exact size, 2 eternal, 3 restart (A93). Second tap = yes. The yes/no buttons themselves are mine
-const CONFIRMS = [['pMenu', 0, 'Back to stages', () => { location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE; }], ['pRestart', 3, 'Restart', () => { setPause(false); restartUI(); }],
+const CONFIRMS = [['pMenu', 0, 'Back to stages', () => { location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE0; }], ['pRestart', 3, 'Restart', () => { setPause(false); restartUI(); }],
   ['pStop', 1, 'Stop with this size', () => { paused = false; $('pause').style.display = 'none'; S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); }], ['pQuit', 2, 'Finish Eternal mode', () => { paused = false; $('pause').style.display = 'none'; S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); }]];
 let armed = null;
 function resetConfirms() { armed = null; for (const [id, , label] of CONFIRMS) $(id).textContent = label; $('pNote').textContent = ''; }
@@ -778,7 +778,7 @@ function saveRecord() {
     else if (MODE === 'exact') { const e = exactRaw(); if (r.exactMm === undefined || e < r.exactMm) { r.exactMm = e; r.exactTol = play.mis.exact_tol_mm; r.exactPerfect = !!(OPT.perfect && e > 0 && e <= perfMm()); r.newBest = true; } }   // the Records keep the real miss (tester 2026-12-09: the result said 44cm2mm and Records said plus or minus 0); the Perfect label is kept with the record
     else if (MODE === 'extra') { if (!r.score || EX.score > r.score) { r.score = EX.score; r.newBest = true; } }
     else {   // biggest ball. R2-34: builds before A180 stored the size rounded up to the next mm (248.65 as 248.7), so an old best could sit 1 mm above what the result screen says. A record without the floor stamp is healed by any run that matches it within 1 mm
-      const k = MODE, f = Math.floor(S.diam * 10 + 1e-6) / 10, o = r[k], stamp = 'fl_' + k, heal = o && !r[stamp] && f >= o - 0.1 - 1e-9;
+      const k = TRIAL ? 'trial' : MODE, f = Math.floor(S.diam * 10 + 1e-6) / 10, o = r[k], stamp = 'fl_' + k, heal = o && !r[stamp] && f >= o - 0.1 - 1e-9;
       if (!o || f > o + 1e-9 || heal) { r[k] = f; r.newBest = f > (o || 0) + 1e-9 || !o; }
       if (o ? (f > o + 1e-9 || heal) : true) r[stamp] = 1;
     }
