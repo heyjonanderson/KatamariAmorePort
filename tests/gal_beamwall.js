@@ -21,7 +21,8 @@ module.exports = async ({ g, ctx, step, K }) => {
       best = Math.min(best, minD); if (GA.beams[0].cap) { capAt = f2; break; }
       if (!GA.beams[0].on) break;
     }
-    assert(capAt >= 0, 'side ' + side + ': rolled into the beam and was not captured, closest ' + best.toFixed(1));
+    if (side === 1) assert(capAt >= 0, 'side ' + side + ': rolled into the beam and was not captured, closest ' + best.toFixed(1));
+    else { assert(GA.beams[0].list.length > 0 && capAt < 0, 'R2-29: second pass, the beam already holds things, so it must not take more (cap ' + capAt + ')'); assert(best > 8 && Math.abs(S.pos[0] - bx) > 9, 'R2-29: the used beam pushes the ball out, closest ' + best.toFixed(1) + ', now ' + Math.abs(S.pos[0] - bx).toFixed(1)); console.log('used beam repelled: closest', best.toFixed(1), 'now', Math.abs(S.pos[0] - bx).toFixed(1)); }
     for (f = 0; f < 600 && GA.beams[0].on; f++) step(1);
     // pick enough again for the next pass
     for (const q of take) { const oo = O[q.mono]; if (oo.state === 'map') { S.pos[0] = oo.pos[0]; S.pos[2] = oo.pos[2]; S.pos[1] = S.diam / 2 + 2; S.v = [0, 0]; step(2); } }

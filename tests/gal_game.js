@@ -29,7 +29,7 @@ module.exports = async ({ g, ctx, step, K }) => {
     boss.lives = 3; KG.startDive(GA, boss, 3); let f = 0; for (; f < 400 && !GA.beams[0].on; f++) step(1); assert(GA.beams[0].on, 'beam on'); assert.strictEqual(O[124].state, 'map', 'beam model shown');
     S.pos[0] = GA.beams[0].x + 3; const n0b = S.attached.filter(o => o.state === 'ball').length, v0 = S.volume; step(3); assert(GA.beams[0].cap, 'captured');
     const n1 = S.attached.filter(o => o.state === 'ball').length; assert.strictEqual(n1, n0b - Math.ceil(n0b / 2), 'half taken: ' + n0b + ' -> ' + n1); assert(S.volume < v0, 'volume came off');
-    assert(Math.abs(S.pos[0] - GA.beams[0].x) < 1e-6, 'held at the beam x'); for (f = 0; f < 200 && GA.beams[0].t < 100; f++) step(1); assert.strictEqual(O[139].state, 'map', 'captured ball shown behind the boss ' + O[139].state); assert(O[139].sc >= 0.2 && O[139].sc <= 0.5, 'its scale ' + O[139].sc);
+    step(30); assert(Math.abs(S.pos[0] - GA.beams[0].x) < 1e-6, 'held at the beam x');   // the ball is drawn in to the beam centre over a few frames since A180 for (f = 0; f < 200 && GA.beams[0].t < 100; f++) step(1); assert.strictEqual(O[139].state, 'map', 'captured ball shown behind the boss ' + O[139].state); assert(O[139].sc >= 0.2 && O[139].sc <= 0.5, 'its scale ' + O[139].sc);
     for (f = 0; f < 400 && GA.beams[0].on; f++) step(1); assert(!GA.beams[0].on, 'beam off'); assert.strictEqual(O[124].state, 'xhid');
     step(2); assert(GA.beams[0].list.length > 0, 'the boss carries them');
     // pick the boss up (wait for it to be back in formation first)

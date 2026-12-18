@@ -167,15 +167,18 @@
   // ---- one frame (FUN_000553a0, after the host has clamped the ball) ----
   function step(G, ball) {   // ball: { x, z, diam } in the enemy frame (z = PLAYER_Z)
     const D = G.D, ctx = G.ctx; G.frame++; if (G.stage >= 4) return;
-    G.lockX = null; let locked = false;
+    G.lockX = null; G.pushX = null; let locked = false;
     for (let k = 0; k < 4; k++) {   // the beams: model placed, capture tested (|beam x - ball x| < 10 and something on the ball), ball held at the beam's x while captured
       const b = G.beams[k];
       if (b.on) { ctx.beamPlace(b.x, b.z); b.t++; }
-      const inb = b.on && !b.cap && Math.abs(b.x - ball.x) < CAP_DX;
+      const used = !G.noRepel && b.list.length > 0;   // R2-29 (tester 2026-12-18): a beam that already holds captured things pushes the ball away instead of taking more (my reading of 'already being used'; G.noRepel turns it off)
+      const inb = b.on && !b.cap && !used && Math.abs(b.x - ball.x) < CAP_DX;
       if (inb && ctx.attCount() > 0) capture(G, b);
       else if (inb && b.frz == null) b.frz = ball.x;   // FUN_00025bdc runs even with nothing on the ball: the controls stay off until the beam ends (FUN_00025bc0)
       if (b.cap) { G.lockX = b.x; locked = true; } else if (b.on && b.frz != null) { G.lockX = b.frz; locked = true; }
+      else if (used && b.on && Math.abs(b.x - ball.x) < CAP_DX) G.pushX = b.x + (ball.x >= b.x ? CAP_DX : -CAP_DX);   // out through the side the ball is nearer to
     }
+    if (locked) G.pushX = null;
     // shots
     for (const b of G.bullets) {
       if (!b.on) continue;
