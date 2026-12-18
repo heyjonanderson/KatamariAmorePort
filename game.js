@@ -763,7 +763,11 @@ function saveRecord() {
     if (MODE === 'story') { if (S.won && (!r.story || el < r.story)) { r.story = +el.toFixed(1); r.newBest = true; } r.cleared = r.cleared || !!S.won; }
     else if (MODE === 'exact') { const e = exactRaw(); if (r.exactMm === undefined || e < r.exactMm) { r.exactMm = e; r.exactTol = play.mis.exact_tol_mm; r.exactPerfect = !!(OPT.perfect && e > 0 && e <= 10); r.newBest = true; } }   // the Records keep the real miss (tester 2026-12-09: the result said 44cm2mm and Records said plus or minus 0); the Perfect label is kept with the record
     else if (MODE === 'extra') { if (!r.score || EX.score > r.score) { r.score = EX.score; r.newBest = true; } }
-    else { const k = MODE; if (!r[k] || S.diam > r[k]) { r[k] = Math.floor(S.diam * 10 + 1e-6) / 10; r.newBest = true; } }
+    else {   // biggest ball. R2-34: builds before A180 stored the size rounded up to the next mm (248.65 as 248.7), so an old best could sit 1 mm above what the result screen says. A record without the floor stamp is healed by any run that matches it within 1 mm
+      const k = MODE, f = Math.floor(S.diam * 10 + 1e-6) / 10, o = r[k], stamp = 'fl_' + k, heal = o && !r[stamp] && f >= o - 0.1 - 1e-9;
+      if (!o || f > o + 1e-9 || heal) { r[k] = f; r.newBest = f > (o || 0) + 1e-9 || !o; }
+      if (o ? (f > o + 1e-9 || heal) : true) r[stamp] = 1;
+    }
     localStorage.setItem('kam_rec', JSON.stringify(rec)); return r.newBest;
   } catch (e) { return false; }
 }
