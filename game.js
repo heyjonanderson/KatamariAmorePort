@@ -526,7 +526,7 @@ function drawHud() {
     hx.drawImage(S.dashCool > 0 && UI.OUJINS ? UI.OUJINS : UI.OUJI, OX[fr >> 2][fr & 3], OY[fr >> 2], 96, 152, W - rw - es * 0.04, H - ph - es * 0.02, rw, ph);
     if (S.hitWater && UI.OUJI2) {   // in water the HUD puts a snorkel head (GiOUJI2, 35 px cells at (1 + 36 col, 1 + 36 row), the same frame index as the portrait) over the prince's head, 12 px right and 5 px down of the portrait (FUN_00033bac, A139). The two tilted heads for the leaning dash frames have no table entry that I found: their place is a guess
       const k = rw / 96, px = W - rw - es * 0.04, py = H - ph - es * 0.02, c = fr & 3, r = fr >> 2;
-      if (c < 3) hx.drawImage(UI.OUJI2, 2 + 72 * c, 2 + 72 * r, 70, 70, px + 3 * k, py - 1 * k, 70 * k, 70 * k);
+      if (c < 3 || r === 0) hx.drawImage(UI.OUJI2, 2 + 72 * c, 2 + 72 * r, 70, 70, px + 3 * k, py - 1 * k, 70 * k, 70 * k);   // A196: the first row has four snorkel heads (table 0x878ac: cells (1 + 36 c, 1) for c 0 to 3), so walk frame 3 used to get a dash head and sat wrong
       else { const t = r === 1 ? [2, 232, 70, 56] : [74, 233, 70, 55]; hx.drawImage(UI.OUJI2, t[0], t[1], t[2], t[3], px + 5 * k, py + 21 * k, t[2] * k, t[3] * k); }
     }
   }
