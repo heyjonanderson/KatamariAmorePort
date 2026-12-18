@@ -401,7 +401,7 @@ function draw(alpha) {
 
 // ---- HUD: original art (GAMEDATA / IMAGE .dat), layout is mine (PLACEHOLDER P16) ----
 const hudc = $('hud'), hx = hudc.getContext('2d');
-const IMGS = { EXTEK: 'ui/GAMEDT2x/GiEXTEKE.png', EXTEKJ: 'ui/GAMEDT2x/GiEXTEKJ.png', EXGAL1: 'ui/GAMEDT2x/GiEXGAL1.png', KFACE: 'ui/IMAGE/SYSIMG04.png', SIZEB: 'ui/GAMEDT2x/GiSIZEB.png', SIZEF: 'ui/GAMEDT2x/GiSIZEF.png', NUMW: 'ui/GAMEDT2x/GiNUM_W.png', NUMO: 'ui/GAMEDT2x/GiNUM_O.png', TIMER: 'ui/GAMEDT2x/GiTIMER.png', PAD: 'ui/IMAGE/SYSPAD.png', PADC: 'ui/IMAGE/SYSPADC.png', FX1: 'ui/GAMEDT2x/GiFx01.png', FX3: 'ui/GAMEDT2x/GiFx03.png', MONO: 'ui/GAMEDT2x/GiMONO.png', TIMERH: 'ui/GAMEDT2x/GiTIMERH.png', EARTH: 'ui/GAMEDT2x/GiEARTH.png', OUJI: 'ui/GAMEDT2x/GiOUJI.png', HAND: 'ui/GAMEDT2x/GiHAND.png', FX2: 'ui/GAMEDT2x/GiFx02.png', OUJI2: 'ui/GAMEDT2x/GiOUJI2.png' };
+const IMGS = { EXTEK: 'ui/GAMEDT2x/GiEXTEKE.png', EXTEKJ: 'ui/GAMEDT2x/GiEXTEKJ.png', EXGAL1: 'ui/GAMEDT2x/GiEXGAL1.png', KFACE: 'ui/IMAGE/SYSIMG04.png', SIZEB: 'ui/GAMEDT2x/GiSIZEB.png', SIZEF: 'ui/GAMEDT2x/GiSIZEF.png', NUMW: 'ui/GAMEDT2x/GiNUM_W.png', NUMO: 'ui/GAMEDT2x/GiNUM_O.png', TIMER: 'ui/GAMEDT2x/GiTIMER.png', PAD: 'ui/IMAGE/SYSPAD.png', PADC: 'ui/IMAGE/SYSPADC.png', FX1: 'ui/GAMEDT2x/GiFx01.png', FX3: 'ui/GAMEDT2x/GiFx03.png', MONO: 'ui/GAMEDT2x/GiMONO.png', TIMERH: 'ui/GAMEDT2x/GiTIMERH.png', EARTH: 'ui/GAMEDT2x/GiEARTH.png', OUJI: 'ui/GAMEDT2x/GiOUJI.png', HAND: 'ui/GAMEDT2x/GiHAND.png', FX2: 'ui/GAMEDT2x/GiFx02.png', OUJI2: 'ui/GAMEDT2x/GiOUJI2.png', OUJINS: 'ui/GAMEDT2x/GiOUJI_NS.png' };
 async function loadUI(task) { await Promise.all(Object.entries(IMGS).map(async ([k, u]) => { try { UI[k] = await loadImage(u); } catch (e) { G.err.push(String(e)); } task && task.step(1); })); }
 // glyph cells of the number sheets. big: 44x56, digits 0-4 on row 0, 5-9 on row 1. small: 32x40 on rows 2-3, row 3 also has c (cell 5) and m (cell 6)
 function glyph(ch) {
@@ -512,7 +512,7 @@ function drawHud() {
     const es = Math.max(120, Math.min(260, H * 0.3)); hx.drawImage(UI.EARTH, 32, 26, 126, 132, W - es * 126 / 132, H - es, es * 126 / 132, es);   // the picture's own edges sit on the screen corner
     const moving = S.speed > 0.05 && (Math.abs(S.input && S.input.L || 0) > 0.2 || Math.abs(S.input && S.input.R || 0) > 0.2), fr = S.dash ? (S.frame >> 2 & 1 ? 7 : 11) : moving ? [0, 1, 2, 3][ouji.pat % 4] : 0, ph = es * 0.66;
     const OX = [[24, 146, 268, 390], [20, 144, 267, 386], [22, 143, 265, 382]], OY = [12, 174, 335], rw = ph * 96 / 152;   // frame rectangles measured from the sheet
-    hx.drawImage(UI.OUJI, OX[fr >> 2][fr & 3], OY[fr >> 2], 96, 152, W - rw - es * 0.04, H - ph - es * 0.02, rw, ph);
+    hx.drawImage(S.dashCool > 0 && UI.OUJINS ? UI.OUJINS : UI.OUJI, OX[fr >> 2][fr & 3], OY[fr >> 2], 96, 152, W - rw - es * 0.04, H - ph - es * 0.02, rw, ph);
     if (S.hitWater && UI.OUJI2) {   // in water the HUD puts a snorkel head (GiOUJI2, 35 px cells at (1 + 36 col, 1 + 36 row), the same frame index as the portrait) over the prince's head, 12 px right and 5 px down of the portrait (FUN_00033bac, A139). The two tilted heads for the leaning dash frames have no table entry that I found: their place is a guess
       const k = rw / 96, px = W - rw - es * 0.04, py = H - ph - es * 0.02, c = fr & 3, r = fr >> 2;
       if (c < 3) hx.drawImage(UI.OUJI2, 2 + 72 * c, 2 + 72 * r, 70, 70, px + 3 * k, py - 1 * k, 70 * k, 70 * k);
