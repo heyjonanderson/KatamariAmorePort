@@ -74,7 +74,7 @@ const VIEWWIDE = new URLSearchParams(location.search).get('view') === 'wide' || 
 const CAMSIDE = new URLSearchParams(location.search).get('camside') || '1';   // '2' brings back the two-sided camera ray (A134)
 const FARMODE = new URLSearchParams(location.search).get('far') || 'engine';
 const CULLMODE = new URLSearchParams(location.search).get('cull') || 'ccw';
-const setCull = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);  if (CULLMODE === 'off') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(CULLMODE === 'cw' ? gl.CW : gl.CCW); } };
+const setCull = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);  if (CULLMODE === 'off') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace((CULLMODE === 'cw') !== galMirror ? gl.CW : gl.CCW); } };
 const LIGHTS = [['Original', 0.5, 1, 1], ['Soft', 0.55, 0.45, 0], ['Flat', 1, 0, 0], ['Strong', 0.3, 0.7, 0]], FILTERS = ['Smooth', 'Sharp', 'Pixel'], SET = { light: 0, filter: 0 }, ALLTEX = [];
 try { const s = JSON.parse(localStorage.getItem('kam_set') || '{}'); SET.light = s.lt === 2 ? s.light | 0 : 0; SET.filter = s.filter | 0; } catch (e) {}   // lt 2 = the preset list with Original first; older saved values meant the old list, so they fall back to Original
 if (!LIGHTS[SET.light]) SET.light = 0; if (!FILTERS[SET.filter]) SET.filter = 0;
@@ -177,6 +177,7 @@ function restart() {
   if (MODE === 'extra' && EXG === 3) S.timeLimit = Infinity;   // Galaga has no time limit; it ends after stage 3 (tester, A173)
   if (MODE === 'exact') S.goal = play.mis.exact_mm / 10;   // MISSION_DATA_EXT: the exact-size target, in mm (A91)
   $('msg').style.display = 'none'; acc = 0;
+  $('bStop').style.display = MODE === 'exact' || MODE === 'eternal' ? 'block' : 'none';   // the result screen hides it; a retry brings it back (tester 2026-12-17, A186)
 }
 
 // ---- input ----
@@ -264,8 +265,10 @@ function stageFar() {   // optional long draw distance: the stage's whole object
   _sf = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 1.2; _sfPlay = play; return _sf;
 }
 const eulY = a => KSim.eulerView(0, a * 180 / Math.PI, 0);   // eulerView takes degrees; the mini-game code works in radians (A168)
+const GALOLD = qs.get('galcam') === 'old' || !!OPT.galcam_old;   // A186: the old Galaga camera (eye below the floor, rolled 180 degrees: thrown things fell up the screen) stays reachable with ?galcam=old
+let galMirror = false;   // Galaga new camera: the picture is mirrored in x to keep the left and right of the old one, so the winding of faces flips
 const GALROLL = () => !OPT.galliteral;   // see A164: rolled 180 degrees about the view axis so the player is at the bottom and the formation at the top (`galliteral` in kam_opt keeps the code's (0,1,0) up vector)
-const GALCAM_EYE = [0, -100, -200];   // FUN_0000c578(eye, 0, -100, -200) and FUN_0000c578(target, 0, 0, 0) in FUN_0002918c when selectedMiniGame is 3
+const GALCAM_EYE = [0, -100, -200], GALCAM_EYE2 = [0, 100, -200];   // GALCAM_EYE2 (A186): the same spot mirrored above the floor, up vector (0,1,0), x flipped: the same layout on screen, and gravity pulls down the screen   // FUN_0000c578(eye, 0, -100, -200) and FUN_0000c578(target, 0, 0, 0) in FUN_0002918c when selectedMiniGame is 3
 function camInit() {   // gYm_CameraInit: the row for the current size, no transition
   const idx = KSim.cameraRow(S), cp = KSim.cameraParams(S, idx);
   cam.idx = idx; cam.back = cp.back; cam.up = cp.up; cam.ahead = cp.ahead; cam.lookUp = cp.lookUp; cam.far = cp.far; cam.trans = 0; cam.ready = true;
@@ -310,22 +313,23 @@ function draw(alpha) {
   cam.yaw = prevYaw + (S.yaw - prevYaw) * alpha;
   const cfx = Math.sin(cam.yaw), cfz = Math.cos(cam.yaw);
   const GALCAM = MODE === 'extra' && EXG === 3 && GAL && !OPT.galcam_off;   // Galaga: FUN_0002918c overwrites eye and target with fixed world points after the table camera (A164)
-  const eyeFull = GALCAM ? GALCAM_EYE.slice() : [pos[0] - cfx * cam.back, pos[1] + cam.up, pos[2] - cfz * cam.back];
+  const eyeFull = GALCAM ? (GALOLD ? GALCAM_EYE : GALCAM_EYE2).slice() : [pos[0] - cfx * cam.back, pos[1] + cam.up, pos[2] - cfz * cam.back];
   // keep the camera inside the room, as the engine does (FUN_000295ec, A112). One ray from the ball to the wanted eye against the stage's camera hit data. No hit: nothing changes. A hit at fraction f of the way
   // swings the eye straight up, about the horizontal axis across the view, by 10 degrees + 75 degrees * (1 - f), but never past 85 degrees of elevation, at the same distance and with no easing; the eye is then kept
   // at least 0.1 cm above the floor. (My old rule shrank the distance and eased back; the engine does neither.) cam.L is the eye distance, used below to hide the prince when the camera is on top of the ball
   const tgt = GALCAM ? [0, 0, 0] : [pos[0] + cfx * cam.ahead, pos[1] + cam.lookUp, pos[2] + cfz * cam.ahead];
   const rb = [eyeFull[0] - pos[0], eyeFull[1] - pos[1], eyeFull[2] - pos[2]], lb = Math.hypot(rb[0], rb[1], rb[2]) || 1;   // the test ray: ball to the wanted eye
   const d0 = [eyeFull[0] - tgt[0], eyeFull[1] - tgt[1], eyeFull[2] - tgt[2]], len0 = Math.hypot(d0[0], d0[1], d0[2]) || 1, hz = Math.hypot(d0[0], d0[2]) || 1, e0 = Math.atan2(d0[1], hz);   // the swing turns the eye round the look-at point (c60c: eye = look + R * (eye - look))
-  let e = e0; { const t = GALCAM ? null : KSim.rayHit(S, pos[0], pos[1], pos[2], rb[0] / lb, rb[1] / lb, rb[2] / lb, lb, CAMSIDE !== '2');
+  let e = e0; { const t = GALCAM || (EXG === 2 && S.hitWater) ? null : KSim.rayHit(S, pos[0], pos[1], pos[2], rb[0] / lb, rb[1] / lb, rb[2] / lb, lb, CAMSIDE !== '2');
     if (t !== null) { const f = t / lb, sw = Math.min(10 + 75 * Math.min(1, Math.max(0, 1 - f)), 85 - e0 * 180 / Math.PI); e = e0 + Math.max(0, sw) * Math.PI / 180; } }
   cam.e = e; cam.L = lb;
   const eye = GALCAM ? eyeFull : [tgt[0] + d0[0] / hz * Math.cos(e) * len0, Math.max(0.1, tgt[1] + Math.sin(e) * len0), tgt[2] + d0[2] / hz * Math.cos(e) * len0];
   const far = OPT.far ? Math.max(play.mis.far || 800, stageFar()) : FARMODE === 'old' ? Math.max(cam.far, play.mis.far || 800, play.mis.far2 || 0, cam.back * 3) : (play.mis.far || 800);   // The scene camera (the singleton FUN_0002bca8 draws the world with) gets the FIRST near/far pair of GRAPHICS (A52); the second pair goes to another object. Far is fixed per stage, 800 cm in stage 1. ?far=old brings back the longer clip range I used before
   // The original's scene camera is perspective(fov 48 degrees HORIZONTAL, aspect = height / width): FUN_0002a8b8, fov 0x42400000 set in FUN_0002c5xx. Vertical is 33 degrees at 3:2 (A88)
   const pj = M.persp(Math.max(2 * Math.atan(Math.tan(24 * Math.PI / 180) * h / w), VIEWWIDE ? 2 * Math.atan(Math.tan(24 * Math.PI / 180) / 1.5) : 0), w / h, Math.max(R * 0.03, 0.05), far);
-  if (GALCAM && !OPT.galshift_off) pj[9] = -0.19;   // Galaga: the picture sits 9.5 percent of the screen height higher (original video 136040 points: ball at 68 percent of the height, first ship row at 18; the port had 82 and 27; A182)
-  const vp = M.mul(pj, M.look(eye, tgt, GALCAM && GALROLL() ? [0,-1,0] : [0,1,0]));
+  galMirror = GALCAM && !GALOLD; if (galMirror) pj[0] = -pj[0];
+  if (GALCAM && GALOLD && !OPT.galshift_off) pj[9] = -0.19;   // Galaga: the picture sits 9.5 percent of the screen height higher (original video 136040 points: ball at 68 percent of the height, first ship row at 18; the port had 82 and 27; A182)
+  const vp = M.mul(pj, M.look(eye, tgt, GALCAM && GALOLD && GALROLL() ? [0,-1,0] : [0,1,0]));
   gl.useProgram(P); gl.uniform1f(L.alpha, 1); gl.uniform1f(L.flat, 0); gl.uniform3f(L.light, LIGHTS[SET.light][1], LIGHTS[SET.light][2], LIGHTS[SET.light][3]); gl.uniformMatrix4fv(L.vp, false, vp); gl.uniform1i(L.tex, 0);
   gl.enableVertexAttribArray(L.pos); gl.enableVertexAttribArray(L.nrm); gl.enableVertexAttribArray(L.uv);
   { // see-through cutout (option, off by default): map and loose objects that are nearer the camera than the ball centre fade out in a disc round the ball on screen. The original has no such thing (A167)
@@ -369,7 +373,7 @@ function draw(alpha) {
     let off = KSim.tableParams(S).oujiZ; {   // distance behind the ball centre: the speed table's column 17 (f32OujiOffsetZ), not my R + 1.6 (A89)
       const t = KSim.rayHit(S, pos[0], pos[1] - R * 0.5, pos[2], -fx, 0, -fz, off + 1.5); if (t !== null) off = Math.max(R * 0.6, t - 1.5); }   // do not stand inside a wall behind the ball
     const c = Math.cos(yawI), sn = Math.sin(yawI), Ry = [-c,0,-sn, 0,1,0, sn,0,-c];    // rotY(yaw + 180 degrees), like the original's prince matrix (FUN_00025bf4): the model's -z face points along the roll direction (A81)
-    const galFlip = GALCAM && GALROLL();   // Galaga: the camera is rolled 180 degrees, so the prince is turned over and stands on the screen-bottom side of the ball, head up on screen (tester: he was upside down, A173)
+    const galFlip = GALCAM && GALOLD && GALROLL();   // Galaga: the camera is rolled 180 degrees, so the prince is turned over and stands on the screen-bottom side of the ball, head up on screen (tester: he was upside down, A173)
     const ppos = [pos[0] - fx * off, galFlip ? pos[1] + R : pos[1] - R, pos[2] - fz * off];
     if (S.flipT > 0) {   // quick turn (A66, A89): FUN_00026f24 puts him on a straight line over the ball along the heading the hop started with, from z0 behind to z0 in front, peak 2 x diameter high (sin of progress x pi)
       const t = Math.max(0, Math.min(1, 1 - (S.flipT - alpha) / S.flipN)), f0x = Math.sin(S.flipYaw0), f0z = Math.cos(S.flipYaw0), z0 = KSim.tableParams(S).oujiZ;
@@ -484,7 +488,7 @@ function drawHud() {
   // goal marker text
   hx.fillStyle = '#fff'; hx.font = '12px system-ui, sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText((MODE === 'extra' ? exHud() : S.targetLabel ? 'catch: ' + S.targetLabel + ' (' + fmtDiam(S.goal) + ')' : MODE === 'exact' ? 'make it ' + fmtDiam(S.goal) : MODE === 'timeattack' || MODE === 'eternal' ? '' : 'goal ' + fmtDiam(S.goal)) + '   ' + S.picked + ' picked', 10, gs * 0.64 + nh + 18); hx.shadowBlur = 0;
   // timer, as in the original: minutes left in white beside a clock whose needle sweeps once a minute. The last minute turns red and counts seconds (A70)
-  const inf = !isFinite(S.timeLimit), el = S.frame / KSim.FPS, left = inf ? el : Math.max(0, S.timeLimit - el), ts = Math.max(64, Math.min(96, Math.min(W, H) * 0.16)), tx = W - ts - 12, ty = 12;
+  const inf = !isFinite(S.timeLimit), el = tFrame() / KSim.FPS, left = inf ? el : Math.max(0, S.timeLimit - el), ts = Math.max(64, Math.min(96, Math.min(W, H) * 0.16)), tx = W - ts - 12, ty = 12;
   const lastMin = !inf && left < 60, face = lastMin ? UI.TIMERH : UI.TIMER;
   const showTimer = MODE !== 'exact' && MODE !== 'eternal' && !(MODE === 'extra' && EXG === 3);   // no clock in Exact Size and Eternal (tester)
   if (face && showTimer) hx.drawImage(face, tx, ty, ts, ts);
@@ -587,7 +591,7 @@ const rings = []; let fxDash = 0;
 function drawFx() {
   const sc = G.ballScr, W = hudc.width, H = hudc.height, now = performance.now(), over = S.won || lost;
   fxDash = (S.dash && !over && S.speed > 0.1) ? Math.min(1, fxDash + 0.12) : Math.max(0, fxDash - 0.08);
-  if (fxDash > 0 && UI.FX1 && !OFF('lines')) {
+  if (fxDash > 0 && UI.FX1 && qs.get('lines') === '1') {   // off by default: testers say the original shows no lines on dash (2026-12-17, A186); ?lines=1 brings my old speed lines back
     hx.save(); hx.globalAlpha = 0.5 * fxDash;
     for (let k = 0; k < 16; k++) {
       const side = k % 2 ? 1 : -1, spread = ((k * 0.6180339) % 1) * 0.26, x = 0.5 + side * (0.26 + spread) , ph = ((now / 260 + k * 0.37) % 1), y = ph * 1.3 - 0.15, len = H * (0.22 + 0.1 * ((k * 0.37) % 1));
@@ -625,6 +629,7 @@ function drawToast() {
   x.restore();
 }
 
+function tFrame() { return MODE === 'extra' && EXG === 2 && EX && EX.freezeF !== undefined ? EX.freezeF : S.frame; }   // Kuma: the timer stops when the Heihachi statue is touched (tester, A186)
 function frame(now) {
   requestAnimationFrame(frame);
   if (!G.ready) return;
@@ -638,7 +643,7 @@ function frame(now) {
     const over = S.won || lost;
     if (over && !(MODE === 'extra' && EXG === 2 && (overN = (overN || 0) + 1) <= 90)) { acc -= stepDt; n++; G.frames++; continue; }   // the stage is over (time up, goal cleared, caught): the sim and the timer stop at once (testers 2026-12-10, A180). Kuma keeps 3 s of zero-input rolling so the ball slows and settles after the statue
     if (MODE === 'extra' && !over) exPre();
-    KSim.step(S, over ? { L: 0, R: 0 } : MODE === 'extra' && EXG === 3 && GAL ? galInp(inp) : inp); if (MODE === 'extra' && EXG === 3 && GAL) galFix(); camStep();
+    KSim.step(S, over || (EXG === 2 && EX.hit) ? { L: 0, R: 0 } : MODE === 'extra' && EXG === 3 && GAL ? galInp(inp) : inp); if (MODE === 'extra' && EXG === 3 && GAL) galFix(); camStep();
     let gotPick = false;
     for (const ev of S.events) { if (ev.type === 'spin') KSnd.se('KD_SE_game_09'); else if (ev.type === 'dash') KSnd.se('KD_SE_game_10'); }   // SND_SE_SPIN (id 15) on the stroke that starts the wheel spin, SND_SE_DASH (id 16) on the one that starts the dash (OujiDash.cppi, A101, A120)
     for (const ev of S.events) {                                             // sound cues (guesses: ASSUMPTIONS P23)
@@ -662,7 +667,7 @@ function frame(now) {
     if (!over && isFinite(S.timeLimit) && S.timeLimit * KSim.FPS - S.frame <= 30 * KSim.FPS && S.frame % KSim.FPS === 0) KSnd.se('KD_SE_game_19');   // last 30 seconds: a 1 s sound (id 0x19, game_19) is restarted whenever it is not playing (A94)
     if (isFinite(S.timeLimit) && S.timeLimit > 60 && S.frame === Math.round((S.timeLimit - 60) * KSim.FPS) && window.KText) toast = bannerToast(KText.clean(KText.group('REMAIN_1MIN')[0]));   // "1 minute remaining", from FUN_00024xxx: shown when the remaining-frames counter hits 60 s (A93)
     if (MODE === 'extra' && !over) exTick();
-    if (!over && S.frame / KSim.FPS >= S.timeLimit) { if (MODE === 'timeattack' || MODE === 'extra') { S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); } else { lost = true; KSnd.stopBgm(); } }   // time attack: running out the clock is how the run ends (sCheckTime), story: failed (A92)
+    if (!over && tFrame() / KSim.FPS >= S.timeLimit) { if (MODE === 'timeattack' || MODE === 'extra') { S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); } else { lost = true; KSnd.stopBgm(); } }   // time attack: running out the clock is how the run ends (sCheckTime), story: failed (A92)
     // prince walk cycle: advances while there is stick input (4 frames per pose, 2 when dashing)
     if (!over && (Math.abs(inp.L) > 0.2 || Math.abs(inp.R) > 0.2)) { ouji.t += S.dash ? 2 : 1; if (ouji.t >= 4) { ouji.t = 0; ouji.pat = (ouji.pat + 1) % 4; } } else if (ouji.t === 0) ouji.pat = 0;
     spawnDust(over);
@@ -837,6 +842,8 @@ function exPick(name) {
     else if (k >= 2) KSnd.se('s03');   // fruit: id 0x21
   }
 }
+// Time bonus (A186): the original's 24750 point run (Kuma video, 2 min 36 s of the 300 s limit) is the tricks' 17600 plus 143 whole seconds left times 50. One data point; the rule is read from it, not from the binary
+function tekTimeBonus() { const lim = S.timeLimit; if (!isFinite(lim)) return 0; return Math.floor(Math.max(0, lim - tFrame() / KSim.FPS)) * 50; }
 function tekScore() {   // ExTekken::calcScore (the original counts the monos attached at the end; the trick items never fall off here, so the pickup counts are the same)
   const cnt = EX.tek ? EX.tek.slice() : [0, 0, 0, 0, 0, 0];
   const t = []; for (let n = 0; n < 3; n++) { let best = -1, run = 0; for (let i = 0; i < 6; i++) { if (cnt[i] >= run && cnt[i] >= TEK_MIN[i]) { best = i; run = cnt[i]; } } if (best < 0) break; t.push(best); cnt[best] = 0; }
@@ -848,7 +855,7 @@ function tekScore() {   // ExTekken::calcScore (the original counts the monos at
 // ---- Galaga (S021): the enemy flow is galaga.js (A161). The monos are the T-set instances in the binary's order: 0 to 19 BOSSGALAGA, 20 to 27 GALBOSS, 28 to 55 GOEI, 56 to 67 TONBO, 68 to 119 GALAGA, 120 to 123 ENEMYSHOT, 124 on beam and capture models, which are never shown here
 function galInit() {
   const O = S.objs; if (O.length < 149) { G.err.push('galaga: ' + O.length + ' monos'); return; }
-  for (let i = 0; i < O.length; i++) { O[i].noPick = i >= 120; xshow(O[i], false); }
+  for (let i = 0; i < O.length; i++) { O[i].noPick = i >= 120; if (i >= 120) O[i].catchMm = 0; xshow(O[i], false); }   // the bullets, the beam and the capture models are never solid: the beam model was a 16 cm wide wall that kept the ball outside the 10 cm capture range (tester 2026-12-17, A186)
   S.pickRaw = true; S.noClimbAll = true;
   const ctx = {
     show: (i, on) => xshow(O[i], on),
@@ -908,7 +915,7 @@ function tekSeq() {   // FUN_00032880: state 2 waits for kuma_down (id 46) and 3
   if (q.st === 2) {
     if (++q.c < 29 || q.c < q.dur) return;   // kuma_down is 0.94 s = 29 frames
     const n = Math.max(tc, 1) + (b > 0 ? b - 1 : 0); q.pd = n === 1 ? 1 : n + 1; q.st = 3; q.i = 0; q.p = 15;
-    KSnd.se(EX.score ? 'kuma_waza01' : 'kuma_dm_l_02'); return;
+    KSnd.se(EX.tech ? 'kuma_waza01' : 'kuma_dm_l_02'); return;
   }
   if (q.st !== 3 || --q.p > 0) return;
   q.p = 15; const i0 = q.i++;
@@ -919,7 +926,7 @@ function tekSeq() {   // FUN_00032880: state 2 waits for kuma_down (id 46) and 3
   if (i0 === 3) q.p = 60;
 }
 function exTick() {
-  if (EXG === 2 && !EX.hit) { const R = S.diam / 2; for (const o of S.objs) if (o.n === 'HEIHACHI' && o.state === 'map' && Math.hypot(o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]) <= R + o.maxlen) { EX.hit = true; EX.score = tekScore(); if (!o.noStatueRoll) { const sv = [o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]]; KSim.attachMono(S, o, sv); } /* the statue is rolled up when it triggers the run's end: it counts and adds its size (testers 2026-12-10, A180) */ EX.seq = { c: 0, st: 2, dur: EX.techs.length ? 31 : 1, i: 0, p: 15, pd: 0 }; KSnd.se('kuma_down'); break; } }   // touching the statue (mono name index 0x1a, MonoHit) sets clearFlag 1 and plays id 46; the run is over when the trick popup (FUN_00032880) reaches clearFlag 4 (A161)
+  if (EXG === 2 && !EX.hit) { const R = S.diam / 2; for (const o of S.objs) if (o.n === 'HEIHACHI' && o.state === 'map' && Math.hypot(o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]) <= R + o.maxlen) { EX.hit = true; EX.freezeF = S.frame; EX.tech = tekScore(); EX.score = EX.tech + tekTimeBonus(); if (!o.noStatueRoll) { const sv = [o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]]; KSim.attachMono(S, o, sv); } /* the statue is rolled up when it triggers the run's end: it counts and adds its size (testers 2026-12-10, A180) */ EX.seq = { c: 0, st: 2, dur: EX.techs.length ? 31 : 1, i: 0, p: 15, pd: 0 }; KSnd.se('kuma_down'); break; } }   // touching the statue (mono name index 0x1a, MonoHit) sets clearFlag 1 and plays id 46; the run is over when the trick popup (FUN_00032880) reaches clearFlag 4 (A161)
   if (EXG === 2 && EX.seq) tekSeq();
   if (EXG === 3 && GAL) EX.score = galScore();
   if (EXG === 1 && PAC) { pacPost(); if (EX.dots && pacRemain() === 0) { S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); } }   // Game::sCheck1P: no pac-dot or pellet left on the map is a success (GameClear.cppi)

@@ -13,6 +13,9 @@
   // KPARAM, read out of the binary (tools/kparam.json, ASSUMPTIONS A71). Only the ones the sim uses are here
   const KP = { registance: 0.0352, moveTurnRegist: 0.1234, getRatio: 0.1, crumbleRatio: 0.03, crumbleDepth: 5, crumbleAngle: 0.28, crumbleSpeedRatio: 0.98, convergeRatio: 0.015, halfSpeed: 0.4, tilt1: 0.29, tilt2: 0.99, brakeSpeedRatio: 0.45 };
   const WALL_NY = Math.cos(0.74 * Math.PI / 2), FLAT_NY = Math.cos(0.0453 * Math.PI / 2);   // KPARAM f32WallAngle and f32FlatAngle, times 90 degrees (A103): a face with normal.y (up) at or under WALL_NY is a wall, at or over FLAT_NY it is flat ground
+  // A186: Big City BRIDGE. Its collision box is 85 m tall (lo/hi y +-42 m) but the model is a 15 m slab (y -39.9 to -24.6 m from the origin, a road deck at ground level), so a ball under about 60 m met a 71 m wall at the end of the bridge. Testers: nothing should block the bridge. The box now uses the model's own height range. lo/hi y relative to the object origin (cm).
+  const BOX_Y = { BRIDGE: [-3985.2, -2461.5] };
+  const BRAKE_CAP_DIAM = 20000, BRAKE_CAP_FRAMES = 30;   // A186, see the brake start in the control step
   const BRAKE_COS = Math.cos(0.334 * Math.PI / 2);   // KPARAM f32BrakeAngle 0.334 * 90 degrees
   const DRAG = KP.registance;        // A71: drag per frame as a fraction of velocity (the engine subtracts v * Registance along the motion)
   // MonoHit.cppi gYm_MonoHitSetInfo: catch diameter (mm) from box volume * volume ratio / GetRatio, as a sphere
@@ -378,8 +381,9 @@
       if ((o.set || 'S') !== SET) continue;
       const i = play.info[o.n]; if (!i) continue;
       const ext = [i.hi[0]-i.lo[0], i.hi[1]-i.lo[1], i.hi[2]-i.lo[2]];
+      const bfy = opts.noBoxFix ? null : BOX_Y[o.n], blo = bfy ? [i.lo[0], bfy[0], i.lo[2]] : i.lo, bhi = bfy ? [i.hi[0], bfy[1], i.hi[2]] : i.hi;   // A186
       S.objs.push({ n: o.n, model: i.model, pos: o.p.slice(), rot: eulerView(o.r[0], o.r[1], o.r[2]), rawRot: o.r, catchMm: cm(i), boxvol: i.boxvol, addRatio: i.add_ratio,
-        r: 0.5 * Math.hypot(ext[0], ext[1], ext[2]), halfXZ: 0.5 * Math.max(ext[0], ext[2]), top: o.p[1] + i.hi[1], lo: i.lo, hi: i.hi, maxlen: Math.max(Math.hypot(...i.lo), Math.hypot(...i.hi)), layer: o.layer || 0, state: (o.layer || 0) === 0 ? 'map' : 'hidden', path: (i.path && play.mis.splines && play.mis.splines[i.path.no]) ? { pts: play.mis.splines[i.path.no], speed: i.path.speed, t: 0 } : null });
+        r: 0.5 * Math.hypot(ext[0], ext[1], ext[2]), halfXZ: 0.5 * Math.max(ext[0], ext[2]), top: o.p[1] + bhi[1], lo: blo, hi: bhi, maxlen: Math.max(Math.hypot(...i.lo), Math.hypot(...i.hi)), layer: o.layer || 0, state: (o.layer || 0) === 0 ? 'map' : 'hidden', path: (i.path && play.mis.splines && play.mis.splines[i.path.no]) ? { pts: play.mis.splines[i.path.no], speed: i.path.speed, t: 0 } : null });
     }
     for (const o of S.objs) if (o.path) { const sp = splineAt(o.path.pts, 0); o.pos = sp.pos; o.ppos = sp.pos.slice(); o.rot = pathRot(sp.tan, null); }   // tSpline starts at 0 (A96)
     return S;
@@ -870,7 +874,7 @@
       if (oldMag > 1e-4 && (ix * -vx + iz * -vz) / oldMag >= BRAKE_COS) {
         const along = (fx * vx + fz * vz) / oldMag, grp = along > 0.7 ? (S.dash ? 'D' : 'F') : along < -0.7 ? 'B' : 'S', mspd = tp.speed * tp['r' + grp];
         braking = S.brake || oldMag >= KP.brakeSpeedRatio * mspd;
-        if (braking && !S.brake) S.brakeEffect = tp['brake' + grp];   // chosen when the brake starts, by which way the ball travels (sCheckBreakInput)
+        if (braking && !S.brake) { S.brakeEffect = tp['brake' + grp]; if (S.diam >= BRAKE_CAP_DIAM && !S.noBrakeCap) S.brakeEffect = Math.max(S.brakeEffect, mspd / BRAKE_CAP_FRAMES); }   // chosen when the brake starts, by which way the ball travels (sCheckBreakInput). A186: from 200 m up the table's last rows brake over hundreds of frames (S006 at 1 km: 373); testers say the original stops a huge ball about as fast as a small one, so the stop from full speed is capped at 30 frames (a guess from their words, not from the binary)
       }
       if (braking && !S.brake && S.flipT === 0) S.events.push({ type: 'brake' });   // first brake frame, not during the U-turn hop (sCheckBreakInput, A101)
       S.brake = braking;

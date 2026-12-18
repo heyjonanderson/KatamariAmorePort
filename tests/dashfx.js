@@ -1,4 +1,4 @@
-// P16 test switches: ?off=lines removes the dash speed lines from the 2D layer, ?off=all removes every dash effect candidate. Needs playwright and a server on :8123 (python3 -m http.server 8123 in the repo)
+// P16 (A186): the dash speed lines are off by default (testers: the original has none); ?lines=1 brings them back. ?off=all removes the other dash effects ?off=all removes every dash effect candidate. Needs playwright and a server on :8123 (python3 -m http.server 8123 in the repo)
 const { chromium } = require('playwright');
 async function count(q) {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -9,8 +9,8 @@ async function count(q) {
   await b.close(); return { n, errs };
 }
 (async () => {
-  const a = await count(''), o = await count('&off=lines'), all = await count('&off=all');
-  console.log('default', JSON.stringify(a), 'off=lines', JSON.stringify(o), 'off=all', JSON.stringify(all));
+  const a = await count('&lines=1'), o = await count(''), all = await count('&off=all');
+  console.log('lines=1', JSON.stringify(a), 'default', JSON.stringify(o), 'off=all', JSON.stringify(all));
   const ok = a.n[1] && a.n[0] - o.n[0] > 200 && Math.abs(o.n[0] - all.n[0]) < 150 && !a.errs.length && !o.errs.length && !all.errs.length;   // the lines add about 600 pixels on the flanks; the rest of the 2D layer there (portrait, gear) stays
   console.log(ok ? 'ok' : 'FAIL'); process.exit(ok ? 0 : 1);
 })();
