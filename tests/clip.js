@@ -16,7 +16,7 @@ function lump(S, R, seed) {
 }
 function run(Hr, ang, dashMode, wid, seed) {
   const S = K.create(play, {}); for (let i = 0; i < 120; i++) K.step(S, {});
-  if (scale !== 1) { S.diam *= scale; }
+  if (scale !== 1) { const r0 = K.radius(S); S.diam *= scale; S.volume = (4 * Math.PI / 3) * Math.pow((S.diam - 0.02) / 200, 3); S.pos[1] += K.radius(S) - r0; }   // the volume has to follow the diameter, or the next pickup puts the old size back (found 2026-12-18: scales above 6 were false alarms)
   if (LUMP) lump(S, K.radius(S), seed);
   const R = K.radius(S), D = 2 * R, H = Hr * D, fl = S.pos[1] - R, yaw = S.yaw + ang, fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), d = R + 12;
   const bx = S.pos[0] + fx * d, bz = S.pos[2] + fz * d, c = Math.cos(S.yaw), sn = Math.sin(S.yaw);
@@ -35,9 +35,9 @@ function run(Hr, ang, dashMode, wid, seed) {
   return { bad, climbed };
 }
 if (process.env.ONE) { const a = process.env.ONE.split(',').map(Number); console.log(JSON.stringify(run(...a))); process.exit(0); }
-let n = 0, nb = 0; const out = [];
+let n = 0, nb = 0; const out = [], byHr = {};
 for (const Hr of [0.45, 0.55, 0.65, 0.7, 0.75, 0.85, 1.0, 1.2]) for (const ang of [0, 0.2, -0.2, 0.5, -0.5, 0.9]) for (const dm of [0, 1, 2]) for (const wid of [30, 6]) for (const seed of (LUMP ? [1, 2, 3] : [1])) {
-  const r = run(Hr, ang, dm, wid, seed); n++; if (r.bad) { nb++; if (out.length < 14) out.push(JSON.stringify({ Hr, ang, dm, wid, seed, ...r.bad })); }
+  const r = run(Hr, ang, dm, wid, seed); n++; if (r.bad) { nb++; byHr[Hr] = (byHr[Hr] || 0) + 1; if (out.length < 14) out.push(JSON.stringify({ Hr, ang, dm, wid, seed, ...r.bad })); }
 }
-console.log(st, 'runs', n, 'pass-through', nb); out.forEach(l => console.log(l));
+console.log(st, 'runs', n, 'pass-through', nb, 'by box height / diameter', JSON.stringify(byHr)); out.forEach(l => console.log(l));
 process.exit(nb ? 1 : 0);
