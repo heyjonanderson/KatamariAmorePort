@@ -791,9 +791,9 @@
     S.lumps = lumpsOf(S, R); { const dn = mvec(mtr(S.R), [0, -1, 0]), want = S.lumps.length && !S.ray ? Math.min((lumpMult(S.lumps, dn) - 1) * R, LUMP_LIFT_MAX * R) : 0; S.lift += (want - S.lift) * 0.3; if (S.lift < 1e-4) S.lift = 0; }
     if (S.ctrlOff > 0) { S.ctrlOff--; inp = { L: 0, R: 0, dash: false, flip: false }; }   // OujiControlDisableTime: no prince input for a few frames after a crush (A100)
     S.pos[1] -= S.liftApplied; S.liftApplied = 0;   // the physics below runs on the round ball; the lift is added back at the end of the step
-    // single stick (inp.sx, inp.sz, x right, z forward): both sticks carry the same vector (A121). Otherwise two vertical sticks L and R
+    // single stick (inp.sx, inp.sz, x right, z forward): both sticks carry the same vector (A121). inp.sticks = [[lx, lz], [rx, rz]] is a gamepad with both sticks as full vectors (sideways slide, A202). Otherwise two vertical sticks L and R
     const pad = inp.pad ? padSticks(inp.pad[0], inp.pad[1]) : null;
-    const st = pad ? readCtrl(pad[0], pad[1]) : inp.sx !== undefined ? readCtrl([inp.sx, inp.sz], [inp.sx, inp.sz]) : readSticks(inp.L, inp.R);
+    const st = inp.sticks ? readCtrl(inp.sticks[0], inp.sticks[1]) : pad ? readCtrl(pad[0], pad[1]) : inp.sx !== undefined ? readCtrl([inp.sx, inp.sz], [inp.sx, inp.sz]) : readSticks(inp.L, inp.R);
     // The two-stick average power drops when you steer (one stick lower), which with the 0.4 plateau of the speed curve made steering crawl. The original's one-stick path (Ctrl4 combined stick) has no such drop, so single-stick and keyboard input pass their own push strength (A75)
     if (!pad && inp.sx === undefined && inp.P !== undefined && st.dir !== 0) st.power = Math.max(0, Math.min(1, inp.P));
     // quick turn (OSTAT Jump180): the original has a U-turn button at the bottom centre of the screen. Pressing it makes the prince hop over the ball and face the other way.

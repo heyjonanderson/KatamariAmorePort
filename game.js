@@ -197,7 +197,11 @@ let kbF = 0, kbL = 0;
 let lastKb = 0;   // the last keyboard or touch input, so the gamepad only takes over when it was used after them (A200)
 function readInput() {
   const gp = window.KPad && KPad.state;
-  if (gp && gp.connected && gp.used > lastKb) return { L: -gp.ly, R: -gp.ry, dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };   // console layout: the sticks are the two sides of the ball (pad.js)
+  if (gp && gp.connected && gp.used > lastKb) {
+    // both sticks pushed the same way sideways slide the ball, as in the console games (A202). Otherwise only the forward and back part of each stick counts, which keeps the tank feel
+    const lz = -gp.ly, rz = -gp.ry, side = gp.lx * gp.rx > 0 && Math.abs(gp.lx) >= 0.5 && Math.abs(gp.rx) >= 0.5 && Math.abs(gp.lx) >= Math.abs(lz) && Math.abs(gp.rx) >= Math.abs(rz), m = Math.max(Math.abs(gp.lx), Math.abs(gp.rx)) * Math.sign(gp.lx);
+    return { L: side ? m : lz, R: side ? m : rz, sticks: side ? [[gp.lx, lz], [gp.rx, rz]] : null, dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };
+  }   // console layout: the sticks are the two sides of the ball (pad.js)
   const dash = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space || touchDash), flip = !!(keys.KeyQ || keys.KeyE || touchFlip);
   const p = pads.S;
   const ctl = qs.get('ctl');
@@ -485,10 +489,17 @@ function galBanner(W, H) {
   const rows = [[37, 31], [109, 31], [178, 31]][b.n - 1], sw = 270, sh = rows[1] + 6, dw = Math.min(W * 0.5, 300), dh = dw * sh / sw;
   hx.save(); hx.globalAlpha = age < 0.3 ? age / 0.3 : age > T - 0.5 ? (T - age) / 0.5 : 1; hx.drawImage(UI.EXGAL1, 118, rows[0] - 3, sw, sh, (W - dw) / 2, H * 0.38, dw, dh); hx.restore();
 }
+// One HUD scale for everything drawn on the HUD canvas and for the page buttons (--us, --gs): 1 up to a 700 px short side (phones and iPads keep the sizes they had), then it grows with the window, so a desktop window gets a bigger clock, rolled-up window and size gauge (A202)
+const uiScale = (w, h) => Math.max(1, Math.min(2.4, Math.min(w, h) / 700));
+function syncUiScale() { if (!document.documentElement || !document.documentElement.style || !window.innerWidth) return; const w = window.innerWidth, h = window.innerHeight, us = uiScale(w, h), r = document.documentElement.style; r.setProperty('--us', us.toFixed(3)); r.setProperty('--gs', Math.round(us * Math.max(120, Math.min(190, Math.min(w, h) / us * 0.3))) + 'px'); }
+if (window.addEventListener) window.addEventListener('resize', syncUiScale); syncUiScale();
 function drawHud() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = hudc.clientWidth, H = hudc.clientHeight;
-  if (hudc.width !== Math.floor(W * dpr)) { hudc.width = Math.floor(W * dpr); hudc.height = Math.floor(H * dpr); }
-  hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, W, H);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); drawHud0(dpr); hx.setTransform(dpr, 0, 0, dpr, 0, 0);   // the popups after this draw in plain pixels
+}
+function drawHud0(dpr) {
+  const cw = hudc.clientWidth, ch = hudc.clientHeight, US = uiScale(cw, ch), W = cw / US, H = ch / US;
+  if (hudc.width !== Math.floor(cw * dpr)) { hudc.width = Math.floor(cw * dpr); hudc.height = Math.floor(ch * dpr); }
+  hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, cw, ch); hx.setTransform(dpr * US, 0, 0, dpr * US, 0, 0);
   if (!G.ready || !S) return;
   echoDraw(W, H);
   galBanner(W, H); tekPopup(W, H);
@@ -517,7 +528,7 @@ function drawHud() {
   if (S.dashCool > 0 || S.dashT > 0) { const f = S.dashCool > 0 ? 1 - S.dashCool / 240 : 1 - S.dashT / 240; hx.fillStyle = '#0006'; hx.fillRect(tx, ty + ts + 4, ts, 5); hx.fillStyle = S.dashCool > 0 ? '#888' : '#ffd24a'; hx.fillRect(tx, ty + ts + 4, ts * f, 5); }
   // last thing picked up: round tag with the object drawn in it and its name under it (the icon is the real model, drawn in draw() into iconCv)
   if (lastPick && UI.MONO) {
-    const ms = ts * 0.98, L = !!OPT.pickleft, mx = L ? 14 : W - ms - 14, my = L ? H - ms - ms * 0.3 - 14 : ty + ts + 16, r = ms * 0.36;
+    const ms = ts * 1.1, L = !!OPT.pickleft, mx = L ? 14 : W - ms - 14, my = L ? H - ms - ms * 0.3 - 14 : ty + ts + 16, r = ms * 0.36;
     hx.drawImage(UI.MONO, mx, my, ms, ms);
     hx.save(); hx.beginPath(); hx.arc(mx + ms / 2, my + ms / 2, r, 0, Math.PI * 2); hx.clip(); hx.drawImage(iconCv, mx + ms / 2 - r, my + ms / 2 - r, r * 2, r * 2); hx.restore();
     hx.save(); hx.font = `bold ${Math.round(ms * 0.19)}px system-ui, sans-serif`; hx.textAlign = L ? 'left' : 'right'; hx.fillStyle = '#fff'; hx.shadowColor = '#000'; hx.shadowBlur = 4; hx.fillText(lastPick.label, L ? 8 : W - 8, my + ms + ms * 0.2); hx.restore();
@@ -535,8 +546,8 @@ function drawHud() {
     }
   }
   // touch stick: drawn where it is held, and parked at the lower left on touch screens while idle
-  { const p = pads.S, coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches && !document.body.classList.contains('noscreen'); if (p || coarse) { const ps = 150, bx = p ? p.ox : ps * 0.75 + 14, by = p ? p.oy : H - ps * 0.75 - 18;
-    hx.save(); hx.globalAlpha = p ? 0.9 : 0.5; if (UI.PAD) hx.drawImage(UI.PAD, bx - ps / 2, by - ps / 2, ps, ps);
+  { const p = pads.S, coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches && !(document.body.classList.contains('noscreen') && !OPT.keeptouch); if (p || coarse) { const ps = 150, bx = p ? p.ox : ps * 0.75 + 14, by = p ? p.oy : ch - ps * 0.75 - 18;
+    hx.save(); hx.scale(1 / US, 1 / US); hx.globalAlpha = p ? 0.9 : 0.5; if (UI.PAD) hx.drawImage(UI.PAD, bx - ps / 2, by - ps / 2, ps, ps);
     let kx = 0, ky = 0; if (p) { kx = p.x - p.ox; ky = p.y - p.oy; const R0 = (qs.get('ctl') === 'stick' || qs.get('ctl') === 'tank') ? PAD_R : padR() * 2, m = Math.hypot(kx, ky); if (m > R0) { kx *= R0 / m; ky *= R0 / m; } kx *= 0.6; ky *= 0.6; }
     if (UI.PADC) hx.drawImage(UI.PADC, bx + kx - 32, by + ky - 32, 64, 64); hx.restore(); } }
 }
@@ -631,7 +642,7 @@ function hud() {
 }
 
 // Royal Warp (the Amore preset, Nonny's idea from Katamari Damacy REROLL): when the ball falls out of the map the screen goes dark with the King's head and a title, then the ball is back and the King's head sits above it with a dark speech bubble that types out a line. The wording is mine
-const WARPTXT = { en: { title: 'Sending you back to the map...', lines: ['Whoa! Hold on tight!', 'You rolled right off the edge. Back on the ground you go.'] } };
+const WARPTXT = { en: { title: 'Sending you back to the map...', lines: ['Whoa! Hold on tight!', 'You rolled right off the edge. Back on the ground you go.'] }, fr: { title: "Retour à la carte...", lines: ["Oula ! Accrochez-vous bien !", "Vous avez roulé droit hors du bord. Retour au sol."] }, de: { title: "Zurück zur Karte...", lines: ["Whoa! Halt dich fest!", "Du bist direkt vom Rand gerollt. Zurück auf den Boden."] }, es: { title: "Te devolvemos al mapa...", lines: ["¡Uy! ¡Agárrate fuerte!", "Rodaste directo por el borde. Vuelves al suelo."] }, it: { title: "Ti riportiamo alla mappa...", lines: ["Oh! Tieniti forte!", "Hai rotolato dritto oltre il bordo. Torni sul terreno."] }, ja: { title: "マップに戻しています…", lines: ["わっ！しっかりつかまって！", "端からそのまま転げ落ちちゃった。地面に戻すよ。"] } };
 function drawWarp() {
   const cv = $('hud'), x = cv.getContext('2d'), W = cv.width, H = cv.height, tx = WARPTXT[(window.KText && KText.lang) || 'en'] || WARPTXT.en, k = last_dt * KSim.FPS;
   warp.t += k; const fh = H * 0.2, fw = fh * 64 / 118, line = tx.lines.join('\n');
@@ -760,9 +771,9 @@ for (const [id, q, label, go] of CONFIRMS) $(id).onclick = () => {
   go();
 };
 const syncSet = () => { $('pLight').textContent = 'Lighting: ' + LIGHTS[SET.light][0]; $('pTex').textContent = 'Textures: ' + FILTERS[SET.filter]; };
-const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size'], ['pOInf', 'dashinf', 'Dash meter never runs out'], ['pONoCr', 'nocrumble', 'A crash does not shake objects off the ball'], ['pOCombo', 'combo3', 'Kuma: show Combo x3 for any three tricks (score unchanged)'], ['pOModeTxt', 'modetext', 'Plain mode text under the size (no goal line in Time Attack and Eternal, no 0 picked in Story)'], ['pOPickL', 'pickleft', 'Last rolled-up object tag at the bottom left'], ['pOWarp', 'royalwarp', 'Royal Warp: the King sends you back to the map with a message']];
-function applyOptSim() { if (!S) return; S.climbLock = !!OPT.climb; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; }
-function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = label + ': ' + (OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : 'off (original)'); if (typeof syncPresets === 'function') syncPresets(); }
+const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size'], ['pOInf', 'dashinf', 'Dash meter never runs out'], ['pONoCr', 'nocrumble', 'A crash does not shake objects off the ball'], ['pOCombo', 'combo3', 'Kuma: show Combo x3 for any three tricks (score unchanged)'], ['pOModeTxt', 'modetext', 'Plain mode text under the size (no goal line in Time Attack and Eternal, no 0 picked in Story)'], ['pOPickL', 'pickleft', 'Last rolled-up object tag at the bottom left'], ['pOWarp', 'royalwarp', 'Royal Warp: the King sends you back to the map with a message'], ['pOKeep', 'keeptouch', 'Keep the touch buttons on screen when a keyboard or pad is used']];
+function applyOptSim() { if (document.body) document.body.classList.toggle('keeptouch', !!OPT.keeptouch); if (!S) return; S.climbLock = !!OPT.climb; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; }
+function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = label + ': ' + (OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : k === 'keeptouch' ? 'off (they hide)' : 'off (original)'); if (typeof syncPresets === 'function') syncPresets(); }
 for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); applyOptSim(); };
 $('pLight').onclick = () => { SET.light = (SET.light + 1) % LIGHTS.length; saveSet(); syncSet(); };
 $('pTex').onclick = () => { SET.filter = (SET.filter + 1) % FILTERS.length; saveSet(); applyFilter(); syncSet(); };
@@ -798,7 +809,7 @@ function saveAlbum() { if (!S.won) return;   // every mode counts: the result bu
   const c = colLoad(), a = c.alb[STAGE] = c.alb[STAGE] || {}; for (const k in runItems) a[k] = Math.max(a[k] || 0, runItems[k]); colSave(c); }
 
 // Mode text lines (the Amore preset): my own wording, translations are drafts. The original draws nothing here in Time Attack and Eternal
-const MODETXT = { en: { timeattack: 'Grow large within the time limit', eternal: 'No goals, roll to your heart\u2019s content' } };
+const MODETXT = { en: { timeattack: 'Grow large within the time limit', eternal: 'No goals, roll to your heart\u2019s content' }, fr: { timeattack: "Grandis avant la fin du temps", eternal: "Pas d'objectif, roulez à votre guise" }, de: { timeattack: "Wachse groß, bevor die Zeit abläuft", eternal: "Keine Ziele, roll einfach, wie du willst" }, es: { timeattack: "Hazte grande antes de que acabe el tiempo", eternal: "Sin objetivos, rueda a tu antojo" }, it: { timeattack: "Fatti grande prima che finisca il tempo", eternal: "Niente obiettivi, rotola come ti pare" }, ja: { timeattack: "時間内に大きく成長しよう", eternal: "目標はなし、思いっきり転がろう" } };
 function modeTxt() { const L = (window.KText && KText.lang) || 'en', t = MODETXT[L] || MODETXT.en; return t[MODE] || ''; }
 
 // ---- records (localStorage, per stage and mode): best clear time for story, biggest ball for the other two ----

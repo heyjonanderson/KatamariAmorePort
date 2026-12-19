@@ -61,6 +61,7 @@ The pause menu has a switch for every port change, plus three presets. A first v
 | Plain mode text | No goal line in Time Attack and Eternal (a short line instead), no 0 picked in Story. | on | off | on |
 | Pick tag at the bottom left | Moves the last rolled-up object tag from the top right to the bottom left. | on | off | on |
 | Royal Warp | Falling off the map shows the King and a message instead of a plain note. | on | off | on |
+| Keep touch buttons | The dash and turn buttons and the parked touch stick stay on screen when a keyboard or pad is used. Off hides them as soon as a key or pad is used and brings them back on touch. | off | off | off |
 
 Amore is for players who want the changes this port adds. Classic is for players who want the original game as it was. Easy is Amore plus an extra minute, endless dash, and objects that stay on the ball after a crash.
 
