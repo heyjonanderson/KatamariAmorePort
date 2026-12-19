@@ -1,7 +1,7 @@
 // IPA importer, step 1 (docs/NATIVE_PLAN.md): the JavaScript twin of tools/dat.py, tools/img.py and the image part of tools/dump_tex.py.
 // Reads an IPA (a zip) or an unzipped app folder, parses the .dat containers (SPEC.md) and decodes the game's own palette images to PNG.
 // Works in Node and in the browser (zip entries are inflated with DecompressionStream, PNGs deflated with CompressionStream).
-// Not done yet (step 2): models and stage tables (tools/export.py, export_play.py), strings, audio, and the tables that were read from the binary (kparam.json, intro.json).
+// Not done yet (step 2): models and stage tables (tools/export.py, export_play.py), strings, audio. intro.json is read from the executable by imp_intro.js; kparam.json is only a reference (sim.js has the values inline).
 (function (root) {
   'use strict';
   const NODE = typeof process !== 'undefined' && process.versions && process.versions.node && typeof require === 'function';
