@@ -505,11 +505,12 @@
     return { speed: L(1), grav: L(2), brakeF: L(3), brakeB: L(4), brakeS: L(5), brakeD: L(6), rF: L(7), rB: L(8), rS: L(9), rD: L(10), accF: L(13), accB: L(14), accS: L(15), accD: L(16), oujiZ: L(17) };
   }
   // Camera row at the current diameter (CAMERA_DATA): eye offset behind/up, look-at offset ahead/up, far clip. Offsets are logic space, y down.
-  // Camera rows, from the engine (FUN_00029948, A102). The row is chosen by a step rule, not blended: row i serves diameters above row i's own size
+  // Camera rows (A102, A208). The row is chosen by a step rule, not blended: row i serves diameters above row i-1 size
   // up to row i+1's size (row 0 below row 1's), and the last row from then on. A row's numbers are logic space (y down, z behind negative).
   function cameraRow(S) {
     const C = S.cam; if (!C.length) return -1;
-    let i = 0; while (i < C.length - 1 && !(S.diam <= C[i + 1][0])) i++;
+    const x = Math.floor(S.diam);   // FUN_00018998 truncates the size to a whole number before the compare (the engine's size already carries +0.02, so a 20 cm start is 20)
+    let i = 0; while (i < C.length - 1 && !(x <= C[i][0])) i++;   // A208: row i serves diameters above row i-1's size up to row i's own (fits the start frames of 16 reference videos); the first rule here had it one row lower
     return i;
   }
   function cameraParams(S, idx) {

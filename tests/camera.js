@@ -1,4 +1,4 @@
-// Camera row rule (A102): row i serves sizes above row i's own diameter up to row i+1's; row 0 up to row 1's; the last row beyond.
+// Camera row rule (A102, A208): row i serves sizes above row i-1's diameter up to row i's own; row 0 up to its own; the last row beyond.
 const fs = require('fs'), path = require('path'), K = require('../sim.js');
 let bad = 0;
 for (const st of ['S001', 'S002', 'S003', 'S004', 'S005', 'S006']) {
