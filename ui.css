@@ -71,3 +71,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-
 .small.off{opacity:.5}
 
 .padfocus { outline: 3px solid #ffd24a !important; outline-offset: 2px; }
+
+/* King screens as in the Time Attack reference video (A209): the King fades in from black over 15 frames, and the text sits in a pale blue see-through box over his chest, not a purple box at the bottom */
+@keyframes kfade { from { opacity: 0; } to { opacity: 1; } }
+#sKing.on .img { animation: kfade 0.5s linear both; }
+#sKing.on .kng2 { animation: kfade 0.5s linear both, kblink 1.0667s steps(1, end) 0.5s infinite; }
+#kDlg { left: 17%; right: 17%; top: 42%; bottom: auto; height: 22%; background: rgba(150, 178, 222, .55); border: none; border-radius: 14px; padding: 9px 16px; color: #fff; text-shadow: 0 1px 2px #1a2a5088; }
+#kDlg .n { color: #fff; }
