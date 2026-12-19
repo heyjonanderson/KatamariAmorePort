@@ -45,3 +45,11 @@ Route A step 1 is in, as three small pieces. None of them changes how the web po
 - Tests: `tests/pack.js` (round trip, and the game and menu running with the server refusing every `data/`, `audio/` and `ui/` request: 125 files read, none from the web), `tests/ipa.js` (`APP=<app folder or IPA>` for the real files).
 
 Still to do for A step 1 (the importer, `tools/*.py` twin): models to `.bin` and `.json` (`export.py`), stage tables (`export_stage.py`, `export_play.py`, `export_names.py`, `export_core.py`, `export_ouji.py`), strings in six languages, audio (check what the IPA holds and whether the browser can decode it), UI file list and the pack writer in the browser. The two tables that came from the binary (`kparam.json`, `intro.json`) are still the blocker noted above.
+
+## Status (2026-12-19): importer modules
+The importer is now JavaScript modules in `imp/`, one per Python exporter, run by `tools/imp_all.js <app folder or ipa> [out.kpk]` (it builds a KPK1 pack from whatever the modules return). Each module was checked file by file against the checked-in `data/` and `ui/` (llm/native/vimp.js, outside the repo) and passes:
+- `imp_strings` (6 files), `imp_names` (126), `imp_info` (126), `imp_stage` (21), `imp_models` (map and obj bin and json, stage textures), `imp_core` (25), `imp_ui` (197 files). On the real app: 375 files, 6.8 MB, in a few seconds.
+- `audio_caf.js`: Apple CAF decoder (PCM 8 and 16 bit, IMA4). All 170 `.caf` files match ffmpeg sample for sample. It copies ffmpeg's predictor carry rule for IMA4.
+- Not done: `play.json` (`export_play.py`, split into five pieces for the local model), the two tables read from the binary (`kparam.json`, `intro.json`), music and sound encoding to a browser format.
+- Known difference: `tools/export.py` drops the models that MAP_LOC does not list (S004 three, S009 one); `data/` keeps them and so does `imp_models`. The game never places them, so play is identical.
+- Most of these modules were written by the local model on the 5090 and then fixed here where its output failed the check (the stage module, the IMA4 step table, the models filter).
