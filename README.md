@@ -44,8 +44,8 @@ The pause menu has a switch for every port change, plus three presets. A first v
 | Extra minute on timed runs | Adds 60 seconds to timed runs. Restart to apply. Runs with it do not count for records. | off | off | on |
 | Repeating object sounds off | Stops sounds that repeat over and over. | off | off | off |
 | Wide view | Keeps the 33 degree vertical angle on wide windows. | phones only | off | phones only |
-| Straight wall climb | Lets you climb a wall without sliding sideways. | on | off | on |
-| Long draw distance | Stops objects being clipped by distance. | on | off | on |
+| Straight wall climb | Lets you climb a wall without sliding sideways. | on | on | on |
+| Long draw distance | Stops objects being clipped by distance. | on | on | on |
 | See-through cutout | Fades things that block the view of the ball. | off | off | off |
 | Larger see-through cutout | Makes the cutout bigger. | off | off | off |
 | Flat lighting on the ball | Lights the ball flat, objects keep the chosen lighting. | on | off | on |
@@ -54,14 +54,14 @@ The pause menu has a switch for every port change, plus three presets. A first v
 | Objects sink 4x faster | Makes objects sink into the ball four times faster. | off | off | off |
 | Dash meter refills | Refills the dash meter when you stop dashing. | on | off | on |
 | Exact Size perfect counts | Within 1 percent of the goal (1 cm at least) counts as perfect, with Far-off, Close and Perfect labels. | on | off | on |
-| Pac-Man dots left | Shows the dots left instead of the size. | on | off | on |
+| Pac-Man dots left | Shows the dots left instead of the size. | on | on | on |
 | Dash meter never runs out | Removes the dash limit. | off | off | on |
 | Crash keeps objects | Stops a crash shaking objects off the ball. | off | off | on |
 | Combo x3 label | Kuma: any three tricks show the Combo x3 picture. The score is unchanged. | on | off | on |
 | Plain mode text | No goal line in Time Attack and Eternal (a short line instead), no 0 picked in Story. | on | off | on |
 | Pick tag at the bottom left | Moves the last rolled-up object tag from the top right to the bottom left. | on | off | on |
 | Start with the ball at rest | No start fall or bounce on the big stages, and path followers restart at their first point. | on | off | on |
-| Beautiful Katamari clock | The digit is the minutes left minus one and the hand turns once a minute. Off is the original: whole minutes, the hand sweeps slowly to the red wedge, then the red circle turns once a minute. | on | off | on |
+| Katamari Damacy clock | The digit is the minutes left minus one and the hand turns once a minute. Off is the original: whole minutes, the hand sweeps slowly to the red wedge, then the red circle turns once a minute. | on | off | on |
 | Royal Warp | Falling off the map shows the King and a message instead of a plain note. | on | off | on |
 | Keep touch buttons | The dash and turn buttons and the parked touch stick stay on screen when a keyboard or pad is used. Off hides them as soon as a key or pad is used and brings them back on touch. | off | off | off |
 
