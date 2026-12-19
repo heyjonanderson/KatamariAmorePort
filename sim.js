@@ -361,6 +361,8 @@
   }
 
   // ---- state ----
+  // Put every path follower back at the start of its curve (tSpline 0, A96, A205). The stage-start settle in game.js steps the sim for a while with no input, which also moves the followers along their curves
+  function pathReset(S) { for (const o of S.objs) if (o.path && o.state === 'map') { o.path.t = 0; const sp = splineAt(o.path.pts, 0); o.pos = sp.pos; o.ppos = sp.pos.slice(); o.top = o.pos[1] + o.hi[1]; o.rot = pathRot(sp.tan, null); o.aph = 0; } }
   function create(play, opts) {
     opts = opts || {};
     const mf = play.mis.mission_floats;
@@ -1135,6 +1137,6 @@
     }
   }
 
-  const API = { crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
+  const API = { pathReset, crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KSim = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

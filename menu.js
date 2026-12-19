@@ -78,7 +78,7 @@ function stageScreen() {
     b.onclick = () => { if (!found) { $('stInfo').textContent = 'Find the mini-game item in stage ' + (pack === 1 ? 'two' : pack === 2 ? 'four' : 'five') + ' of this pack.'; return; } KSnd.se('KD_SE_common_00'); briefExtra(); }; }
   { const b = $('stOpen'), set = () => { b.textContent = readOpt().openAll ? 'All stages and extras open (tap to lock)' : 'Open all stages and extras'; };
     set(); b.onclick = () => { const o = readOpt(); o.openAll = !o.openAll; try { localStorage.setItem('kam_opt', JSON.stringify(o)); } catch (e) {} stageScreen(); }; }
-  $('stBack').onclick = packScreen; $('stPack').onclick = packScreen; $('stDemo').onclick = () => demo(stageScreen); $('stRec').onclick = () => recScreen('story'); $('stAlb').onclick = () => albScreen(0);
+  $('stBack').onclick = packScreen; $('stPack').onclick = packScreen; $('stDemo').onclick = () => demo(stageScreen); $('stRec').onclick = () => recScreen('story'); $('stAlb').onclick = () => albScreen('pack');
 }
 
 
@@ -100,28 +100,55 @@ function recScreen(m) {
   $('rcPack').textContent = 'Pack ' + pack + ' \u25B8'; $('rcPack').onclick = () => { pack = pack % 3 + 1; recScreen(m); };
 }
 
-// Collection: the album book of ALBUM.dat. Items stuck on the ball when a story stage was cleared; the achievement and Extra stage counts come from the pickup rules in MonoHit.cppi (A114)
-function albScreen(si) {
-  show('sAlb'); KSnd.bgm('KD_BGM_05'); KT.setPack(pack); const names = KT.group('STAGE_NAME'), al = KT.group('ALBUM');
-  let col = { ach: {}, extra: [0, 0, 0], alb: {} }; try { col = Object.assign(col, JSON.parse(localStorage.getItem('kam_col') || '{}')); } catch (e) {}
-  const st = STAGES()[si], items = Object.entries((col.alb || {})[st] || {}).sort((a, b) => a[0].localeCompare(b[0]));
-  $('abHdr').textContent = al[1] || 'Collection';
-  const box = $('abList'); box.innerHTML = '';
-  if (!items.length) { const d = document.createElement('div'); d.textContent = '\u2013'; box.appendChild(d); }
-  items.forEach(([k, n]) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span'); a.textContent = k; b.textContent = '\u00d7' + n; d.appendChild(a); d.appendChild(b); box.appendChild(d); });
-  // optional (A167): the size to roll up each item, from the item's volume with the same formula the game's pickup test uses (sim.js engineCatchMm)
-  let opt = {}; try { opt = JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) {}
-  if (opt.sizeroll && items.length) (async () => {
-    plays = plays || {};
-    if (!plays[st]) { try { plays[st] = await (window.KData ? (await KData.ready, KData.json(`data/${st}/play.json?v=40`)) : (await fetch(`data/${st}/play.json?v=40`)).json()); } catch (e) { return; } }
-    const info = plays[st].info, rows = box.children;
-    const byLab = {}; for (const key in info) { const q = info[key], l = q.label || key, m = Math.floor(2000 * Math.cbrt(3 * q.boxvol * q.vol_ratio / 0.1 / (4 * Math.PI))); if (byLab[l] === undefined || m < byLab[l]) byLab[l] = m; }   // the Collection is keyed by the item's label (game.js runItems), not by the model key, so the lookup missed every row (tester 2026-12-09, A173); several models can share a label, the smallest size is shown
-    items.forEach(([k], j) => { const mm = byLab[k]; if (mm === undefined || !rows[j]) return; const t = document.createElement('span'); t.textContent = ' \u2265 ' + KT.fmtSize(mm / 10); t.style.opacity = '0.7'; rows[j].children[0].appendChild(t); });
-  })();
-  const nAch = Object.keys(col.ach || {}).length;
-  $('abName').textContent = names[si] || st; $('abCount').textContent = items.length;
-  $('abInfo').textContent = (al[0] || '').replace('\n', ' ') + '\n\n' + nAch + ' achievements  \u00b7  Extra item ' + (col.extra && col.extra[pack - 1] ? 'found' : 'not found');
-  $('abStage').textContent = (names[si] || st) + ' \u25B8'; $('abStage').onclick = () => albScreen((si + 1) % PLAYABLE); $('abBack').onclick = () => { stageScreen(); };
+// Collection: the album book of ALBUM.dat. Items stuck on the ball when a story stage was cleared; the achievement and Extra stage counts come from the pickup rules in MonoHit.cppi (A114).
+// Layout from the reference video (A206): a cover page with the stage, then 6 names a page on the left and the picture and text of the selected one on the right.
+let albSt = null;   // the stage being shown: { si, st, items:[{name, label, model, desc, got, mm}], page, sel }
+function albCol() { let col = { ach: {}, extra: [0, 0, 0], alb: {} }; try { col = Object.assign(col, JSON.parse(localStorage.getItem('kam_col') || '{}')); } catch (e) {} return col; }
+function albScreen(step, arg) {
+  show('sAlb'); KSnd.bgm('KD_BGM_05'); KT.setPack(pack); const al = KT.group('ALBUM'), col = albCol();
+  $('abCover').style.display = ''; $('abItems').style.display = 'none'; $('abBg1').style.display = 'none';
+  $('abHdr').textContent = al[1] || 'Collection'; $('abInfo').textContent = al[0] || '';
+  const box = $('abLst'); box.innerHTML = ''; const add = (txt, y, fn) => { const b = document.createElement('div'); b.className = 'abbtn'; b.style.left = '34px'; b.style.width = '176px'; b.style.top = y + 'px'; b.textContent = txt; b.onclick = fn; box.appendChild(b); };
+  if (step === 'stage') {
+    const names = KT.group('STAGE_NAME'), n = STAGES().length;
+    $('abLt').textContent = KT.group('PACK_STAGE')[0]; $('abLt').style.top = '14px'; $('abPill').textContent = KT.group('STAGEPACK_TYPE1')[pack - 1] || '';
+    for (let i = 0; i < PLAYABLE; i++) add(names[i] || STAGES()[i], 42 + i * 36, () => { KSnd.se('KD_SE_common_00'); albItems(i); });
+    $('abBack').onclick = () => albScreen('pack');
+  } else {
+    const ty = KT.group('STAGEPACK_TYPE1'); $('abLt').textContent = KT.group('STAGEPACK_SELECT')[0]; $('abLt').style.top = '70px'; $('abPill').textContent = '';
+    for (let p = 1; p <= 3; p++) add(ty[p - 1], 110 + (p - 1) * 48, () => { KSnd.se('KD_SE_common_00'); pack = p; albScreen('stage'); });
+    $('abBack').onclick = () => { stageScreen(); };
+  }
+}
+async function albItems(si) {
+  const st = STAGES()[si], col = albCol(), lang = KT.lang || 'en';
+  const [sj, nm, nmEn, inf] = await Promise.all([KData.json('data/' + st + '/stage.json?v=13'), KData.jsonOr('data/' + st + '/names_' + lang + '.json'), KData.jsonOr('data/' + st + '/names_en.json'), KData.jsonOr('data/' + st + '/info_' + lang + '.json')]);
+  const got = (col.alb || {})[st] || {}, seen = new Set(), items = [];
+  for (const m of sj.mono) { if (seen.has(m.name)) continue; seen.add(m.name); const en = (nmEn || {})[m.name] || m.name; items.push({ name: m.name, label: (nm || {})[m.name] || en, model: m.model, desc: ((inf || {})[m.name] || '').replace(/\s+/g, ' '), got: !!got[en] }); }
+  albSt = { si, st, items, page: 0, sel: 0 };
+  $('abCover').style.display = 'none'; $('abItems').style.display = ''; $('abBg1').style.display = '';
+  $('abRet').onclick = () => albScreen('stage'); $('abPrev').onclick = () => albPage(-1); $('abNext').onclick = () => albPage(1);
+  const box = $('abBtns'); box.innerHTML = '';
+  for (let i = 0; i < 6; i++) { const b = document.createElement('div'); b.className = 'abbtn'; b.style.left = '12px'; b.style.width = '214px'; b.style.top = (52 + i * 35.8) + 'px'; b.onclick = () => { albSt.sel = albSt.page * 6 + i; albDraw(); }; box.appendChild(b); }
+  if (window.KThumb) KThumb.init($('abPic'));
+  albDraw();
+}
+function albPage(d) { const n = Math.max(1, Math.ceil(albSt.items.length / 6)); albSt.page = Math.min(n - 1, Math.max(0, albSt.page + d)); albSt.sel = albSt.page * 6; albDraw(); }
+let albTok = 0; const albMmC = {};
+// the size to roll up each item, from the item's volume with the formula the pickup test uses (sim.js engineCatchMm), per object name
+async function albMm(st) {
+  if (albMmC[st]) return albMmC[st];
+  let info = {}; try { info = (await KData.json('data/' + st + '/play.json?v=40')).info; } catch (e) {}
+  const o = {}; for (const key in info) { const q = info[key]; o[key] = Math.floor(2000 * Math.cbrt(3 * q.boxvol * q.vol_ratio / 0.1 / (4 * Math.PI))); }
+  return albMmC[st] = o;
+}
+async function albDraw() {
+  const A = albSt, n = Math.max(1, Math.ceil(A.items.length / 6)), rows = $('abBtns').children;
+  for (let i = 0; i < 6; i++) { const it = A.items[A.page * 6 + i], b = rows[i]; b.style.display = it ? '' : 'none'; if (!it) continue; b.textContent = it.label; b.classList.toggle('sel', A.page * 6 + i === A.sel); b.classList.toggle('no', !it.got); }
+  $('abPg').textContent = (A.page + 1) + ' / ' + n; $('abPrev').classList.toggle('off', A.page === 0); $('abNext').classList.toggle('off', A.page >= n - 1);
+  const it = A.items[A.sel], tok = ++albTok; $('abDesc').textContent = it && it.got ? it.desc : '';
+  if (it && readOpt().sizeroll) albMm(A.st).then(mm => { const m = mm[it.name]; if (m !== undefined && tok === albTok) $('abDesc').textContent = (it.got ? it.desc + '\n' : '') + '\u2265 ' + KT.fmtSize(m / 10); });   // optional (A167): the size to roll it up
+  const cv = $('abPic'); if (window.KThumb && cv) { if (it && it.got) { try { await KThumb.draw(A.st, it.model); } catch (e) {} } else { const g = cv.getContext('webgl'); if (g) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } } }
 }
 
 // Opening story: played from the original's script tables by intro.js (data/intro.json, A107). The strings are STORY_DEMO1 to 3 (16, 18 and 16 strings: the last two or so are the lines shown during the ending scroll)

@@ -46,12 +46,24 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-
 #rcRows .r { display: flex; justify-content: space-between; height: 16px; line-height: 16px; white-space: nowrap; font-size: 10px; }
 #rcRows .r b { font-weight: normal; color: #1d6b2a; }
 .alb { position: absolute; color: #f6e6dc; text-shadow: 0 1px 2px #3a0a0a; }
-#abHdr { left: 20px; top: 16px; width: 212px; font-size: 14px; font-weight: bold; text-align: center; }
-#abList { left: 22px; top: 46px; width: 208px; height: 218px; overflow-y: auto; font-size: 10px; line-height: 1.35; }
-#abList div { display: flex; justify-content: space-between; border-bottom: 1px solid #ffffff33; padding: 1px 3px; }
-#abName { left: 250px; top: 14px; width: 220px; font-size: 13px; font-weight: bold; text-align: center; }
-#abCount { left: 290px; top: 100px; width: 144px; font-size: 24px; font-weight: bold; text-align: center; }
-#abInfo { left: 252px; top: 196px; width: 216px; font-size: 10px; text-align: center; white-space: pre-line; }
+#abLt { left: 12px; width: 222px; top: 62px; font-size: 11px; text-align: center; text-shadow: 0 1px 2px #000; color: #fff; }
+#abHdr { left: 238px; width: 236px; top: 117px; font-size: 11.5px; font-weight: bold; text-align: center; color: #fff; text-shadow: none; transform: translateY(-50%); }
+#abPill { left: 275px; width: 176px; top: 167px; height: 32px; line-height: 32px; text-align: center; font-size: 11px; font-weight: bold; color: #fff; text-shadow: none; }
+#abInfo { left: 246px; width: 228px; top: 218px; font-size: 10.5px; line-height: 12px; text-align: center; white-space: pre-line; color: #fff; text-shadow: none; }
+/* Collection pages. Positions measured on the reference video (962x720 for 480x320 at 2.003x, 40 px bars): list buttons x 12 to 226 and 30 high at y 52 + 35.8 n, circles 40 wide at (11, 9), (11, 268) and (431, 268), picture frame (289, 41) 144x145 */
+.abbtn { position: absolute; box-sizing: border-box; height: 30px; line-height: 28px; text-align: center; font-size: 10.5px; font-weight: bold; color: #fff; text-shadow: 0 1px 1px #0a5a8a; border-radius: 9px; border: 1px solid #c8f2ff; background: linear-gradient(#69dcff, #22b0ee 52%, #0f8fd3 53%, #1aa2e4); box-shadow: inset 0 1px 0 #d8f8ff, 0 1px 2px #5a1010aa; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; }
+.abbtn.sel { border-color: #fff0a8; background: linear-gradient(#ffe885, #f6bf10 52%, #dc9a00 53%, #f0b400); text-shadow: 0 1px 1px #8a5a00; }
+.abbtn.no { filter: saturate(.55) brightness(.85); }
+.abcir { position: absolute; width: 40px; height: 40px; box-sizing: border-box; border-radius: 50%; border: 2px solid #d9f7c4; background: radial-gradient(circle at 50% 28%, #b5f27d, #45b320 62%, #2f9414); box-shadow: 0 1px 3px #4a0a0acc; cursor: pointer; }
+.abcir.off { filter: grayscale(.8) brightness(.8); cursor: default; }
+.abcir i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.abcir i.al { margin: -9px 0 0 -9px; border: 9px solid transparent; border-right: 14px solid #fff; border-left: 0; filter: drop-shadow(0 1px 1px #1a5a0a); }
+.abcir i.ar { margin: -9px 0 0 -5px; border: 9px solid transparent; border-left: 14px solid #fff; border-right: 0; filter: drop-shadow(0 1px 1px #1a5a0a); }
+.abcir i.ru { margin: -9px 0 0 -9px; width: 18px; height: 14px; border: 4px solid #fff; border-top-color: #fff; border-left-color: transparent; border-radius: 0 10px 10px 0; box-sizing: border-box; }
+.abcir i.ru::before { content: ''; position: absolute; left: -9px; top: -8px; border: 6px solid transparent; border-right: 9px solid #fff; border-left: 0; }
+#abPg { left: 92px; top: 271px; width: 60px; height: 32px; line-height: 32px; text-align: center; font-size: 11px; font-weight: bold; color: #fff; }
+#abPic { position: absolute; left: 289px; top: 41px; width: 144px; height: 145px; }
+#abDesc { left: 273px; top: 197px; width: 188px; font-size: 10.5px; line-height: 12px; color: #fff; white-space: pre-line; text-shadow: 0 1px 1px #5a1a1a99; }
 
 /* the King's second head picture (KinSKNG2) shows on frames where (counter & 16) is set: 16 frames off, 16 on, at 30 frames a second, over the main picture at (107, 35) (FUN_00052b6c, A141) */
 @keyframes kblink { 0%, 49.99% { visibility: hidden; } 50%, 100% { visibility: visible; } }

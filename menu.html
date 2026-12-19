@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Katamari Amore web port</title>
-<link rel="stylesheet" href="ui.css?v=50">
+<link rel="stylesheet" href="ui.css?v=52">
 </head>
 <body>
 <div class="kbox" id="box">
@@ -54,9 +54,23 @@
   <!-- collection: the album book from ALBUM.dat. The items that were stuck on the ball when a stage was cleared -->
   <div class="scr" id="sAlb">
     <div class="img" style="left:0;top:0;width:512px;height:512px;background-image:url(ui/ALBUM/AlbSPC.png)"></div>
-    <div class="img" style="left:0;top:0;width:480px;height:320px;background-image:url(ui/ALBUM/AlbBG1.png)"></div>
-    <div class="alb" id="abHdr"></div><div class="alb" id="abList"></div><div class="alb" id="abName"></div><div class="alb" id="abCount"></div><div class="alb" id="abInfo"></div>
-    <div class="small" id="abBack" style="left:12px;bottom:10px">Back</div><div class="small" id="abStage" style="right:12px;bottom:10px"></div>
+    <div class="img" id="abBg1" style="left:0;top:0;width:480px;height:320px;background-image:url(ui/ALBUM/AlbBG1.png);display:none"></div>
+    <!-- cover: the pack or stage to open on the left, the closed book on the right (reference video, A206) -->
+    <div id="abCover">
+      <div class="img" id="abBook" style="left:231px;top:0;width:250px;height:320px;background-image:url(ui/ALBUM/AlbBG0.png)"></div>
+      <div class="alb" id="abLt"></div><div id="abLst"></div>
+      <div class="alb" id="abHdr"></div><div class="alb" id="abPill"></div><div class="alb" id="abInfo"></div>
+      <div class="abcir" id="abBack" style="left:11px;top:9px"><i class="ru"></i></div>
+    </div>
+    <!-- item pages: 6 names a page on the left, the picture and the text on the right (reference video, A206) -->
+    <div id="abItems" style="display:none">
+      <div class="abcir" id="abRet" style="left:11px;top:9px"><i class="ru"></i></div>
+      <div id="abBtns"></div>
+      <div class="alb" id="abPg"></div>
+      <div class="abcir" id="abPrev" style="left:11px;top:268px"><i class="al"></i></div><div class="abcir" id="abNext" style="left:431px;top:268px"><i class="ar"></i></div>
+      <canvas id="abPic" width="288" height="290"></canvas>
+      <div class="alb" id="abDesc"></div>
+    </div>
   </div>
   <!-- mission card: the King, then his briefing -->
   <div class="scr" id="sKing">
@@ -76,6 +90,7 @@
 <script src="text.js?v=49"></script>
 <script src="intro.js?v=49"></script>
 <script src="pad.js?v=1"></script>
-<script src="menu.js?v=58"></script>
+<script src="thumb.js?v=1"></script>
+<script src="menu.js?v=60"></script>
 </body>
 </html>

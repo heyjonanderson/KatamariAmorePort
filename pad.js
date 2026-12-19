@@ -14,7 +14,7 @@
   function touchUsed() { if (typeof document !== 'undefined' && document.body) document.body.classList.add('noscreen'); }
   function pick() { const g = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of g) if (p && p.connected) return p; return null; }
   function visible(el) { if (!el || !el.getBoundingClientRect) return false; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && cs.pointerEvents !== 'none' && !el.classList.contains('off') && !el.disabled; }
-  function targets(rootEl) { return [...rootEl.querySelectorAll('button, .btn, .tile, .small, [data-pad]')].filter(visible); }
+  function targets(rootEl) { return [...rootEl.querySelectorAll('button, .btn, .tile, .small, .abbtn, .abcir, [data-pad]')].filter(visible); }
   function setFocus(el) { if (focusEl) focusEl.classList.remove('padfocus'); focusEl = el; if (el) { el.classList.add('padfocus'); try { el.dispatchEvent(new MouseEvent('mouseenter')); el.scrollIntoView({ block: 'nearest' }); } catch (e) {} } }
   function move(dx, dy) {
     const rootEl = navRootFn && navRootFn(); if (!rootEl) { setFocus(null); return; }
