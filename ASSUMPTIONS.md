@@ -417,3 +417,4 @@ Last updated: 2026-11-25.
 - 2026-12-18: gamepad support (A200), Pac-Man camera ray (A201)
 - 2026-12-18: sideways slide on the pad, keep touch buttons, HUD scale (A202)
 - 2026-12-18: settle and path restart (A205), album from the video (A206), clock and smooth keys off (A207)
+| A211 | FIXED + CHECKED | Extra stage briefing (tester doc Issue 6). The original shows a picture screen before Pac-Man, Kuma and Galaga: the stage art (ui/EXTRA/ExtEXMNU, EXMN2, EXMN3), the EXTRA_GUIDE text in its box, a START button (EXTRA_BTN) and a green back circle (reference videos, first frames). The King talk comes later, inside the stage. The port showed the guide text on the King screen instead; now `briefExtra()` shows the picture screen (`#sXB`). Text size and box position are matched by eye from the video. Test: tests/xbrief.js. |

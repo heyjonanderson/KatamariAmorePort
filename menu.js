@@ -182,10 +182,15 @@ async function brief(i) {
 
 // Extra stages: the mini-game guide text (EXTRA_GUIDE1 to 3) is the briefing, then START (A158)
 async function briefExtra() {
-  const st = EXTRA[pack - 1]; KT.setPack(pack); const g = (KT.group('EXTRA_GUIDE')[0] || '').split(/\n　\n/), pages = KT.pages([g]);
-  KSnd.bgm('KD_BGM_02'); show('sKing');
-  const go = () => { if (dlg) dlg.stop(); location.href = `game.html?stage=${st}&mode=extra`; };
-  dlg = KT.dialog($('kDlg'), pages, go); $('kSkip').onclick = go;
+  const st = EXTRA[pack - 1]; KT.setPack(pack);
+  // The original shows a picture screen (art ExtEXMNU / EXMN2 / EXMN3 with the guide text in its box and a START button), not the King (reference videos, A211)
+  const art = ['ExtEXMNU', 'ExtEXMN2', 'ExtEXMN3'][pack - 1];
+  $('xbArt').style.backgroundImage = `url(ui/EXTRA/${art}.png)`;
+  $('xbTxt').textContent = (KT.group('EXTRA_GUIDE')[0] || '').replace(/\u3000/g, ' ').replace(/\n \n/g, '\n\n');
+  $('xbGo').textContent = (KT.group('EXTRA_BTN')[0] || 'START').replace(/\n/g, ' ');
+  show('sXB'); KSnd.bgm('KD_BGM_02');
+  $('xbGo').onclick = () => { KSnd.se('KD_SE_common_00'); location.href = `game.html?stage=${st}&mode=extra`; };
+  $('xbBack').onclick = () => { stageScreen(); };
 }
 
 (async function () {

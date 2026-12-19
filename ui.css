@@ -78,3 +78,6 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-
 #sKing.on .kng2 { animation: kfade 0.5s linear both, kblink 1.0667s steps(1, end) 0.5s infinite; }
 #kDlg { left: 17%; right: 17%; top: 42%; bottom: auto; height: 22%; background: rgba(150, 178, 222, .55); border: none; border-radius: 14px; padding: 9px 16px; color: #fff; text-shadow: 0 1px 2px #1a2a5088; }
 #kDlg .n { color: #fff; }
+
+/* Extra stage briefing (A211): text box at 225,18 size 235x246 in the art */
+#xbTxt { position: absolute; left: 225px; top: 18px; width: 236px; height: 246px; box-sizing: border-box; padding: 8px 9px; font-size: 11.5px; line-height: 1.3; color: #fff; white-space: pre-wrap; text-shadow: 0 1px 2px #0006; }
