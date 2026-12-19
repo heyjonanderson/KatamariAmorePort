@@ -177,6 +177,7 @@ async function brief(i) {
   else { const ei = KT.group('ETER_INFO'); pages = KT.pages([[ei[i * 2], ei[i * 2 + 1]], 'ETER_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(8, 10)], v); }
   KSnd.bgm('KD_BGM_02'); show('sKing');   // the King's stage intro plays BGM2 Fugue #7777 (tester, A173)
   const go = () => { if (dlg) dlg.stop(); location.href = `game.html?stage=${st}&mode=${mode}`; };
+  pages = pages.map(t => String(t).replace(/([^\n])\n(?!\n)/g, '$1 ').replace(/ {2,}/g, ' ').trim());   // the box wraps the text itself: the original's hard line breaks left ragged lines in a wider font (tester, A212)
   dlg = KT.dialog($('kDlg'), pages, go); $('kSkip').onclick = go;
 }
 
