@@ -15,6 +15,8 @@
   const WALL_NY = Math.cos(0.74 * Math.PI / 2), FLAT_NY = Math.cos(0.0453 * Math.PI / 2);   // KPARAM f32WallAngle and f32FlatAngle, times 90 degrees (A103): a face with normal.y (up) at or under WALL_NY is a wall, at or over FLAT_NY it is flat ground
   // A186: Big City BRIDGE. Its collision box is 85 m tall (lo/hi y +-42 m) but the model is a 15 m slab (y -39.9 to -24.6 m from the origin, a road deck at ground level), so a ball under about 60 m met a 71 m wall at the end of the bridge. Testers: nothing should block the bridge. The box now uses the model's own height range. lo/hi y relative to the object origin (cm).
   const BOX_Y = { BRIDGE: [-3985.2, -2461.5] };
+  // Not from the engine (owner 2026-12-22, A232): with S.gatePass the Area Gateway blades of Space Colony do not block a ball that is too small to roll them up. Rolling them up is unchanged
+  const passes = (S, o) => S.gatePass && o.n === 'COLGATE';
   const BRAKE_CAP_DIAM = 20000, BRAKE_CAP_FRAMES = 30;   // A186, see the brake start in the control step
   const BRAKE_COS = Math.cos(0.334 * Math.PI / 2);   // KPARAM f32BrakeAngle 0.334 * 90 degrees
   const DRAG = KP.registance;        // A71: drag per frame as a fraction of velocity (the engine subtracts v * Registance along the motion)
@@ -328,7 +330,7 @@
     if (S.ray && S.rayObjs && opt.objs !== false) {
       const dm = S.diam * 10;
       for (const o of S.objs) {
-        if (o.state !== 'map' || o.catchMm <= dm) continue;
+        if (o.state !== 'map' || o.catchMm <= dm || passes(S, o)) continue;
         if (Math.hypot(o.pos[0] - pos[0], o.pos[1] - pos[1], o.pos[2] - pos[2]) - mlen > R + o.maxlen) continue;   // m_dist = distance - k_dist; dist = R + f32Radius of the object
         const co = (p0, p1, tag, off) => {
           const h = boxSeg(o, p0, p1); if (!h) return 0;
@@ -456,7 +458,7 @@
   function supportAt(S, x, z, yMapMax, yObjMax, noMap) {
     let g = noMap ? null : groundAt(S.G, x, z, yMapMax); const dm = S.diam * 10;
     for (const o of S.objs) {
-      if (o.state !== 'map' || o.catchMm <= dm || o.top > yObjMax || (g !== null && o.top <= g)) continue;
+      if (o.state !== 'map' || o.catchMm <= dm || o.top > yObjMax || (g !== null && o.top <= g) || passes(S, o)) continue;
       if (Math.abs(x - o.pos[0]) > o.maxlen || Math.abs(z - o.pos[2]) > o.maxlen) continue;
       const l = mvec(mtr(o.rot), [x - o.pos[0], 0, z - o.pos[2]]);       // footprint test in the box's own frame (y ignored: boxes are treated as upright)
       const wy = mvec(mtr(o.rot), [0, 1, 0]);                             // so move along the local up axis until the point is in line with the footprint
@@ -947,7 +949,7 @@
     };   // sMovingMono (A100); in ray mode it runs for the objects whose box a ray hit
     for (const o of S.objs) {
       if (S.ray && S.rayObjs) break;
-      if (o.state !== 'map' || o.catchMm <= diamMm) continue;
+      if (o.state !== 'map' || o.catchMm <= diamMm || passes(S, o)) continue;
       if (o.top <= bottom + climbW) continue;
       if (Math.hypot(o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]) > R + o.maxlen) continue;
       const bc = boxClosest(o, S.pos); if (bc.dist >= R || bc.dist < 1e-6) continue;
@@ -1020,7 +1022,7 @@
       }
     } else for (const n of hitWalls(S, R, false, cw.on ? 0.05 : undefined)) { if (S.hit.kind && S.noClimbKinds.has(S.hit.kind[n[2]])) noClimb = true; { const T3 = S.hit.tris, o3 = n[2] * 9; meshTop = Math.max(meshTop, T3[o3 + 1], T3[o3 + 4], T3[o3 + 7]); } addWall(n[0], n[1], null); const vn = vx * n[0] + vz * n[1]; if (vn < 0) { hitPow = Math.max(hitPow, impactPower(vx0, vz0, n[0], n[1], vIn, vmax)); vx -= vn * n[0]; vz -= vn * n[1]; } }
     if (S.ray && S.rayObjs && !S.noObjGuard) for (const o of S.objs) {                 // P6 guard (A175, not from the engine): the rays can miss a thin or low-hit wall (the 18 fixed points leave gaps), and the ball centre then ends up inside a solid object. Push it out of the nearest side face
-      if (o.state !== 'map' || o.catchMm <= S.diam * 10 || Math.hypot(o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]) > R + o.maxlen) continue;
+      if (o.state !== 'map' || o.catchMm <= S.diam * 10 || passes(S, o) || Math.hypot(o.pos[0] - S.pos[0], o.pos[1] - S.pos[1], o.pos[2] - S.pos[2]) > R + o.maxlen) continue;
       const l = mvec(mtr(o.rot), [S.pos[0] - o.pos[0], S.pos[1] - o.pos[1], S.pos[2] - o.pos[2]]);
       if (l[0] <= o.lo[0] || l[0] >= o.hi[0] || l[2] <= o.lo[2] || l[2] >= o.hi[2] || l[1] <= o.lo[1] || l[1] >= o.hi[1]) continue;
       const c4 = [[0, l[0] - o.lo[0], o.lo[0] - R * 0.98, -1], [0, o.hi[0] - l[0], o.hi[0] + R * 0.98, 1], [2, l[2] - o.lo[2], o.lo[2] - R * 0.98, -1], [2, o.hi[2] - l[2], o.hi[2] + R * 0.98, 1]].sort((p, q) => p[1] - q[1])[0];

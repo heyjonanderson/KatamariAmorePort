@@ -43,7 +43,7 @@
 <div id="sure" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#000b;z-index:6"><div id="sureQ" style="font-size:24px;text-align:center"></div><div style="display:flex;gap:16px"><button id="sureYes"></button><button id="sureNo"></button></div></div>
 <div id="pause" style="position:fixed;inset:0;display:none;align-items:center;justify-content:safe center;flex-direction:column;gap:8px;overflow-y:auto;padding:10px 0;background:#000b;z-index:5">
   <div style="font-size:26px">Paused</div>
-  <button id="pResume">Resume</button><button id="pRestart">Restart</button><button id="pStop" style="display:none">Stop with this size</button><button id="pQuit" style="display:none">Finish Eternal mode</button><button id="pPAmore"></button><button id="pPClassic"></button><button id="pPEasy"></button><button id="pRecommended">Reset to recommended</button><button id="pOG">OG (original settings)</button><button id="pLight">Lighting</button><button id="pTex">Textures</button><button id="pOMin"></button><button id="pOQuiet"></button><button id="pOWide"></button><button id="pOClimb"></button><button id="pOFar"></button><button id="pOCut"></button><button id="pOCutBig"></button><button id="pOBallFlat"></button><button id="pOKb"></button><button id="pOSize"></button><button id="pOConv"></button><button id="pORefill"></button><button id="pOPerfect"></button><button id="pOPacHud"></button><button id="pOInf"></button><button id="pONoCr"></button><button id="pOCombo"></button><button id="pOModeTxt"></button><button id="pOPickL"></button><button id="pOWarp"></button><button id="pOSettle"></button><button id="pOClock"></button><button id="pOKeep"></button><button id="pOWarpBtn"></button><button id="pCatch">Catch size: </button><button id="pReport">Bug report</button><button id="pMenu">Back to stages</button>
+  <button id="pResume">Resume</button><button id="pRestart">Restart</button><button id="pStop" style="display:none">Stop with this size</button><button id="pQuit" style="display:none">Finish Eternal mode</button><button id="pPAmore"></button><button id="pPClassic"></button><button id="pPEasy"></button><button id="pRecommended">Reset to recommended</button><button id="pOG">OG (original settings)</button><button id="pLight">Lighting</button><button id="pTex">Textures</button><button id="pOMin"></button><button id="pOQuiet"></button><button id="pOWide"></button><button id="pOClimb"></button><button id="pOFar"></button><button id="pOCut"></button><button id="pOCutBig"></button><button id="pOBallFlat"></button><button id="pOKb"></button><button id="pOSize"></button><button id="pOConv"></button><button id="pORefill"></button><button id="pOPerfect"></button><button id="pOPacHud"></button><button id="pOInf"></button><button id="pONoCr"></button><button id="pOCombo"></button><button id="pOModeTxt"></button><button id="pOPickL"></button><button id="pOWarp"></button><button id="pOSettle"></button><button id="pOClock"></button><button id="pOGate"></button><button id="pOKeep"></button><button id="pOWarpBtn"></button><button id="pCatch">Catch size: </button><button id="pReport">Bug report</button><button id="pMenu">Back to stages</button>
   <textarea id="pText" readonly rows="9" style="display:none;width:min(520px,88vw);font:11px/1.3 monospace;background:#111;color:#ddd;border:1px solid #666;border-radius:6px;padding:6px"></textarea>
   <div id="pNote" style="font-size:12px;opacity:.8;max-width:min(520px,88vw);text-align:center"></div>
 </div>
@@ -56,14 +56,14 @@ for (const e of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) doc
 let lastTE = 0; document.addEventListener('touchend', ev => { const n = Date.now(); if (n - lastTE < 350 && !(ev.target.closest && ev.target.closest('#pause, #res, #sure, #kin'))) ev.preventDefault(); lastTE = n; }, { passive: false });
 </script>
 <script src="pack.js?v=3"></script>
-<script src="lang.js?v=1"></script>
+<script src="lang.js?v=2"></script>
 <script src="load.js?v=50"></script>
 <script src="audio.js?v=57"></script>
 <script src="text.js?v=52"></script>
-<script src="sim.js?v=66"></script>
+<script src="sim.js?v=67"></script>
 <script src="pacman.js?v=52"></script>
 <script src="galaga.js?v=53"></script>
 <script src="pad.js?v=1"></script>
-<script src="game.js?v=101"></script>
+<script src="game.js?v=102"></script>
 </body>
 </html>

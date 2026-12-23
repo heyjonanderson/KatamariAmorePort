@@ -63,6 +63,7 @@ The pause menu has a switch for every port change, plus three presets. A first v
 | Start with the ball at rest | No start fall or bounce on the big stages, and path followers restart at their first point. | on | off | on |
 | Katamari Damacy clock | The digit is the minutes left minus one and the hand turns once a minute. Off is the original: whole minutes, the hand sweeps slowly to the red wedge, then the red circle turns once a minute. | on | off | on |
 | Royal Warp | Falling off the map shows the King and a message instead of a plain note. | on | off | on |
+| Space Colony gateways | The Area Gateway blades do not block a ball that is too small to roll them up (the original stops a ball of about 37 to 52 m at the first doorway). | on | off | on |
 | Keep touch buttons | The dash and turn buttons and the parked touch stick stay on screen when a keyboard or pad is used. Off hides them as soon as a key or pad is used and brings them back on touch. | off | off | off |
 
 Amore is for players who want the changes this port adds. Classic is for players who want the original game as it was. Easy is Amore plus an extra minute, endless dash, and objects that stay on the ball after a crash.
