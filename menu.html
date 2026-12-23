@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Katamari Re-Amore</title>
-<link rel="stylesheet" href="ui.css?v=57">
+<link rel="stylesheet" href="ui.css?v=58">
 </head>
 <body>
 <div class="kbox" id="box">
@@ -43,10 +43,10 @@
   <!-- stage select -->
   <div class="scr" id="sStage">
     <div class="img" style="left:0;top:0;width:512px;height:512px;background-image:url(ui/MODE/ModMBG.png)"></div>
-    <div class="hdr" id="stHdr"></div>
+    <div class="hdr" id="stHdr" style="left:22px;right:auto;text-align:left"></div>
     <div id="stTiles"></div>
-    <div class="small" id="stExtra" style="right:12px;bottom:36px"></div><div class="small" id="stBack" style="left:12px;bottom:10px">Back</div><div class="small" id="stPack" style="left:70px;bottom:10px">Packs</div><div class="small" id="stRec" style="left:130px;bottom:10px">Records</div><div class="small" id="stAlb" style="left:200px;bottom:10px">Collection</div><div class="small" id="stOpen" style="right:12px;top:8px"></div><div class="small" id="stDemo" style="right:12px;bottom:10px">Replay intro</div>
-    <div class="info" id="stInfo" style="bottom:12px;left:80px;right:80px"></div>
+    <div class="small" id="stExtra" style="right:12px;bottom:36px"></div><div class="srow"><div class="small" id="stBack">Back</div><div class="small" id="stPack">Packs</div><div class="small" id="stRec">Records</div><div class="small" id="stAlb">Collection</div></div><div class="small" id="stOpen" style="right:12px;top:8px"></div><div class="small" id="stDemo" style="right:12px;bottom:10px">Replay intro</div>
+    <div class="note" id="stInfo"></div>
   </div>
   <!-- records: the clipboard art from SCORE.dat. Best results per stage and mode, kept in this browser -->
   <div class="scr" id="sRec">
@@ -102,6 +102,6 @@
 <script src="intro.js?v=49"></script>
 <script src="pad.js?v=1"></script>
 <script src="thumb.js?v=2"></script>
-<script src="menu.js?v=72"></script>
+<script src="menu.js?v=73"></script>
 </body>
 </html>
