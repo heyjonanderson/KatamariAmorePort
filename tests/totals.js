@@ -1,4 +1,4 @@
-// The biggest ball each stage can give (every object of the layers that open in the mode, smallest first) against the sizes in the titles of the original's videos (best runs, so the video can be lower, never higher). Sizes in cm
+// The biggest ball each stage can give (every object of the layers that open in the mode, smallest first) against the sizes in the titles of the original's videos (best runs, so the video can be lower, never higher, to the millimetre since A233). Sizes in cm
 const { chromium } = require('playwright');
 const V = { S001: [124.1, 117.4], S002: [248.6, 241.8], S003: [669.8, 671.8], S004: [3044.1, 3076.5], S005: [3713.4, 3968.4], S006: [70536.2, 71090.4], S008: [228.3, 230.6], S009: [491.3, 488.6], S010: [582.1, 590.2], S011: [424.0, 426.6], S012: [5946.5, 5381.7], S013: [12888.2, 12820.8], S015: [54.9, 53.4], S016: [714.8, 738.1], S017: [553.7, 540.1], S018: [698.3, 731.7], S019: [2780.9, 2788.6], S020: [59774.9, 55942.5], trial: [126.2] };
 (async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }); let bad = 0; const only = process.argv[2];
@@ -7,5 +7,5 @@ const V = { S001: [124.1, 117.4], S002: [248.6, 241.8], S003: [669.8, 671.8], S0
     const r = await p.evaluate(() => { let v = S.volume, n = 0, d = S.diam, left = S.objs.filter(o => o.layer < (S.layers ? S.layers.length : 1)).sort((a, b) => a.catchMm - b.catchMm), stuck = 0, first = '';
       for (const o of left) { if (o.catchMm > d * 10) { stuck++; first = first || o.n + ' ' + (o.catchMm / 10).toFixed(1); continue; } v = Math.fround(v + Math.fround(o.boxvol * o.addRatio * (S.addRows.length ? KSim.interpRows(S.addRows, d, 1) : 1))); d = Math.min(99900, KSim.diamFromVol(v)); n++; }
       return { max: Math.floor(d * 10) / 10, n, of: left.length, stuck, first }; });
-    const w = V[st][i], over = w > r.max * 1.00001 + 0.15; if (over) bad = 1; console.log((over ? 'FAIL ' : 'ok   ') + st, m.padEnd(10), 'video', w, 'port max', r.max, ' video is', (100 * w / r.max).toFixed(2) + '%', ' objects', r.n + '/' + r.of, r.first); await p.close(); }
+    const w = V[st][i], over = w > r.max + 0.049; if (over) bad = 1; console.log((over ? 'FAIL ' : 'ok   ') + st, m.padEnd(10), 'video', w, 'port max', r.max, ' video is', (100 * w / r.max).toFixed(2) + '%', ' objects', r.n + '/' + r.of, r.first); await p.close(); }
   await b.close(); process.exit(bad); })();

@@ -21,7 +21,6 @@
   const BRAKE_COS = Math.cos(0.334 * Math.PI / 2);   // KPARAM f32BrakeAngle 0.334 * 90 degrees
   const DRAG = KP.registance;        // A71: drag per frame as a fraction of velocity (the engine subtracts v * Registance along the motion)
   // MonoHit.cppi gYm_MonoHitSetInfo: catch diameter (mm) from box volume * volume ratio / GetRatio, as a sphere
-  const engineCatchMm = i => Math.floor(2000 * Math.cbrt(3 * i.boxvol * i.vol_ratio / KP.getRatio / (4 * Math.PI)));
   const CLIMB = 0.5;                 // PLACEHOLDER (P19, A98): too-big objects whose top is at most CLIMB * radius above the ball's bottom are rolled onto at once, like the step-up. Anything higher is climbed with the engine's wall climb
   // Wall climb (KatamariMain sClimbWall/sClimbWallTop, KatamariHit sCheckClimbWall/sEnableClimbWall/gYm_KatamariDisableClimbWall; constants from the KATA_CLIMB_PARAM struct in the binary, A79, A98)
   const CW = { angleCos: Math.cos(0.4 * Math.PI / 2), distRatio: 0.7, topTime: 10, maxSpd: 0.95, forbid: 10, accel: 0.1, speedPerDiam: 0.015, camCos: Math.cos(Math.PI / 3) };
@@ -47,7 +46,24 @@
   const sphereVol = rM => 4 / 3 * Math.PI * rM * rM * rM;                       // m^3
   // in 32 bit floats step by step like the engine (powf with 0.3333333, 0x3eaaaaab): at 67 m that decides the last millimetre (67m32cm6mm, tester and record video, A219)
   const f32 = Math.fround, PI4_32 = f32(4 * f32(Math.PI)), THIRD32 = f32(0.33333334), RCORR = f32(0.01);
-  const diamFromVol = v => { const r = f32(f32(100 * f32(Math.pow(f32(f32(3 * f32(v)) / PI4_32), THIRD32))) + RCORR); return f32(r * 2); };  // cm, as in gYm_KatamariUpdateVolumeInfo (radius += 0.01)
+  // The engine has its own power function (FUN_000186e8 = exp(ln(x) * y), FUN_000188dc ln, FUN_000187a4 exp), all in 32-bit floats, and it is a little off: a big volume gives a size 2 to 3 millionths too large.
+  // That is the 2 mm the testers saw on Western Europe (A133): 705m36cm2mm there, 705m36cm0mm with an exact cube root
+  const LN2_32 = f32(0.6931471824645996), E_32 = f32(2.7182817459106445);
+  function engLn(x) {
+    x = f32(x); if (!(x > 0)) return 0; let s = 0; while (x >= 2) { x = f32(x * 0.5); s = f32(s + LN2_32); } while (x < 1) { x = f32(x + x); s = f32(s - LN2_32); }
+    let t = f32(f32(x - 1) / f32(x + 1)); const q = f32(t * t); t = f32(t + t);
+    for (let k = 1; ; k += 2) { const n = f32(s + f32(t / k)); t = f32(t * q); if (n === s) return n; s = n; }
+  }
+  function engExp(x) {
+    x = f32(x); const a = Math.abs(x); if (a < 1.1920928955078125e-7) return 1; let n = Math.trunc(a), s = 1, t = 1, b = E_32; const r = f32(a - n);
+    for (let k = 1; ; k++) { t = f32(t * f32(r / k)); const m = f32(s + t); if (m === s) break; s = m; }
+    for (; n >= 1; n >>= 1) { if (n & 1) s = f32(s * b); b = f32(b * b); }
+    return x < 0 ? f32(1 / s) : s;
+  }
+  const engCbrt = x => x > 0 ? engExp(f32(engLn(x) * THIRD32)) : 0;
+  const diamFromVol = v => { const r = f32(f32(100 * engCbrt(f32(f32(3 * f32(v)) / PI4_32))) + RCORR); return f32(r * 2); };  // cm, as in gYm_KatamariUpdateVolumeInfo (radius += 0.01)
+  // size to roll an object up, whole mm (FUN_00013bb0): twice the radius of a ball with the object's box volume x its ratio / f32GetRatio, in the same floats
+  const engineCatchMm = i => { const r = f32(engCbrt(f32(f32(f32(f32(f32(i.boxvol) * f32(i.vol_ratio)) / f32(KP.getRatio)) * 3) / PI4_32)) * 100); return Math.trunc(f32(f32(r + r) * 10)); };
 
   // piecewise-linear lookup. rows: [x, y...]; clamps at both ends
   function interpRows(rows, x, col) {
@@ -1149,6 +1165,6 @@
     }
   }
 
-  const API = { distortPoints, pathReset, crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraNext, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
+  const API = { boxSeg, gridNow: () => GRID, distortPoints, pathReset, crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraNext, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KSim = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
