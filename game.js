@@ -314,9 +314,11 @@ const GALOLD = qs.get('galcam') === 'old' || !!OPT.galcam_old;   // A186: the ol
 let galMirror = false;   // Galaga new camera: the picture is mirrored in x to keep the left and right of the old one, so the winding of faces flips
 const GALROLL = () => !OPT.galliteral;   // see A164: rolled 180 degrees about the view axis so the player is at the bottom and the formation at the top (`galliteral` in kam_opt keeps the code's (0,1,0) up vector)
 const GALCAM_EYE = [0, -100, -200], GALCAM_EYE2 = [0, 100, -200];   // GALCAM_EYE2 (A186): the same spot mirrored above the floor, up vector (0,1,0), x flipped: the same layout on screen, and gravity pulls down the screen   // FUN_0000c578(eye, 0, -100, -200) and FUN_0000c578(target, 0, 0, 0) in FUN_0002918c when selectedMiniGame is 3
+// the camera's own numbers change once a sim step (30 a second); the picture is drawn in between, so the last step's numbers are kept and blended in draw(). Without this the quick turn moved up to 21 degrees at once and then stood still (stutter, Nonny 2026-12-22, A242)
+function camMark() { cam.pv = { hop: cam.hop || 0, back: cam.back, up: cam.up, ahead: cam.ahead, lookUp: cam.lookUp }; }
 function camInit() {   // gYm_CameraInit: the row for the current size, no transition
   const idx = KSim.cameraRow(S), cp = KSim.cameraParams(S, idx);
-  cam.hop = 0; cam.idx = idx; cam.back = cp.back; cam.up = cp.up; cam.ahead = cp.ahead; cam.lookUp = cp.lookUp; cam.far = cp.far; cam.trans = 0; cam.ready = true;
+  cam.hop = 0; cam.idx = idx; cam.back = cp.back; cam.up = cp.up; cam.ahead = cp.ahead; cam.lookUp = cp.lookUp; cam.far = cp.far; cam.trans = 0; cam.ready = true; camMark();
 }
 function camStep() {   // once per sim frame. A new row is picked only when the ball outgrows the current row and no move is running (FUN_00029948); the offsets then move linearly over 32 frames (FUN_0002918c), the far plane at once
   cam.hop = S.flipT > 0 ? Math.min(1, (cam.hop || 0) + 0.3) : (cam.hop || 0) * 0.91;   // A220, read from the original's U-turn clip at 30 frames a second: overhead within about 4 frames, held while he is in the air, then down over about a second. The rule in the binary was not found, so this is a fit
@@ -357,19 +359,19 @@ function draw(alpha) {
   // sitting exactly behind the ball along his own yaw (FUN_000271a4), so the heading is the interpolated yaw. Rows change by camStep (A102)
   if (!cam.ready) camInit();
   cam.yaw = prevYaw + (S.yaw - prevYaw) * alpha;
-  const cfx = Math.sin(cam.yaw), cfz = Math.cos(cam.yaw);
+  const cfx = Math.sin(cam.yaw), cfz = Math.cos(cam.yaw), pv = cam.pv || cam, mix = k => (pv[k] || 0) + ((cam[k] || 0) - (pv[k] || 0)) * alpha, cHop = mix('hop'), cBack = mix('back'), cUp = mix('up'), cAhead = mix('ahead'), cLook = mix('lookUp');
   const GALCAM = MODE === 'extra' && EXG === 3 && GAL && !OPT.galcam_off;   // Galaga: FUN_0002918c overwrites eye and target with fixed world points after the table camera (A164)
-  const eyeFull = GALCAM ? (GALOLD ? GALCAM_EYE : GALCAM_EYE2).slice() : [pos[0] - cfx * cam.back, pos[1] + cam.up, pos[2] - cfz * cam.back];
+  const eyeFull = GALCAM ? (GALOLD ? GALCAM_EYE : GALCAM_EYE2).slice() : [pos[0] - cfx * cBack, pos[1] + cUp, pos[2] - cfz * cBack];
   // keep the camera inside the room, as the engine does (FUN_000295ec, A112). One ray from the ball to the wanted eye against the stage's camera hit data. No hit: nothing changes. A hit at fraction f of the way
   // swings the eye straight up, about the horizontal axis across the view, by 10 degrees + 75 degrees * (1 - f), but never past 85 degrees of elevation, at the same distance and with no easing; the eye is then kept
   // at least 0.1 cm above the floor. (My old rule shrank the distance and eased back; the engine does neither.) cam.L is the eye distance, used below to hide the prince when the camera is on top of the ball
-  const hopA = cam.ahead * (1 - Math.min(1, cam.hop || 0));   // over the ball the look-at point comes back to it, so the ball stays in the picture (A220)
-  const tgt = GALCAM ? [0, 0, 0] : [pos[0] + cfx * hopA, pos[1] + cam.lookUp, pos[2] + cfz * hopA];
+  const hopA = cAhead * (1 - Math.min(1, cHop));   // over the ball the look-at point comes back to it, so the ball stays in the picture (A220)
+  const tgt = GALCAM ? [0, 0, 0] : [pos[0] + cfx * hopA, pos[1] + cLook, pos[2] + cfz * hopA];
   const rb = [eyeFull[0] - pos[0], eyeFull[1] - pos[1], eyeFull[2] - pos[2]], lb = Math.hypot(rb[0], rb[1], rb[2]) || 1;   // the test ray: ball to the wanted eye
   const d0 = [eyeFull[0] - tgt[0], eyeFull[1] - tgt[1], eyeFull[2] - tgt[2]], len0 = Math.hypot(d0[0], d0[1], d0[2]) || 1, hz = Math.hypot(d0[0], d0[2]) || 1, e0 = Math.atan2(d0[1], hz);   // the swing turns the eye round the look-at point (c60c: eye = look + R * (eye - look))
   let e = e0; { const t = GALCAM || (EXG === 2 && S.hitWater) || (MODE === 'extra' && EXG === 1 && !OPT.pacray) ? null : KSim.rayHit(S, pos[0], pos[1], pos[2], rb[0] / lb, rb[1] / lb, rb[2] / lb, lb, CAMSIDE !== '2');
     if (t !== null) { const f = t / lb, sw = Math.min(10 + 75 * Math.min(1, Math.max(0, 1 - f)), 85 - e0 * 180 / Math.PI); e = e0 + Math.max(0, sw) * Math.PI / 180; } }
-  if (cam.hop > 0.001 && !GALCAM) e = Math.max(e, e + (82 * Math.PI / 180 - e) * cam.hop);   // the U-turn: up over the ball while the prince hops, then back down (A220)
+  if (cHop > 0.001 && !GALCAM) e = Math.max(e, e + (82 * Math.PI / 180 - e) * cHop);   // the U-turn: up over the ball while the prince hops, then back down (A220)
   cam.e = e; cam.L = lb;
   const eye = GALCAM ? eyeFull : [tgt[0] + d0[0] / hz * Math.cos(e) * len0, Math.max(pos[1] - R + 0.1, tgt[1] + Math.sin(e) * len0), tgt[2] + d0[2] / hz * Math.cos(e) * len0];
   cam.eyeY = eye[1];
@@ -554,9 +556,7 @@ function drawHud0(dpr) {
   const lastMin = !inf && left <= 60, face = lastMin ? UI.TIMERH : UI.TIMER;
   const showTimer = MODE !== 'exact' && MODE !== 'eternal' && !(MODE === 'extra' && EXG === 3);   // no clock in Exact Size and Eternal (tester)
   if (face && showTimer) hx.drawImage(face, tx, ty, ts, ts);
-  if (showTimer) { const cx = tx + ts / 2, cy = ty + ts / 2, a = clockTurn(el, left, S.timeLimit, OPT.bkclock) * Math.PI * 2, len = ts * 0.4, sx = Math.sin(a), sy = -Math.cos(a), px = -sy, py = sx, bw = ts * 0.045;
-    hx.beginPath(); hx.moveTo(cx + sx * len, cy + sy * len); hx.lineTo(cx + px * bw, cy + py * bw); hx.lineTo(cx - px * bw, cy - py * bw); hx.closePath(); hx.fillStyle = '#fff'; hx.fill();
-    hx.beginPath(); hx.arc(cx, cy, ts * 0.06, 0, Math.PI * 2); hx.fillStyle = '#fff'; hx.fill(); }
+  if (showTimer && UI.HAND) { const a = clockTurn(el, left, S.timeLimit, OPT.bkclock) * Math.PI * 2, k = ts / 128; hx.save(); hx.translate(tx + ts / 2, ty + ts / 2); hx.rotate(a); hx.drawImage(UI.HAND, 0, 0, 24, 76, -12 * k, -63 * k, 24 * k, 76 * k); hx.restore(); }   // GiHAND is the clock's needle, at the size of the face, turned about its round end (Nonny 2026-12-22, checked against the Big City and City Square videos, A242). It used to be drawn by hand here
   if (showTimer) { const n = clockDigit(left, OPT.bkclock), str = String(Math.min(99, n)).padStart(2, '0'), sh = lastMin ? 'NUMO' : 'NUMW', nh2 = ts * 0.46;
     hx.save(); hx.globalAlpha = 0; const w = drawNum(str, 0, 0, nh2, sh); hx.restore();
     hx.save(); hx.shadowColor = '#0008'; hx.shadowBlur = 3; drawNum(str, tx - w - 8, ty + ts * 0.08, nh2, sh); hx.restore(); }
@@ -688,7 +688,7 @@ function kinStep() {
   }
 }
 
-// ---- dust kicked up by the ball (GiFx03, small soft puffs) and a "!" over the prince when things fall off (GiHAND is an exclamation mark, not a hand). Original sprites, my timing (A66) ----
+// ---- dust kicked up by the ball (GiFx03, small soft puffs), and a picture over the ball when things fall off. Original sprites, my timing (A66) ----
 const puffs = []; let bang = 0, airT = 0;
 function addPuff(x, y, z, vx, vy, vz, size, life) { if (puffs.length < 90) puffs.push({ p: [x, y, z], v: [vx, vy, vz], s: size, t0: performance.now(), life }); }
 function burst(n) { const R = KSim.radius(S); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; addPuff(S.pos[0] + Math.cos(a) * R * 0.8, S.pos[1] - R * 0.9, S.pos[2] + Math.sin(a) * R * 0.8, Math.cos(a) * R * 1.2, R * 0.5 + Math.random() * R * 0.4, Math.sin(a) * R * 1.2, R * (0.35 + Math.random() * 0.25), 500 + Math.random() * 300); } }
@@ -713,12 +713,11 @@ function drawPuffs(W, H, now) {
     hx.save(); hx.globalAlpha = 0.55 * (1 - f) * Math.min(1, f * 8); hx.drawImage(UI.FX3, 0, 0, 32, 32, a.x * W - sz / 2, a.y * H - sz / 2, sz, sz); hx.restore();
   }
 }
+// a crash that shakes things off: the picture Nonny offered to draw goes here (art/nonny, IMGS.CRASH). Until then nothing is drawn: it used to be GiHAND, which is the clock's needle and not a "!" (Nonny 2026-12-22, A242)
 function drawBang(W, H, now) {
-  const age = now - bang; if (!UI.HAND || age > 900) return; const sc = G.ballScr; if (!sc) return;
-  const k = Math.min(1, age / 140), pop = k < 1 ? 1 + 0.4 * Math.sin(k * Math.PI) : 1, fade = age > 650 ? 1 - (age - 650) / 250 : 1;
-  const h = H * 0.12 * pop, w = h * 24 / 76, bob = Math.sin(age / 90) * H * 0.006;
-  hx.save(); hx.globalAlpha = fade; hx.shadowColor = '#0008'; hx.shadowBlur = 6;
-  hx.drawImage(UI.HAND, 0, 0, 24, 76, sc.x * W - w / 2, (sc.y - sc.r) * H - h * 1.05 + bob, w, h); hx.restore();
+  const age = now - bang, im = UI.CRASH; if (!im || age > 900) return; const sc = G.ballScr; if (!sc) return;
+  const k = Math.min(1, age / 140), pop = k < 1 ? 1 + 0.4 * Math.sin(k * Math.PI) : 1, fade = age > 650 ? 1 - (age - 650) / 250 : 1, h = H * 0.14 * pop, w = h * im.width / im.height, bob = Math.sin(age / 90) * H * 0.006;
+  hx.save(); hx.globalAlpha = fade; hx.drawImage(im, sc.x * W - w / 2, (sc.y - sc.r) * H - h * 1.05 + bob, w, h); hx.restore();
 }
 // ---- effects on the 2D layer: speed lines while dashing (GiFx01), a ring when something sticks (GiFx02). Original sprites, my timing (A63) ----
 const rings = []; let fxDash = 0;
@@ -807,7 +806,7 @@ function frame(now) {
   const inp = MODE === 'extra' && EXG === 3 && GAL ? galRead() : readInput();
   let n = 0;
   while (acc >= stepDt && n < 5) {
-    prevPos = S.pos.slice(); prevYaw = S.yaw;
+    prevPos = S.pos.slice(); prevYaw = S.yaw; camMark();
     const over = S.won || lost;
     if (kin) { acc -= stepDt; n++; continue; }   // the King is speaking inside the stage: nothing moves
     if (warp && warp.ph === 1) { acc -= stepDt; n++; continue; }   // Royal Warp: the world stands still while the screen is dark

@@ -4,7 +4,7 @@
 #include <string.h>
 #include <math.h>
 static void camSet(KPlay *P, KCam c) { P->cam.back = c.back; P->cam.up = c.up; P->cam.ahead = c.ahead; P->cam.lookUp = c.lookUp; }
-static void camInit(KPlay *P) { KCam c; P->camRow = ksim_cam_row(P->S); c = ksim_cam(P->S, P->camRow); camSet(P, c); P->cam.far = c.far; P->cam.hop = 0; P->camLeft = 0; }
+static void camInit(KPlay *P) { KCam c; P->camRow = ksim_cam_row(P->S); c = ksim_cam(P->S, P->camRow); camSet(P, c); P->cam.far = c.far; P->cam.hop = 0; P->camLeft = 0; P->camPrev = P->cam; }
 static void camStep(KPlay *P) {   /* a new row only when no move is running; the offsets move in 32 equal steps (A102) */
   int r; P->camStepped = 0; P->cam.hop = P->S->flipT > 0 ? fmin(1, P->cam.hop + 0.3) : P->cam.hop * 0.91;
   if (P->camLeft > 0) { P->cam.back += P->camVel[0]; P->cam.up += P->camVel[1]; P->cam.ahead += P->camVel[2]; P->cam.lookUp += P->camVel[3]; if (--P->camLeft == 0) camSet(P, P->camTo); return; }
@@ -20,7 +20,7 @@ int kplay_start(KPlay *P, KFiles *f, const char *stage, int mode) {
   P->lost = P->over = P->walk = P->walkT = 0; P->pulse = 0; return 1;
 }
 void kplay_step(KPlay *P, const KInput *in) {
-  KSim *S = P->S; double L, R; int i; memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; if (S->won || P->lost) { P->over = 1; return; } ksim_step(S, in); camStep(P);
+  KSim *S = P->S; double L, R; int i; memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; P->camPrev = P->cam; if (S->won || P->lost) { P->over = 1; return; } ksim_step(S, in); camStep(P);
   for (i = 0; i < S->nev; i++) if (S->ev[i].type == KE_PICKUP) P->pulse = fmin(1, P->pulse + 0.6); else if (S->ev[i].type == KE_RECOVER) { memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; camInit(P); }
   if (S->frame / 30.0 >= P->timeLimit) { if (P->mode == KM_TIME) S->won = 1; else P->lost = 1; }
   L = in->hasFwd ? fmax(-1, fmin(1, in->fwd - in->turn)) : in->L; R = in->hasFwd ? fmax(-1, fmin(1, in->fwd + in->turn)) : in->R;   /* walk cycle: 4 frames a pose, 2 in a dash */

@@ -9,6 +9,7 @@ void kdraw_frame(KDraw *D, KPlay *P, int w, int h, double alpha);              /
 unsigned kdraw_texture(KDraw *D, KFiles *f, const char *name);                 /* 0 if it cannot be read */
 void kdraw_2d(KDraw *D, double w, double h);                                   /* flat drawing on top, in units of a w by h screen, y down */
 void kdraw_quad(KDraw *D, unsigned tex, const double src[4], const double dst[4], double alpha);   /* x y w h; src in parts of the picture, 0 to 1 */
+void kdraw_quad_turn(KDraw *D, unsigned tex, const double src[4], double x, double y, double w, double h, double px, double py, double angle);   /* turned about the point px py of the picture, which lands on x y */
 void kdraw_quad_gray(KDraw *D, unsigned tex, const double src[4], const double dst[4], double bright);   /* without colour, for things that are locked */
 void kdraw_place(KDraw *D, double x, double y, double scale);                   /* after kdraw_2d: moves and scales everything that follows */
 void kdraw_clip(KDraw *D, int x, int y, int w, int h);                          /* pixels from the lower left; w 0 turns it off */
