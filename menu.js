@@ -87,26 +87,31 @@ function stageScreen() {
     b.onclick = () => { if (!found) { $('stInfo').textContent = KLang.tr('Find the mini-game item in stage {0} of this pack.', pack === 1 ? 2 : pack === 2 ? 4 : 5); return; } KSnd.se('KD_SE_common_00'); briefExtra(); }; }
   { const b = $('stOpen'), set = () => { b.textContent = KLang.tr(readOpt().openAll ? 'All stages and extras open (tap to lock)' : 'Open all stages and extras'); };
     set(); b.onclick = () => { const o = readOpt(); o.openAll = !o.openAll; try { localStorage.setItem('kam_opt', JSON.stringify(o)); } catch (e) {} stageScreen(); }; }
-  $('stBack').onclick = packScreen; $('stPack').onclick = packScreen; $('stDemo').onclick = () => demo(stageScreen); $('stRec').onclick = () => recScreen('story'); $('stAlb').onclick = () => albScreen('pack');
+  $('stBack').onclick = packScreen; $('stPack').onclick = packScreen; $('stDemo').onclick = () => demo(stageScreen); $('stRec').onclick = () => recScreen('pack'); $('stAlb').onclick = () => albScreen('pack');
 }
 
 
-// Records: the clipboard art of SCORE.dat with the stage bests kept by game.js (kam_rec). Layout of the text on the clipboard is mine (A114)
+// Records: the clipboard art of SCORE.dat with the stage bests kept by game.js (kam_rec)
 // Exact Size records: the original shows Not Good, Almost or Great (SCORE_SIZE strings 0 to 2) with the miss. GUESS: Great = exact, Almost = inside the stage's tolerance, Not Good = outside it (the result texts SIZE_RES03, 01 and 02 use the same split).
 // Optional (kam_opt perfect): Far-off, Close and Perfect, as the tester suggested
 function exLabel(r) {
   const o = (() => { try { return JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) { return {}; } })(), g = KT.group('SCORE_SIZE'), k = r.exactMm === 0 || r.exactPerfect ? 2 : r.exactTol !== undefined && r.exactMm <= r.exactTol ? 1 : 0;
-  const txt = o.perfect || r.exactPerfect ? ['Far-off!', 'Close!', 'Perfect!'][k] : (g[k] || '').replace(/!?$/, '!'); return txt + ' ';
+  const txt = o.perfect || r.exactPerfect ? ['Far-off!', 'Close!', 'Perfect!'][k] : (g[k] || '').replace(/[^!\uFF01]$/, '$&!'); return txt + ' ';
 }
-function recScreen(m) {
-  show('sRec'); KT.setPack(pack); const names = KT.group('STAGE_NAME'), sc = KT.group('SCORE_CONT'), order = ['story', 'timeattack', 'exact', 'eternal'], mi = Math.max(0, order.indexOf(m));
+// The original's screen (FUN_00043a0c, FUN_00043b98, FUN_00043f18; A230): pack, then stage, on the left; the clipboard shows the four modes of the chosen stage at once, names in black and results in red, a question mark where there is none. The extra stage has one line, the score
+function recScreen(si) {
+  show('sRec'); KT.setPack(pack); const names = KT.group('STAGE_NAME'), sc = KT.group('SCORE_CONT'), Q = KT.group('QUESTION')[0] || '\uFF1F', packs = si === 'pack';
   let rec = {}; try { rec = JSON.parse(localStorage.getItem('kam_rec') || '{}'); } catch (e) {}
-  $('rcHdr').textContent = sc[0]; $('rcMode').textContent = sc[1 + mi] + ' \u25B8'; $('rcMode').onclick = () => recScreen(order[(mi + 1) % 4]);
-  const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), fmt = (r) => m === 'story' ? (r.story ? (r.cleared ? '\u2713 ' : '') + mmss(r.story) : '-') : m === 'exact' ? (r.exactMm !== undefined ? exLabel(r) + '\u00b1' + KT.fmtSize(r.exactMm / 10) : '-') : (r[m] ? KT.fmtSize(r[m]) : '-');
-  const box = $('rcRows'); box.innerHTML = '';
-  STAGES().slice(0, PLAYABLE).forEach((st, i) => { const r = rec[st] || {}, d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'), b = document.createElement('b'); a.textContent = names[i] || st; b.textContent = fmt(r); d.appendChild(a); d.appendChild(b); box.appendChild(d); });
-  $('rcBack').onclick = stageScreen;
-  $('rcPack').textContent = KLang.tr('Pack') + ' ' + pack + ' \u25B8'; $('rcPack').onclick = () => { pack = pack % 3 + 1; recScreen(m); };
+  const box = $('rcLst'), out = $('rcRows'); box.innerHTML = out.innerHTML = ''; $('rcHdr').textContent = sc[0]; $('rcMode').textContent = ''; $('rcT').textContent = packs ? KT.group('STAGEPACK_SELECT')[0] : '';
+  const add = (txt, y, on, fn) => { const b = document.createElement('div'); b.className = 'abbtn' + (on ? ' sel' : ''); b.style.left = '7px'; b.style.width = '172px'; b.style.top = y + 'px'; b.textContent = txt; b.onclick = () => { KSnd.se('KD_SE_common_00'); fn(); }; box.appendChild(b); };
+  $('rcBack').onclick = () => { KSnd.se('KD_SE_common_02'); if (packs) stageScreen(); else recScreen('pack'); };
+  if (packs) { KT.group('STAGEPACK_TYPE1').slice(0, 3).forEach((n, p) => add(n, 110 + p * 48, false, () => { pack = p + 1; recScreen(); })); return; }
+  for (let i = 0; i <= PLAYABLE; i++) add(names[i] || STAGES()[i] || 'Extra Stage', 54 + i * 36, i === si, () => recScreen(i));
+  if (si === undefined) return;
+  const extra = si >= PLAYABLE, r = rec[extra ? EXTRA[pack - 1] : STAGES()[si]] || {}, line = (txt, y, red) => { const d = document.createElement('div'); d.className = 'clip' + (red ? ' red' : ''); d.style.top = y + 'px'; d.textContent = txt; out.appendChild(d); };
+  $('rcMode').textContent = names[si] || '';
+  if (extra) { for (const [y, h] of [[158, 30], [222, 72]]) { const w = document.createElement('div'); w.className = 'rcwipe'; w.style.top = y + 'px'; w.style.height = h + 'px'; out.appendChild(w); } line(sc[5], 191); line(r.score ? r.score + ' pt' : Q, 207, true); return; }
+  ['story', 'timeattack', 'exact', 'eternal'].forEach((m, k) => { line(sc[1 + k], 159 + 32 * k); line(m === 'story' ? (r.story ? KT.fmtTime(r.story) : Q) : m === 'exact' ? (r.exactMm !== undefined ? exLabel(r) + '\u00b1' + KT.fmtSize(r.exactMm / 10) : Q) : r[m] ? KT.fmtSize(r[m]) : Q, 175 + 32 * k, true); });
 }
 
 // Collection: the album book of ALBUM.dat. Items stuck on the ball when a story stage was cleared; the achievement and Extra stage counts come from the pickup rules in MonoHit.cppi (A114).
@@ -121,7 +126,7 @@ function albScreen(step, arg) {
   if (step === 'stage') {
     const names = KT.group('STAGE_NAME'), n = STAGES().length;
     $('abLt').textContent = KT.group('PACK_STAGE')[0]; $('abLt').style.top = '14px'; $('abPill').textContent = KT.group('STAGEPACK_TYPE1')[pack - 1] || '';
-    for (let i = 0; i < PLAYABLE; i++) add(names[i] || STAGES()[i], 42 + i * 36, () => { KSnd.se('KD_SE_common_00'); albItems(i); });
+    for (let i = 0; i <= PLAYABLE; i++) add(names[i] || STAGES()[i] || 'Extra Stage', 42 + i * 36, () => { KSnd.se('KD_SE_common_00'); albItems(i); });   // the seventh is the extra stage (video of the original's collection, A228)
     $('abBack').onclick = () => albScreen('pack');
   } else {
     const ty = KT.group('STAGEPACK_TYPE1'); $('abLt').textContent = KT.group('STAGEPACK_SELECT')[0]; $('abLt').style.top = '70px'; $('abPill').textContent = '';
@@ -130,10 +135,11 @@ function albScreen(step, arg) {
   }
 }
 async function albItems(si) {
-  const st = STAGES()[si], col = albCol(), lang = KT.lang || 'en';
+  const st = si < PLAYABLE ? STAGES()[si] : EXTRA[pack - 1], col = albCol(), lang = KT.lang || 'en';
   const [sj, nm, nmEn, inf] = await Promise.all([KData.json('data/' + st + '/stage.json?v=13'), KData.jsonOr('data/' + st + '/names_' + lang + '.json'), KData.jsonOr('data/' + st + '/names_en.json'), KData.jsonOr('data/' + st + '/info_' + lang + '.json')]);
   const got = (col.alb || {})[st] || {}, seen = new Set(), items = [];
-  for (const m of sj.mono) { if (seen.has(m.name)) continue; seen.add(m.name); const en = (nmEn || {})[m.name] || m.name; items.push({ name: m.name, label: (nm || {})[m.name] || en, model: m.model, desc: ((inf || {})[m.name] || '').replace(/\s+/g, ' '), got: !!got[en] }); }
+  for (const m of sj.mono) { if (seen.has(m.name) || (nmEn && !nmEn[m.name])) continue; seen.add(m.name);   // the last 5 (Pac-Man) and 6 (Galaga) entries have no name and are left out, as in the original (state 8 of FUN_00047ff0)
+    const en = (nmEn || {})[m.name] || m.name; items.push({ name: m.name, label: (nm || {})[m.name] || en, model: m.model, desc: ((inf || {})[m.name] || '').replace(/\s+/g, ' '), got: !!got[en] }); }
   albSt = { si, st, items, page: 0, sel: 0 };
   $('abCover').style.display = 'none'; $('abItems').style.display = ''; $('abBg1').style.display = '';
   $('abRet').onclick = () => albScreen('stage'); $('abPrev').onclick = () => albPage(-1); $('abNext').onclick = () => albPage(1);
@@ -154,10 +160,10 @@ async function albMm(st) {
 }
 async function albDraw() {
   const A = albSt, n = Math.max(1, Math.ceil(A.items.length / 6)), rows = $('abBtns').children;
-  for (let i = 0; i < 6; i++) { const it = A.items[A.page * 6 + i], b = rows[i]; b.style.display = it ? '' : 'none'; if (!it) continue; b.textContent = it.label; b.classList.toggle('sel', A.page * 6 + i === A.sel); b.classList.toggle('no', !it.got); }
+  for (let i = 0; i < 6; i++) { const it = A.items[A.page * 6 + i], b = rows[i]; b.style.display = it ? '' : 'none'; if (!it) continue; b.textContent = it.got ? it.label : (KT.group('QUESTION')[0] || '\uFF1F'); b.classList.toggle('sel', A.page * 6 + i === A.sel); b.classList.toggle('no', !it.got); }
   $('abPg').textContent = (A.page + 1) + ' / ' + n; $('abPrev').classList.toggle('off', A.page === 0); $('abNext').classList.toggle('off', A.page >= n - 1);
   const it = A.items[A.sel], tok = ++albTok; $('abDesc').textContent = it && it.got ? it.desc : '';
-  if (it && readOpt().sizeroll) albMm(A.st).then(mm => { const m = mm[it.name]; if (m !== undefined && tok === albTok) $('abDesc').textContent = (it.got ? it.desc + '\n' : '') + '\u2265 ' + KT.fmtSize(m / 10); });   // optional (A167): the size to roll it up
+  if (it && readOpt().sizeroll && A.st !== 'S007') albMm(A.st).then(mm => { const m = mm[it.name]; if (m !== undefined && tok === albTok) $('abDesc').textContent = (it.got ? it.desc + '\n' : '') + '\u2265 ' + KT.fmtSize(m / 10); });   // optional (A167): the size to roll it up
   const cv = $('abPic'); if (window.KThumb && cv) { if (it && it.got) { try { if (!await KThumb.draw(A.st, it.model)) { const q = (await albInfo(A.st))[it.name]; if (q && tok === albTok) await KThumb.draw(A.st, q.anim && q.anim.frames ? q.anim.frames[0] : q.model); } } catch (e) {} } else { const g = cv.getContext('webgl'); if (g) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } } }
 }
 

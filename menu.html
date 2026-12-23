@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Katamari Amore web port</title>
-<link rel="stylesheet" href="ui.css?v=56">
+<link rel="stylesheet" href="ui.css?v=57">
 </head>
 <body>
 <div class="kbox" id="box">
@@ -47,9 +47,9 @@
   <!-- records: the clipboard art from SCORE.dat. Best results per stage and mode, kept in this browser -->
   <div class="scr" id="sRec">
     <div class="img" style="left:0;top:0;width:512px;height:512px;background-image:url(ui/SCORE/ScoSPC2.png)"></div>
-    <div class="img" style="left:95px;top:1px;width:290px;height:318px;background-image:url(ui/SCORE/ScoSCORE.png);background-position:-1px -3px"></div>
-    <div class="clip" id="rcHdr"></div><div class="clip" id="rcMode" style="cursor:pointer"></div><div class="clip" id="rcRows"></div>
-    <div class="small" id="rcBack" style="left:12px;bottom:10px">Back</div><div class="small" id="rcPack" style="right:12px;bottom:10px"></div>
+    <div class="img" style="left:185px;top:0;width:292px;height:320px;background-image:url(ui/SCORE/ScoSCORE.png)"></div>
+    <div class="clip" id="rcHdr"></div><div class="clip" id="rcMode"></div><div id="rcRows"></div>
+    <div class="alb" id="rcT"></div><div id="rcLst"></div><div class="abcir" id="rcBack" style="left:10px;top:10px"><i class="ru"></i></div>
   </div>
   <!-- collection: the album book from ALBUM.dat. The items that were stuck on the ball when a stage was cleared -->
   <div class="scr" id="sAlb">
@@ -98,6 +98,6 @@
 <script src="intro.js?v=49"></script>
 <script src="pad.js?v=1"></script>
 <script src="thumb.js?v=2"></script>
-<script src="menu.js?v=67"></script>
+<script src="menu.js?v=68"></script>
 </body>
 </html>

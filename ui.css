@@ -39,12 +39,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-
 @keyframes klslide { from { margin-left: 0; } to { margin-left: 65%; } }
 @media (prefers-reduced-motion: reduce) { #kload .kl-spin { animation-duration: 2.4s; } }
 
-/* records and collection screens: positions are against the art in SCORE.dat and ALBUM.dat (clipboard sprite at x 95, y 1; its pale plate sits at x 153..329, y 115..145) */
-.clip { position: absolute; left: 112px; width: 256px; color: #3b3a46; text-shadow: none; font-size: 11px; text-align: center; }
-#rcHdr { top: 62px; font-size: 15px; font-weight: bold; } #rcMode { top: 122px; width: 176px; left: 152px; font-size: 12px; font-weight: bold; line-height: 18px; }
-#rcRows { top: 156px; left: 118px; width: 244px; text-align: left; }
-#rcRows .r { display: flex; justify-content: space-between; height: 16px; line-height: 16px; white-space: nowrap; font-size: 10px; }
-#rcRows .r b { font-weight: normal; color: #1d6b2a; }
+/* records and collection screens: positions are against the art in SCORE.dat and ALBUM.dat. Records: the clipboard at x 185, every text centred on x 330 at the original's heights (FUN_00043f18) */
+.clip { position: absolute; left: 200px; width: 260px; color: #000; text-shadow: none; font-size: 11px; line-height: 12px; text-align: center; white-space: nowrap; } .clip.red { color: #f00; }
+#rcHdr { top: 97px; line-height: 10px; } #rcMode { top: 123px; } #rcT { left: 0; width: 186px; top: 70px; font-size: 11px; text-align: center; white-space: pre-line; color: #fff; text-shadow: 0 1px 2px #000; }
+.rcwipe { position: absolute; left: 199px; width: 264px; background: #fafafa; }
 .alb { position: absolute; color: #f6e6dc; text-shadow: 0 1px 2px #3a0a0a; }
 #abLt { left: 12px; width: 222px; top: 62px; font-size: 11px; text-align: center; text-shadow: 0 1px 2px #000; color: #fff; }
 #abHdr { left: 238px; width: 236px; top: 117px; font-size: 11.5px; font-weight: bold; text-align: center; color: #fff; text-shadow: none; transform: translateY(-50%); }
@@ -53,7 +51,6 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-
 /* Collection pages. Positions measured on the reference video (962x720 for 480x320 at 2.003x, 40 px bars): list buttons x 12 to 226 and 30 high at y 52 + 35.8 n, circles 40 wide at (11, 9), (11, 268) and (431, 268), picture frame (289, 41) 144x145 */
 .abbtn { position: absolute; box-sizing: border-box; height: 30px; line-height: 28px; text-align: center; font-size: 10.5px; font-weight: bold; color: #fff; text-shadow: 0 1px 1px #0a5a8a; border-radius: 9px; border: 1px solid #c8f2ff; background: linear-gradient(#69dcff, #22b0ee 52%, #0f8fd3 53%, #1aa2e4); box-shadow: inset 0 1px 0 #d8f8ff, 0 1px 2px #5a1010aa; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; }
 .abbtn.sel { border-color: #fff0a8; background: linear-gradient(#ffe885, #f6bf10 52%, #dc9a00 53%, #f0b400); text-shadow: 0 1px 1px #8a5a00; }
-.abbtn.no { filter: saturate(.55) brightness(.85); }
 .abcir { position: absolute; width: 40px; height: 40px; box-sizing: border-box; border-radius: 50%; border: 2px solid #d9f7c4; background: radial-gradient(circle at 50% 28%, #b5f27d, #45b320 62%, #2f9414); box-shadow: 0 1px 3px #4a0a0acc; cursor: pointer; }
 .abcir.off { filter: grayscale(.8) brightness(.8); cursor: default; }
 .abcir i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
