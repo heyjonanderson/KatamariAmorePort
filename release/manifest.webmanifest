@@ -1,4 +1,4 @@
 {
-  "name": "Katamari Amore Port", "short_name": "Amore Port", "start_url": "menu.html", "scope": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#120a26", "theme_color": "#120a26",
+  "name": "Katamari Re-Amore", "short_name": "Re-Amore", "start_url": "menu.html", "scope": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#120a26", "theme_color": "#120a26",
   "icons": [{ "src": "icon192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon512m.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }]
 }
