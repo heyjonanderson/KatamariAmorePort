@@ -14,7 +14,7 @@ const MODES = [
 ];
 // Mode button labels in each language. These are MY wording (the original draws them as pictures), see A77
 const MODE_NAMES = { en: ['Story', 'Time Attack', 'Eternal', 'Exact Size'], fr: ['Histoire', 'Contre la montre', 'Éternel', 'Taille exacte'], de: ['Geschichte', 'Zeitangriff', 'Ewig', 'Exakte Größe'], it: ['Storia', 'Contro il tempo', 'Eterno', 'Misura esatta'], es: ['Historia', 'Contrarreloj', 'Eterno', 'Tamaño exacto'], ja: ['ストーリー', 'タイムアタック', 'エターナル', 'ジャストサイズ'] };
-{ const n = MODE_NAMES[(window.KText && KText.lang) || 'en'] || MODE_NAMES.en; MODES.forEach((x, i) => { x.name = n[i]; }); MODES.push(MODES.splice(2, 1)[0]); }   // shown as Story, Time Attack, Exact Size, Eternal (Nonny 2026-12-22)
+{ const n = (window.KKo && KText.lang === 'ko' ? KKo.modes : MODE_NAMES[(window.KText && KText.lang) || 'en']) || MODE_NAMES.en; MODES.forEach((x, i) => { x.name = n[i]; }); MODES.push(MODES.splice(2, 1)[0]); }   // shown as Story, Time Attack, Exact Size, Eternal (Nonny 2026-12-22)
 // The Trial Level is from the free version, so its name and blurb are not in the paid game's text: my wording. {0} is the stage name in the chosen language
 const TRIAL_TEXT = {
   en: ['Trial Level', 'The short version of {0}: its own object layout, 2 minutes, grow as big as you can.'],
@@ -24,7 +24,7 @@ const TRIAL_TEXT = {
   es: ['Nivel de prueba', 'La versión corta de {0}: objetos colocados de otra forma, 2 minutos, crece todo lo que puedas.'],
   ja: ['トライアルレベル', '{0}の短縮版。アイテムの配置が違います。2分間でできるだけ大きくしよう。'],
 };
-const trialText = () => TRIAL_TEXT[(window.KText && KText.lang) || 'en'] || TRIAL_TEXT.en;
+const trialText = () => (window.KKo && KText.lang === 'ko' ? KKo.trial : TRIAL_TEXT[(window.KText && KText.lang) || 'en']) || TRIAL_TEXT.en;
 let mode = qs.get('mode') || 'story', stageIdx = 0, plays = null, dlg = null;
 const show = id => { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('on', s.id === id); };
 const KT = window.KText;
@@ -142,11 +142,11 @@ function albScreen(step, arg) {
   }
 }
 async function albItems(si) {
-  const st = si < PLAYABLE ? STAGES()[si] : EXTRA[pack - 1], col = albCol(), lang = KT.lang || 'en';
-  const [sj, nm, nmEn, inf] = await Promise.all([KData.json('data/' + st + '/stage.json?v=13'), KData.jsonOr('data/' + st + '/names_' + lang + '.json'), KData.jsonOr('data/' + st + '/names_en.json'), KData.jsonOr('data/' + st + '/info_' + lang + '.json')]);
+  const st = si < PLAYABLE ? STAGES()[si] : EXTRA[pack - 1], col = albCol();
+  const [sj, nm, nmEn, inf] = await Promise.all([KData.json('data/' + st + '/stage.json?v=13'), KT.names(st), KData.jsonOr('data/' + st + '/names_en.json'), KT.info(st)]);
   const got = (col.alb || {})[st] || {}, seen = new Set(), items = [];
   for (const m of sj.mono) { if (seen.has(m.name) || (nmEn && !nmEn[m.name])) continue; seen.add(m.name);   // the last 5 (Pac-Man) and 6 (Galaga) entries have no name and are left out, as in the original (state 8 of FUN_00047ff0)
-    const en = (nmEn || {})[m.name] || m.name; items.push({ name: m.name, label: (nm || {})[m.name] || en, model: m.model, desc: ((inf || {})[m.name] || '').replace(/\s+/g, ' '), got: !!got[en] }); }
+    const en = (nmEn || {})[m.name] || m.name; items.push({ name: m.name, label: (nm || {})[m.name] || en, model: m.model, desc: ((inf || {})[m.name] || '').replace(/\s+/g, ' '), got: !!(got[en] || got[(nm || {})[m.name]]) }); }
   albSt = { si, st, items, page: 0, sel: 0 };
   $('abCover').style.display = 'none'; $('abItems').style.display = ''; $('abBg1').style.display = '';
   $('abRet').onclick = () => albScreen('stage'); $('abPrev').onclick = () => albPage(-1); $('abNext').onclick = () => albPage(1);
@@ -219,6 +219,7 @@ async function briefExtra() {
 (async function () {
   KLang.dom(document.body); document.documentElement.lang = KT.lang; KT.fit($('box')); await KT.load();
   if (KT.lang === 'ja') { $('tLogo').style.display = 'none'; $('tLogoJa').style.display = 'block'; $('tPort').style.display = 'block'; }
+  if (KT.lang === 'ko') { const L = $('tLogo').children; L[0].style.cssText = 'left:66px;top:4px;width:118px;height:92px;background-image:url(art/nonny/KO.png)'; L[1].style.left = '173px'; L[2].style.left = '254px'; }   // Nonny's Korean lettering
   $('tLang').textContent = KT.LANGS.find(x => x[0] === KT.lang)[1] + ' \u25B8'; $('tLang').onclick = e => { e.stopPropagation(); KT.nextLang(); location.reload(); };
   if (qs.get('screen')) KSnd.bgm('KD_BGM_00'); if (qs.get('screen') === 'pack') packScreen(); else if (qs.get('screen') === 'stage') stageScreen(); else if (qs.get('screen') === 'mode') modeScreen(); else if (qs.get('screen') === 'demo') demo(stageScreen); else logo();
 })();

@@ -2,13 +2,14 @@
 #include "kjson.c"
 #include "kstr.h"
 #include "klang.h"
+#include "kko.h"
 #include <math.h>
-const char *const KLANG_ID[KLANGS] = { "en", "fr", "de", "it", "es", "ja" }, *const KLANG_NAME[KLANGS] = { "English", "Français", "Deutsch", "Italiano", "Español", "日本語" };
+const char *const KLANG_ID[KLANGS] = { "en", "fr", "de", "it", "es", "ja", "ko" }, *const KLANG_NAME[KLANGS] = { "English", "Français", "Deutsch", "Italiano", "Español", "日本語", "한국어" };
 struct KStr { Node *root, *names, *strings; int lang, pack; };
 /* slips of the original: single full-width letters in the Western texts, as in "High Schoo l" (A247) */
 static void narrow(char *s) { char *o = s; while (*s) { const unsigned char *u = (const unsigned char *)s; if (u[0] == 0xef && (u[1] == 0xbc || u[1] == 0xbd) && u[2]) { int c = (u[1] & 63) << 6 | (u[2] & 63); if (c >= 0xf01 - 0 && c <= 0xf5e) { *o++ = (char)(c - 0xf00 + 0x20); s += 3; continue; } } *o++ = *s++; } *o = 0; }
 KStr *kstr_open(KFiles *f, int lang) {
-  char n[40]; size_t len, i; unsigned char *b; Parser ps; KStr *K; snprintf(n, sizeof n, "data/strings_%s.json", KLANG_ID[lang]); if (!(b = kfiles_read(f, n, &len))) return NULL; K = calloc(1, sizeof *K); if (!K) { free(b); return NULL; } ps.p = (const char *)b; ps.end = ps.p + len; ps.depth = 0; K->root = parse_value(&ps); free(b); K->lang = lang; K->pack = 1;
+  char n[40]; size_t len, i; unsigned char *b; Parser ps; KStr *K; snprintf(n, sizeof n, "data/strings_%s.json", KLANG_ID[lang == 6 ? 0 : lang]); if (!(b = kfiles_read(f, n, &len))) return NULL; K = calloc(1, sizeof *K); if (!K) { free(b); return NULL; } ps.p = (const char *)b; ps.end = ps.p + len; ps.depth = 0; K->root = parse_value(&ps); free(b); K->lang = lang; K->pack = 1;
   if (K->root->type == N_OBJ) for (i = 0; i < K->root->u.obj.n; i++) { if (!strcmp(K->root->u.obj.kv[i].k, "names")) K->names = K->root->u.obj.kv[i].val; if (!strcmp(K->root->u.obj.kv[i].k, "strings")) K->strings = K->root->u.obj.kv[i].val; }
   if (!K->names || !K->strings || K->names->type != N_ARR || K->strings->type != N_ARR) { kstr_close(K); return NULL; } if (lang != 5) for (i = 0; i < K->strings->u.arr.n; i++) if (K->strings->u.arr.v[i]->type == N_STR) narrow(K->strings->u.arr.v[i]->u.str.s); return K;
 }
@@ -19,8 +20,9 @@ static int start(const Node *e) { return e->type == N_ARR && e->u.arr.n > 1 && e
 static int findName(const KStr *K, const char *n) { size_t i, l = strlen(n); for (i = 0; i < K->names->u.arr.n; i++) { const Node *e = K->names->u.arr.v[i]; if (e->type == N_ARR && e->u.arr.n && e->u.arr.v[0]->type == N_STR && !strncmp(e->u.arr.v[0]->u.str.s, n, l)) return (int)i; } return -1; }
 static int range(KStr *K, const char *g, int *a) { char n[48]; int i = -1, b; if (*g == '=') g++; else if (K->pack > 1) { snprintf(n, sizeof n, "%s%d", g, K->pack); i = findName(K, n); } if (i < 0) i = findName(K, g); if (i < 0) return 0; *a = start(K->names->u.arr.v[i]); b = i + 1 < (int)K->names->u.arr.n ? start(K->names->u.arr.v[i+1]) : (int)K->strings->u.arr.n; return b > *a ? b - *a : 0; }
 int kstr_count(KStr *K, const char *g) { int a; return range(K, g, &a); }
-const char *kstr_get(KStr *K, const char *g, int i) { int a, n = range(K, g, &a); const Node *s; if (i < 0 || i >= n || a + i >= (int)K->strings->u.arr.n) return ""; s = K->strings->u.arr.v[a + i]; return s->type == N_STR ? s->u.str.s : ""; }
+const char *kstr_get(KStr *K, const char *g, int i) { int a, n = range(K, g, &a); const Node *s; if (i < 0 || i >= n || a + i >= (int)K->strings->u.arr.n) return ""; if (K->lang == 6 && a + i < KKO_N && KKO_STR[a + i]) return KKO_STR[a + i]; s = K->strings->u.arr.v[a + i]; return s->type == N_STR ? s->u.str.s : ""; }
 const char *kstr_text(int lang, const char *e) { size_t i; if (lang) for (i = 0; i < sizeof KLANG / sizeof *KLANG; i++) if (!strcmp(KLANG[i][0], e)) return KLANG[i][lang]; return e; }
+const char *kstr_ko(const char *e) { unsigned h = 0x811c9dc5u; int lo = 0, hi = KKO_T - 1; size_t n; const char *s = e; while (*s == ' ' || *s == '\n' || *s == '\t' || *s == '\r') s++; n = strlen(s); while (n && (s[n-1] == ' ' || s[n-1] == '\n' || s[n-1] == '\t' || s[n-1] == '\r')) n--; while (n--) h = (h ^ (unsigned char)*s++) * 0x01000193u; while (lo <= hi) { int m = (lo + hi) / 2; if (KKO_TEXT[m].h == h) return KKO_TEXT[m].t; if (KKO_TEXT[m].h < h) lo = m + 1; else hi = m - 1; } return e; }
 const char *kstr_tr(const KStr *K, const char *e) { return kstr_text(K->lang, e); }
 void kstr_time(KStr *K, double sec, char *o, size_t n) { int t = (int)floor(sec + 1e-6), m = t / 60, s = t % 60; char a[24] = "", b[24] = ""; if (m) snprintf(a, sizeof a, "%d", m); if (s || !m) snprintf(b, sizeof b, "%d", s); snprintf(o, n, "%s%s%s%s%s", a, m ? kstr_get(K, "TIME_MIN", 0) : "", m && s ? kstr_get(K, "TIME_AND", 0) : "", b, s || !m ? kstr_get(K, "TIME_SEC", 0) : ""); }
 /* & waits for a tap, $ ends the block, F1 marks a big number, # surrounds a coloured word: none of them is shown */

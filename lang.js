@@ -116,9 +116,12 @@
     'The import stopped. Please try again.': ['L’importation s’est arrêtée. Réessayez.', 'Der Import wurde abgebrochen. Bitte versuch es noch einmal.', 'L’importazione si è interrotta. Riprova.', 'La importación se ha detenido. Inténtalo otra vez.', '取り込みが止まりました。もう一度試してください。'],
   };
   const cur = () => { let l = null; try { l = localStorage.getItem('kl_lang'); } catch (e) { } return L.indexOf(l); };
-  const tr = (s, v) => { const i = cur(), t = T[s]; let o = i >= 0 && t ? t[i] : s; if (v !== undefined) o = o.replace('{0}', v); return o; };
+  let korean = false; try { const q = /[?&]korean=([01])/.exec(root.location ? location.search : ''); if (q) { localStorage.setItem('kl_korean', q[1]); if (q[1] === '0' && localStorage.getItem('kl_lang') === 'ko') localStorage.setItem('kl_lang', 'en'); } korean = localStorage.getItem('kl_korean') === '1'; } catch (e) { }   // Korean is hidden for now, see text.js
+  let ko = false; try { ko = korean && localStorage.getItem('kl_lang') === 'ko'; } catch (e) { }
+  if (ko && root.document && document.readyState === 'loading') document.write('<script src="ko.js?v=1"><\/script>');   // before the scripts that come after this one
+  const tr = (s, v) => { const i = cur(), t = T[s]; let o = root.KKo && localStorage.getItem('kl_lang') === 'ko' ? root.KKo.ui[s] || s : i >= 0 && t ? t[i] : s; if (v !== undefined) o = o.replace('{0}', v); return o; };
   // every text inside el that is a key; the English is kept on the node, so a change of language can go back and forth
   function dom(el) { if (!el) return; const w = el.ownerDocument.createTreeWalker(el, 4); let n; while ((n = w.nextNode())) { const en = n._en || n.nodeValue.trim(); if (T[en]) { n._en = en; n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), tr(en)); } } }
-  root.KLang = { tr, dom, keys: () => Object.keys(T), LANGS: L, table: T };
+  root.KLang = { tr, dom, korean, keys: () => Object.keys(T), LANGS: L, table: T };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.KLang;
 })(typeof window !== 'undefined' ? window : globalThis);

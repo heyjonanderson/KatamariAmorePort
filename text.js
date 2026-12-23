@@ -36,11 +36,16 @@
   function fit(box) { const f = () => { const s = Math.min(innerWidth / 480, innerHeight / 320); box.style.transform = `translate(${(innerWidth - 480 * s) / 2}px,${(innerHeight - 320 * s) / 2}px) scale(${s})`; }; addEventListener('resize', f); setInterval(f, 400); f(); }   // the interval covers panes that resize without telling the page
   // Languages: the app ships STRING.dat for six languages (exported by tools/export_strings.py). The choice is kept in localStorage (A77)
   const LANGS = [['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano'], ['es', 'Español'], ['ja', '日本語']];
+  if (root.KLang && root.KLang.korean) LANGS.push(['ko', '한국어']);   // not in the app: ko.js lies over the English. Hidden until a Korean reader has checked it (owner 2026-12-23): ?korean=1 shows it, ?korean=0 hides it again
   let lang = 'en'; try { const l = localStorage.getItem('kl_lang'); if (LANGS.some(x => x[0] === l)) lang = l; } catch (e) {}
   const nextLang = () => { const c = LANGS[(LANGS.findIndex(x => x[0] === lang) + 1) % LANGS.length][0]; try { localStorage.setItem('kl_lang', c); } catch (e) {} return c; };
   // Slips of the original: single full-width letters in the Western texts, seen as 'High Schoo l' and ' That was' (Nonny 2026-12-23, A247)
   function narrow(T) { if (lang !== 'ja' && T && T.strings) T.strings = T.strings.map(s => s.replace(/[\uff01-\uff5e]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))); }
-  async function load() { T = await (root.KData ? (await root.KData.ready, root.KData.json('data/strings_' + lang + '.json?v=14')) : (await fetch('data/strings_' + lang + '.json?v=14')).json()); narrow(T); return root.KText; }
+  const base = () => lang === 'ko' ? 'en' : lang;
+  async function load() { T = await (root.KData ? (await root.KData.ready, root.KData.json('data/strings_' + base() + '.json?v=14')) : (await fetch('data/strings_' + base() + '.json?v=14')).json()); narrow(T); if (lang === 'ko' && root.KKo) for (const i in root.KKo.strings) T.strings[i] = root.KKo.strings[i]; return root.KText; }
+  const fnv = s => { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(s.trim())) h = Math.imul(h ^ b, 0x01000193) >>> 0; return h.toString(16); };   // the key of a text in ko.js
+  const table = kind => async st => { const o = await root.KData.jsonOr('data/' + st + '/' + kind + '_' + base() + '.json'); if (o && lang === 'ko' && root.KKo) for (const k in o) o[k] = root.KKo.text[fnv(o[k])] || o[k]; return o; };
+  const names = table('names'), info = table('info');   // object names and Collection texts of a stage in the chosen language
   const fmtSize = cm => { const t = Math.floor(Math.fround(Math.fround(cm) * 10) + 1e-6), m = Math.floor(t / 1000), c = Math.floor((t % 1000) / 10), mm = t % 10; return m > 0 ? m + 'm' + String(c).padStart(2, '0') + 'cm' + mm + 'mm' : c > 0 ? c + 'cm' + mm + 'mm' : mm + 'mm'; };   // A72
-  root.KText = { load, setPack, LANGS, nextLang, get lang() { return lang; }, group, groupN, clean, fill, pages, fmtTime, fmtSize, dialog, fit };
+  root.KText = { load, setPack, LANGS, nextLang, get lang() { return lang; }, names, info, group, groupN, clean, fill, pages, fmtTime, fmtSize, dialog, fit };
 })(window);

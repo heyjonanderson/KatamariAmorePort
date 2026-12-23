@@ -20,14 +20,14 @@
   <div id="sWork" class="box" hidden><b id="step">Reading the file</b><div id="bar"><div id="fill"></div></div><p style="margin:0">Keep this page open.</p></div>
   <div id="sDone" class="box" hidden><p id="sum" style="color:var(--fg)"></p><a class="btn" href="menu.html">Play</a> <button class="q" id="wipe">Remove the game from this browser</button></div>
 </main>
-<script src="lang.js?v=4"></script>
+<script src="lang.js?v=5"></script>
 <script src="pack.js?v=4"></script>
 <script>
-const $ = id => document.getElementById(id), tr = KLang.tr, NAMES = [['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano'], ['es', 'Español'], ['ja', '日本語']], show = id => { for (const s of ['sPick', 'sWork', 'sDone']) $(s).hidden = s !== id; };
+const $ = id => document.getElementById(id), tr = KLang.tr, NAMES = [['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano'], ['es', 'Español'], ['ja', '日本語']].concat(KLang.korean ? [['ko', '한국어']] : []), show = id => { for (const s of ['sPick', 'sWork', 'sDone']) $(s).hidden = s !== id; };
 for (const [c, n] of NAMES) { const o = document.createElement('option'); o.value = c; o.textContent = n; $('lang').appendChild(o); }
 try { $('lang').value = localStorage.getItem('kl_lang') || 'en'; } catch (e) {}
 if (!$('lang').value) $('lang').value = 'en'; const paint = () => { document.documentElement.lang = $('lang').value; KLang.dom(document.body); }; paint(); let lastErr = '', lastMb = 0;
-$('lang').onchange = () => { try { localStorage.setItem('kl_lang', $('lang').value); } catch (e) {} paint(); if (lastErr) $('err').textContent = tr(lastErr); if (lastMb) $('sum').textContent = tr('Ready. {0} MB saved in this browser.', lastMb); };
+$('lang').onchange = () => { try { localStorage.setItem('kl_lang', $('lang').value); } catch (e) {} if ($('lang').value === 'ko' && !window.KKo) { const k = document.createElement('script'); k.src = 'ko.js?v=1'; k.onload = () => $('lang').onchange(); document.head.appendChild(k); } paint(); if (lastErr) $('err').textContent = tr(lastErr); if (lastMb) $('sum').textContent = tr('Ready. {0} MB saved in this browser.', lastMb); };
 function fail(t) { lastErr = t; show('sPick'); $('err').textContent = tr(t); $('err').hidden = false; }
 function take(f) {
   if (!f) return; $('err').hidden = true; if (typeof DecompressionStream === 'undefined' || typeof indexedDB === 'undefined') { fail('This browser is too old for the import. Please update it.'); return; }

@@ -1,0 +1,662 @@
+[
+{
+"w": "ui",
+"en": "Paused"
+},
+{
+"w": "ui",
+"en": "Pause"
+},
+{
+"w": "ui",
+"en": "Resume"
+},
+{
+"w": "ui",
+"en": "Restart"
+},
+{
+"w": "ui",
+"en": "Retry"
+},
+{
+"w": "ui",
+"en": "Play again"
+},
+{
+"w": "ui",
+"en": "Stage select"
+},
+{
+"w": "ui",
+"en": "Menu"
+},
+{
+"w": "ui",
+"en": "Stop with this size"
+},
+{
+"w": "ui",
+"en": "Stop rolling"
+},
+{
+"w": "ui",
+"en": "Finish Eternal mode"
+},
+{
+"w": "ui",
+"en": "Back to stages"
+},
+{
+"w": "ui",
+"en": "Bug report"
+},
+{
+"w": "ui",
+"en": "Yes"
+},
+{
+"w": "ui",
+"en": "(tap the button again to confirm)"
+},
+{
+"w": "ui",
+"en": "Copied."
+},
+{
+"w": "ui",
+"en": "Select and copy this."
+},
+{
+"w": "ui",
+"en": "Paste it into a message and add what went wrong."
+},
+{
+"w": "ui",
+"en": "Sound on"
+},
+{
+"w": "ui",
+"en": "Sound off"
+},
+{
+"w": "ui",
+"en": "Tap for sound"
+},
+{
+"w": "ui",
+"en": "Touch to start"
+},
+{
+"w": "ui",
+"en": "Back"
+},
+{
+"w": "ui",
+"en": "Packs"
+},
+{
+"w": "ui",
+"en": "Pack"
+},
+{
+"w": "ui",
+"en": "Collection"
+},
+{
+"w": "ui",
+"en": "Records"
+},
+{
+"w": "ui",
+"en": "Replay intro"
+},
+{
+"w": "ui",
+"en": "Skip"
+},
+{
+"w": "ui",
+"en": "soon"
+},
+{
+"w": "ui",
+"en": "locked"
+},
+{
+"w": "ui",
+"en": "best"
+},
+{
+"w": "ui",
+"en": "Clear Story mode on {0} to open this stage."
+},
+{
+"w": "ui",
+"en": "Find the mini-game item in stage {0} of this pack."
+},
+{
+"w": "ui",
+"en": "Open all stages and extras"
+},
+{
+"w": "ui",
+"en": "All stages and extras open (tap to lock)"
+},
+{
+"w": "ui",
+"en": "Loading stage"
+},
+{
+"w": "ui",
+"en": "Loading stage data"
+},
+{
+"w": "ui",
+"en": "Setting up the stage"
+},
+{
+"w": "ui",
+"en": "Restarting"
+},
+{
+"w": "ui",
+"en": "Back on the map"
+},
+{
+"w": "ui",
+"en": "on"
+},
+{
+"w": "ui",
+"en": "off"
+},
+{
+"w": "ui",
+"en": "off (original)"
+},
+{
+"w": "ui",
+"en": "off (engine value)"
+},
+{
+"w": "ui",
+"en": "off (shaded)"
+},
+{
+"w": "ui",
+"en": "off (they hide)"
+},
+{
+"w": "ui",
+"en": "Difficulty"
+},
+{
+"w": "ui",
+"en": "Amore (recommended)"
+},
+{
+"w": "ui",
+"en": "Classic (original)"
+},
+{
+"w": "ui",
+"en": "Easy"
+},
+{
+"w": "ui",
+"en": "Reset to recommended"
+},
+{
+"w": "ui",
+"en": "OG (original settings)"
+},
+{
+"w": "ui",
+"en": "Lighting"
+},
+{
+"w": "ui",
+"en": "Original"
+},
+{
+"w": "ui",
+"en": "Soft"
+},
+{
+"w": "ui",
+"en": "Flat"
+},
+{
+"w": "ui",
+"en": "Strong"
+},
+{
+"w": "ui",
+"en": "Textures"
+},
+{
+"w": "ui",
+"en": "Smooth"
+},
+{
+"w": "ui",
+"en": "Sharp"
+},
+{
+"w": "ui",
+"en": "Pixel"
+},
+{
+"w": "ui",
+"en": "Extra minute on timed runs (restart to apply)"
+},
+{
+"w": "ui",
+"en": "Repeating object sounds off"
+},
+{
+"w": "ui",
+"en": "Wide view (keeps the 33 degree vertical angle)"
+},
+{
+"w": "ui",
+"en": "Straight wall climb (no sideways slide)"
+},
+{
+"w": "ui",
+"en": "Long draw distance (nothing is clipped by distance)"
+},
+{
+"w": "ui",
+"en": "See-through cutout when something blocks the view"
+},
+{
+"w": "ui",
+"en": "Larger see-through cutout"
+},
+{
+"w": "ui",
+"en": "Flat lighting on the ball only (objects keep the chosen lighting)"
+},
+{
+"w": "ui",
+"en": "Smoother keyboard steering (ramps up and down, turns faster)"
+},
+{
+"w": "ui",
+"en": "Size to roll up shown in the Collection"
+},
+{
+"w": "ui",
+"en": "Objects sink into the ball 4 times faster"
+},
+{
+"w": "ui",
+"en": "Dash meter refills when you stop dashing"
+},
+{
+"w": "ui",
+"en": "Dash meter never runs out"
+},
+{
+"w": "ui",
+"en": "Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels"
+},
+{
+"w": "ui",
+"en": "Pac-Man: show the dots left instead of the size"
+},
+{
+"w": "ui",
+"en": "A crash does not shake objects off the ball"
+},
+{
+"w": "ui",
+"en": "Kuma: show Combo x3 for any three tricks (score unchanged)"
+},
+{
+"w": "ui",
+"en": "Plain mode text under the size (no goal line in Time Attack and Eternal)"
+},
+{
+"w": "ui",
+"en": "Last rolled-up object tag at the bottom left"
+},
+{
+"w": "ui",
+"en": "Royal Warp: the King sends you back to the map with a message"
+},
+{
+"w": "ui",
+"en": "Start with the ball at rest (no start fall or bounce on the big stages)"
+},
+{
+"w": "ui",
+"en": "Katamari Damacy clock: the digit is the minutes left minus one and the hand turns once a minute (off: the original, whole minutes and a slow sweep to the red wedge)"
+},
+{
+"w": "ui",
+"en": "Space Colony: the gateways do not block the ball"
+},
+{
+"w": "ui",
+"en": "Keep the touch buttons on screen when a keyboard or pad is used"
+},
+{
+"w": "ui",
+"en": "Warp button for testing the Royal Warp"
+},
+{
+"w": "ui",
+"en": "Warp (test)"
+},
+{
+"w": "ui",
+"en": "WASD / arrows: roll and steer"
+},
+{
+"w": "ui",
+"en": "Shift or Space: dash (tap it a few times, or hold)"
+},
+{
+"w": "ui",
+"en": "Q or E (or the orange button): U-turn"
+},
+{
+"w": "ui",
+"en": "R: restart"
+},
+{
+"w": "ui",
+"en": "Esc or P: pause"
+},
+{
+"w": "ui",
+"en": "Touch: drag on the left side to steer"
+},
+{
+"w": "ui",
+"en": "Gamepad: the two sticks are the two sides of the ball, flick both up and down to dash, press both sticks in to turn around, Start pauses"
+},
+{
+"w": "ui",
+"en": "Add your copy of Katamari Amore"
+},
+{
+"w": "ui",
+"en": "This page builds the game from your own copy of the iOS app, version 1.3.2. It happens on this device. The file is not uploaded."
+},
+{
+"w": "ui",
+"en": "Drop your decrypted IPA here"
+},
+{
+"w": "ui",
+"en": "or tap to choose the file"
+},
+{
+"w": "ui",
+"en": "The IPA must be decrypted. A file straight from the App Store does not work."
+},
+{
+"w": "ui",
+"en": "It needs about 250 MB of space in this browser, and takes under a minute."
+},
+{
+"w": "ui",
+"en": "You do this once per browser. Clearing the site data removes it."
+},
+{
+"w": "ui",
+"en": "Reading the file"
+},
+{
+"w": "ui",
+"en": "Building the game"
+},
+{
+"w": "ui",
+"en": "Music and sounds"
+},
+{
+"w": "ui",
+"en": "Keep this page open."
+},
+{
+"w": "ui",
+"en": "Ready. {0} MB saved in this browser."
+},
+{
+"w": "ui",
+"en": "Play"
+},
+{
+"w": "ui",
+"en": "Remove the game from this browser"
+},
+{
+"w": "ui",
+"en": "That file is not an IPA."
+},
+{
+"w": "ui",
+"en": "This IPA is still encrypted. It has to be decrypted first."
+},
+{
+"w": "ui",
+"en": "This is not Katamari Amore 1.3.2."
+},
+{
+"w": "ui",
+"en": "There is not enough free space for this site. About 250 MB is needed. Private windows often have less."
+},
+{
+"w": "ui",
+"en": "This browser is too old for the import. Please update it."
+},
+{
+"w": "ui",
+"en": "The import stopped. Please try again."
+},
+{
+"w": "easy",
+"en": "But wait, Prince.\nWas that not a little easy?"
+},
+{
+"w": "easy",
+"en": "An extra minute, endless dashing...\nWe could do that in Our sleep.\nWe HAVE done that in Our sleep."
+},
+{
+"w": "easy",
+"en": "Try it without all the help.\nWe dare you. Royally."
+},
+{
+"w": "easy",
+"en": "Look at you. Not even out of breath.\nHow suspicious."
+},
+{
+"w": "easy",
+"en": "When We were young, everything\nfell off Our katamari. Everything!\nIt built character."
+},
+{
+"w": "easy",
+"en": "You might like some character too.\nIt is in the other modes."
+},
+{
+"w": "easy",
+"en": "Big? Yes, yes, very big.\nBut you had a whole extra minute."
+},
+{
+"w": "easy",
+"en": "Do you know what We can do\nin a minute? A moon.\nWe can make a moon."
+},
+{
+"w": "easy",
+"en": "Next time, leave Easy\nto the little cousins, Prince."
+},
+{
+"w": "easy",
+"en": "Nothing fell off. Nothing at all!\nIs it glue? Did you use glue?"
+},
+{
+"w": "easy",
+"en": "It was too easy, that is what it was.\nThe katamari looks bored."
+},
+{
+"w": "easy",
+"en": "Give it a challenge, Prince.\nIt is asking nicely."
+},
+{
+"w": "easy",
+"en": "What a score! How easy you made it look!\nBecause it was. Easy, We mean."
+},
+{
+"w": "easy",
+"en": "Come back in another mode\nand impress Us properly."
+},
+{
+"w": "easy",
+"en": "We are clapping, do you see?\nClap. Clap.\nThat was the Easy clap."
+},
+{
+"w": "easy",
+"en": "The big applause is kept\nin another mode, Prince."
+},
+{
+"w": "warp",
+"en": "Royal Warp!"
+},
+{
+"w": "warp",
+"en": "Tada! That was the Royal Warp."
+},
+{
+"w": "warp",
+"en": "The katamari just slipped right through."
+},
+{
+"w": "warp",
+"en": "Many apologies. Good, good, and goodbye."
+},
+{
+"w": "warp",
+"en": "Oh! Oh dear..."
+},
+{
+"w": "warp",
+"en": "Sorry, We are sorry. What you saw was the Royal Warp."
+},
+{
+"w": "warp",
+"en": "Slipped right through solid ground. That is so embarrassing."
+},
+{
+"w": "warp",
+"en": "Carry on, Prince."
+},
+{
+"w": "warp",
+"en": "Whoops!"
+},
+{
+"w": "warp",
+"en": "Whoops! There was a hole there."
+},
+{
+"w": "warp",
+"en": "Who put a hole there? Was it Us?"
+},
+{
+"w": "warp",
+"en": "It was Us. Sorry, sorry. Roll on!"
+},
+{
+"w": "warp",
+"en": "Up We Go!"
+},
+{
+"w": "warp",
+"en": "Up, up, and there you are!"
+},
+{
+"w": "warp",
+"en": "The ground let go of you. How rude of it."
+},
+{
+"w": "warp",
+"en": "We gave it a stern look. All better now."
+},
+{
+"w": "warp",
+"en": "Royal Warp! Again!"
+},
+{
+"w": "warp",
+"en": "Ta-da! Did you enjoy the ride?"
+},
+{
+"w": "warp",
+"en": "We meant to do that. Mostly."
+},
+{
+"w": "warp",
+"en": "Fine, We did not. Off you go, Prince."
+},
+{
+"w": "warp",
+"en": "Nobody Saw That"
+},
+{
+"w": "warp",
+"en": "Nobody saw that. Did anybody see that?"
+},
+{
+"w": "warp",
+"en": "Falling off the Earth, honestly. So embarrassing."
+},
+{
+"w": "warp",
+"en": "Let Us never speak of it. Bye-bye!"
+},
+{
+"w": "warp",
+"en": "Caught You!"
+},
+{
+"w": "warp",
+"en": "Got you! Our reflexes are magnificent."
+},
+{
+"w": "warp",
+"en": "The world has edges. We keep forgetting."
+},
+{
+"w": "warp",
+"en": "Pardon Us. Now, roll, roll, roll!"
+},
+{
+"w": "warp",
+"en": "Our Mistake"
+},
+{
+"w": "warp",
+"en": "Oh, was that floor not finished?"
+},
+{
+"w": "warp",
+"en": "Our mistake. We got distracted by Our own reflection."
+},
+{
+"w": "warp",
+"en": "So sorry. So handsome. Carry on."
+},
+{
+"w": "mode",
+"en": "Grow large within the time limit"
+},
+{
+"w": "mode",
+"en": "No goals, roll to your heart’s content"
+}
+]
