@@ -180,13 +180,12 @@ async function brief(i) {
   const p = plays[st];
   const goal = KT.group('TARGET_ID')[i] || '', tl = p.mis.time_limit_n || [], v = { goal };
   let pages;
-  if (mode === 'story') { v.time = KT.fmtTime(tl[2] || 300); pages = KT.pages([[KT.group('STORY_INFO')[i]], 'STORY_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(0, 4)], v); }
-  else if (mode === 'timeattack' || mode === 'trial') { v.time = KT.fmtTime((mode === 'trial' ? tl[1] : tl[3]) || 240); const ti = KT.group('TIME_INFO'), tc = KT.group('TIME_INFO_COM'); pages = KT.pages([[ti[i * 2], ti[i * 2 + 1]], tc, [KT.group('START_GAME')[i]], KT.group('START_COM').slice(4, 6)], v); }
-  else if (mode === 'exact') { v.size = KT.fmtSize(p.mis.exact_mm / 10); pages = KT.pages([[KT.group('SIZE_INFO')[i]], 'SIZE_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(6, 8)], v); }
-  else { const ei = KT.group('ETER_INFO'); pages = KT.pages([[ei[i * 2], ei[i * 2 + 1]], 'ETER_INFO_COM', [KT.group('START_GAME')[i]], KT.group('START_COM').slice(8, 10)], v); }
+  if (mode === 'story') { v.time = KT.fmtTime(tl[2] || 300); pages = KT.pages([[KT.group('STORY_INFO')[i]], 'STORY_INFO_COM'], v); }
+  else if (mode === 'timeattack' || mode === 'trial') { v.time = KT.fmtTime((mode === 'trial' ? tl[1] : tl[3]) || 240); const ti = KT.group('TIME_INFO'), tc = KT.group('TIME_INFO_COM'); pages = KT.pages([[ti[i * 2], ti[i * 2 + 1]], tc], v); }
+  else if (mode === 'exact') { v.size = KT.fmtSize(p.mis.exact_mm / 10); pages = KT.pages([[KT.group('SIZE_INFO')[i]], 'SIZE_INFO_COM'], v); }
+  else { const ei = KT.group('ETER_INFO'); pages = KT.pages([[ei[i * 2], ei[i * 2 + 1]], 'ETER_INFO_COM'], v); }
   KSnd.bgm('KD_BGM_02'); show('sKing');   // the King's stage intro plays BGM2 Fugue #7777 (tester, A173)
-  const go = () => { if (dlg) dlg.stop(); location.href = `game.html?stage=${st}&mode=${mode}`; };
-  pages = pages.map(t => String(t).replace(/([^\n])\n(?!\n)/g, '$1 ').replace(/ {2,}/g, ' ').trim());   // the box wraps the text itself: the original's hard line breaks left ragged lines in a wider font (tester, A212)
+  const go = () => { if (dlg) dlg.stop(); location.href = `game.html?stage=${st}&mode=${mode}&king=1`; };   // king=1: the King speaks inside the stage before and after the run (A218)
   dlg = KT.dialog($('kDlg'), pages, go); $('kSkip').onclick = go;
 }
 
@@ -199,7 +198,7 @@ async function briefExtra() {
   $('xbTxt').textContent = (KT.group('EXTRA_GUIDE')[0] || '').replace(/\u3000/g, ' ').replace(/\n \n/g, '\n\n');
   $('xbGo').textContent = (KT.group('EXTRA_BTN')[0] || 'START').replace(/\n/g, ' ');
   show('sXB'); KSnd.bgm('KD_BGM_02');
-  $('xbGo').onclick = () => { KSnd.se('KD_SE_common_00'); location.href = `game.html?stage=${st}&mode=extra`; };
+  $('xbGo').onclick = () => { KSnd.se('KD_SE_common_00'); location.href = `game.html?stage=${st}&mode=extra&king=1`; };
   $('xbBack').onclick = () => { stageScreen(); };
 }
 

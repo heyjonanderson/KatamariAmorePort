@@ -15,11 +15,16 @@
   function fill(s, v) { v = v || {}; return s.replace(/\[GOAL\]/g, v.goal || '').replace(/\[TIME\]/g, v.time || '').replace(/\[SIZE\]/g, v.size || '').replace(/\[SCORE\]/g, v.score || ''); }
   const pages = (names, v) => [].concat(...names.map(n => Array.isArray(n) ? n : group(n))).map(s => fill(clean(s), v));
   // Dialog: types text out, tap / Enter / Space finishes the page, then advances. el = the box element, with .t (text) and .n (arrow)
-  function dialog(el, list, done, onPage) {
+  // The part not typed yet is there but hidden, so the box has its final size from the start, as in the original. rb = { page, from, to }: letters drawn in rainbow colours ("Royal Rainbow!")
+  const RB = ['#e8175d', '#ff8c1a', '#ffe21a', '#3ddc3d', '#2ec4ff', '#3a7bff', '#a04dff'];
+  function dialog(el, list, done, onPage, rb) {
+    const paint = k => { const s = list[i], sp = (x, st) => { const e = document.createElement('span'); e.textContent = x; if (st) Object.assign(e.style, st); t.appendChild(e); }; t.textContent = '';
+      if (rb && rb.page === i) for (let j = 0; j < s.length; j++) sp(s[j], { visibility: j < k ? 'visible' : 'hidden', color: j >= rb.from && j < rb.to ? RB[(j - rb.from) % RB.length] : '' });
+      else { sp(s.slice(0, k)); if (k < s.length) sp(s.slice(k), { visibility: 'hidden' }); } };
     const t = el.querySelector('.t'), n = el.querySelector('.n'); let i = 0, c = 0, timer = null, fin = false;
     const SPEED = 38;
-    function show() { onPage && onPage(i); c = 0; fin = false; n.style.visibility = 'hidden'; t.textContent = ''; clearInterval(timer); timer = setInterval(() => { c += SPEED / 60; const k = Math.floor(c); t.textContent = list[i].slice(0, k); if (k >= list[i].length) { clearInterval(timer); fin = true; n.style.visibility = 'visible'; } }, 1000 / 60); }
-    function next() { if (!fin) { clearInterval(timer); t.textContent = list[i]; fin = true; n.style.visibility = 'visible'; return; } i++; if (i >= list.length) { clearInterval(timer); done && done(); return; } show(); }
+    function show() { onPage && onPage(i); c = 0; fin = false; n.style.visibility = 'hidden'; paint(0); clearInterval(timer); timer = setInterval(() => { c += SPEED / 60; const k = Math.floor(c); paint(k); if (k >= list[i].length) { clearInterval(timer); fin = true; n.style.visibility = 'visible'; } }, 1000 / 60); }
+    function next() { if (!fin) { clearInterval(timer); paint(list[i].length); fin = true; n.style.visibility = 'visible'; return; } i++; if (i >= list.length) { clearInterval(timer); done && done(); return; } show(); }
     const key = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); next(); } };
     el.onclick = next; document.addEventListener('keydown', key);
     show();
