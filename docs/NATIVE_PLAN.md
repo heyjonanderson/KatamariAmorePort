@@ -70,4 +70,4 @@ The importer is now JavaScript modules in `imp/`, one per Python exporter, run b
 - `native/khud.c`, `main.c`: HUD pictures, window, keyboard, gamepad. Builds for Linux and, cross-compiled, for Windows. The Windows program runs on the owner's PC, with sound (2026-12-22).
 - `native/ksound.c`, `kcaf.c`: music and sounds from the original files (`tools/imp_all.js --audio` puts them in the pack).
 - `native/kui.c`, `ktext.c`: fonts and menus from the title to the results, in all six languages, with records and unlocks saved.
-- Next: Records, Collection, and opening story screens, the King inside the stage, options. The Pac-Man rules are in C (`kpac.c`, written by the local model, same results over 46,602 commands). Galaga is next (llm/native/mkgame.js, outside the repo).
+- Next: Records, Collection, and opening story screens, the King inside the stage, options. The Pac-Man rules are in C (`kpac.c`, written by the local model, same results over 46,602 commands). Galaga too (`rules/galaga_prog.c`, 26,798 commands). Neither is joined to its stage yet.
