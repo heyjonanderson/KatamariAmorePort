@@ -15,7 +15,7 @@
     el.className = 'on' + (list.some(x => x.cover) ? ' cover' : '') + (long ? ' long' : '');
     const f = t.expect ? Math.min(1, t.done / t.expect) : -1, bar = el.querySelector('.kl-bar i');
     bar.style.width = f < 0 ? '35%' : Math.round(f * 100) + '%'; bar.parentNode.classList.toggle('ind', f < 0);
-    el.querySelector('.kl-txt').textContent = (t.label || 'Loading') + (long && f >= 0 ? '  ' + Math.round(f * 100) + '%' : '');
+    el.querySelector('.kl-txt').textContent = (root.KLang ? KLang.tr(t.label || 'Loading') : t.label || 'Loading') + (long && f >= 0 ? '  ' + Math.round(f * 100) + '%' : '');
   }
   function schedule() { clearTimeout(timer); clearTimeout(barTimer); timer = setTimeout(paint, SPIN_AFTER); barTimer = setTimeout(paint, BAR_AFTER + 20); }
   // begin('Loading stage', { expect: 12, cover: true }) -> { step(n), set(done, expect), label(s), end() }

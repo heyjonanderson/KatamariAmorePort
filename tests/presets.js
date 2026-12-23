@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); let bad = 0; const chk = (c, m) => {
   const dash = await p.evaluate(() => { S.dashInf = true; const ds = S.dS; ds.dur = 0; ds.forbid = true; KSim.step(S, { L: 0, R: 0 }); return [ds.dur, ds.forbid, KSim.DASH ? KSim.DASH.maxDur : null]; });
   console.log('dash after a step with the meter empty', JSON.stringify(dash)); chk(dash[1] === false && dash[0] > 0, 'unlimited dash refills an empty meter');
   await p.click('#pOG'); const og = await p.evaluate(() => ({ cur: presetNow(), any: PKEYS.filter(k => OPT[k]), light: SET.light, inf: !!S.dashInf }));
-  chk(og.cur === 'classic' && og.any.slice().sort().join() === 'climb,far,pachud' && og.light === 0 && !og.inf, 'OG: only straight climb, long draw and show dots on (testers 12/18), original lighting ' + JSON.stringify(og));
+  chk(og.cur === 'classic' && og.any.slice().sort().join() === 'ballflat,climb,far,pachud' && og.light === 0 && !og.inf, 'OG: straight climb, long draw and show dots on (testers 12/18), the ball core unlit as in the original (A225), original lighting ' + JSON.stringify(og));
   await p.click('#pRecommended'); const rec = await p.evaluate(() => ({ cur: presetNow(), climb: !!OPT.climb }));
   chk(rec.cur === 'amore' && rec.climb, 'Reset to recommended: Amore again');
   await p.click('#pOClimb'); const cus = await p.evaluate(() => presetNow()); chk(cus === null, 'one switch changed: no preset is marked');

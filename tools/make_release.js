@@ -2,7 +2,7 @@
 // node tools/make_release.js <output folder>
 'use strict';
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), out = process.argv[2]; if (!out) { console.error('usage: node tools/make_release.js <output folder>'); process.exit(1); }
-const FILES = ['index.html', 'menu.html', 'game.html', 'import.html', 'ui.css', 'pack.js', 'ipa.js', 'imp_intro.js', 'import_worker.js', 'audio.js', 'game.js', 'galaga.js', 'pacman.js', 'intro.js', 'load.js', 'menu.js', 'pad.js', 'sim.js', 'text.js', 'thumb.js', 'serve.py', 'serve.bat', '.nojekyll'];
+const FILES = ['index.html', 'menu.html', 'game.html', 'import.html', 'ui.css', 'pack.js', 'ipa.js', 'imp_intro.js', 'import_worker.js', 'audio.js', 'game.js', 'galaga.js', 'pacman.js', 'intro.js', 'lang.js', 'load.js', 'menu.js', 'pad.js', 'sim.js', 'text.js', 'thumb.js', 'serve.py', 'serve.bat', '.nojekyll'];
 const FANART = ['ui/GAMEDT2x/GiOUJI_NS.png', 'ui/GAMEDT2x/OUJI_TIRED_PUFF.png'];   // drawn by Nonny for this port, not in the IPA
 const imp = fs.readdirSync(path.join(root, 'imp')).filter(f => f.endsWith('.js')).map(f => 'imp/' + f); let n = 0, size = 0;
 for (const f of FILES.concat(imp, FANART)) {

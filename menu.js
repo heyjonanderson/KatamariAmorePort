@@ -51,7 +51,7 @@ function modeScreen() {
   $('mInfo').style.top = list.length > 4 ? '264px' : '236px';   // the fifth button reaches down to 260: the blurb goes under it, not over it (testers 2026-12-19)
   list.forEach((m, i) => {
     const b = document.createElement('div'); b.className = 'btn ' + (m.off ? 'g off' : (m.id === mode ? 'y' : 'g')); b.style.left = '170px'; b.style.top = (34 + i * 46) + 'px'; b.textContent = m.name;
-    if (m.off) { const s = document.createElement('small'); s.textContent = 'soon'; b.appendChild(s); }
+    if (m.off) { const s = document.createElement('small'); s.textContent = KLang.tr('soon'); b.appendChild(s); }
     const info = () => { $('mInfo').textContent = m.info === -2 ? trialText()[1].replace('{0}', KT.group('STAGE_NAME')[0]) : m.info >= 0 ? KT.group('SELECT_MODEINFO')[m.info] : KT.group('SELECT_TAIL')[0]; };
     b.onmouseenter = info;
     b.onclick = () => { info(); if (m.off) return; KSnd.se('KD_SE_common_00'); mode = m.id; brief(stageIdx); };
@@ -76,16 +76,16 @@ function stageScreen() {
     const l = document.createElement('div'); l.className = 'tlab'; l.style.left = (x - 3) + 'px'; l.style.top = (y + 88) + 'px'; l.textContent = names[i] || st;
     box.appendChild(t); box.appendChild(l);
     { let r = {}; try { r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[st] || {}; } catch (e) {}
-      const txt = true ? (r.story ? 'best ' + KT.fmtTime(r.story) : '') : mode === 'exact' ? (r.exactMm !== undefined ? 'best: off by ' + KT.fmtSize(r.exactMm / 10) : '') : (r[mode] ? 'best ' + (r[mode] >= 100 ? (r[mode] / 100).toFixed(2) + ' m' : r[mode].toFixed(1) + ' cm') : '');
+      const txt = true ? (r.story ? KLang.tr('best') + ' ' + KT.fmtTime(r.story) : '') : mode === 'exact' ? (r.exactMm !== undefined ? 'best: off by ' + KT.fmtSize(r.exactMm / 10) : '') : (r[mode] ? 'best ' + (r[mode] >= 100 ? (r[mode] / 100).toFixed(2) + ' m' : r[mode].toFixed(1) + ' cm') : '');
       if (txt) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 62) + 'px'; f.style.color = '#8dff8d'; f.textContent = (r.cleared ? '\u2713 ' : '') + txt; box.appendChild(f); } }
     if (i >= PLAYABLE) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'not ported'; box.appendChild(f); }
-    else if (locked) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'locked'; box.appendChild(f); }
-    t.onclick = () => { if (i >= PLAYABLE) { $('stInfo').textContent = KT.group('COMING_SOON')[0].replace('\n', ' '); return; } if (locked) { $('stInfo').textContent = 'Clear Story mode on ' + (names[i - 1] || 'the stage before') + ' to open this stage.'; return; } KSnd.se('KD_SE_common_00'); stageIdx = i; modeScreen(); };
+    else if (locked) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = KLang.tr('locked'); box.appendChild(f); }
+    t.onclick = () => { if (i >= PLAYABLE) { $('stInfo').textContent = KT.group('COMING_SOON')[0].replace('\n', ' '); return; } if (locked) { $('stInfo').textContent = KLang.tr('Clear Story mode on {0} to open this stage.', names[i - 1] || ''); return; } KSnd.se('KD_SE_common_00'); stageIdx = i; modeScreen(); };
   });
   { const col = (() => { try { return JSON.parse(localStorage.getItem('kam_col') || '{}'); } catch (e) { return {}; } })(), found = !!(col.extra && col.extra[pack - 1]) || qs.get('unlock') === 'extra' || qs.get('unlock') === 'all' || !!readOpt().openAll, b = $('stExtra'), nm = KT.group('STAGE_NAME')[6] || 'Extra Stage'; let r = {}; try { r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[EXTRA[pack - 1]] || {}; } catch (e) {}
-    b.textContent = found ? nm + (r.score ? '  (best ' + r.score + ')' : '') : nm + ' (locked)'; b.className = 'small' + (found ? '' : ' off');
-    b.onclick = () => { if (!found) { $('stInfo').textContent = 'Find the mini-game item in stage ' + (pack === 1 ? 'two' : pack === 2 ? 'four' : 'five') + ' of this pack.'; return; } KSnd.se('KD_SE_common_00'); briefExtra(); }; }
-  { const b = $('stOpen'), set = () => { b.textContent = readOpt().openAll ? 'All stages and extras open (tap to lock)' : 'Open all stages and extras'; };
+    b.textContent = found ? nm + (r.score ? '  (' + KLang.tr('best') + ' ' + r.score + ')' : '') : nm + ' (' + KLang.tr('locked') + ')'; b.className = 'small' + (found ? '' : ' off');
+    b.onclick = () => { if (!found) { $('stInfo').textContent = KLang.tr('Find the mini-game item in stage {0} of this pack.', pack === 1 ? 2 : pack === 2 ? 4 : 5); return; } KSnd.se('KD_SE_common_00'); briefExtra(); }; }
+  { const b = $('stOpen'), set = () => { b.textContent = KLang.tr(readOpt().openAll ? 'All stages and extras open (tap to lock)' : 'Open all stages and extras'); };
     set(); b.onclick = () => { const o = readOpt(); o.openAll = !o.openAll; try { localStorage.setItem('kam_opt', JSON.stringify(o)); } catch (e) {} stageScreen(); }; }
   $('stBack').onclick = packScreen; $('stPack').onclick = packScreen; $('stDemo').onclick = () => demo(stageScreen); $('stRec').onclick = () => recScreen('story'); $('stAlb').onclick = () => albScreen('pack');
 }
@@ -106,7 +106,7 @@ function recScreen(m) {
   const box = $('rcRows'); box.innerHTML = '';
   STAGES().slice(0, PLAYABLE).forEach((st, i) => { const r = rec[st] || {}, d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'), b = document.createElement('b'); a.textContent = names[i] || st; b.textContent = fmt(r); d.appendChild(a); d.appendChild(b); box.appendChild(d); });
   $('rcBack').onclick = stageScreen;
-  $('rcPack').textContent = 'Pack ' + pack + ' \u25B8'; $('rcPack').onclick = () => { pack = pack % 3 + 1; recScreen(m); };
+  $('rcPack').textContent = KLang.tr('Pack') + ' ' + pack + ' \u25B8'; $('rcPack').onclick = () => { pack = pack % 3 + 1; recScreen(m); };
 }
 
 // Collection: the album book of ALBUM.dat. Items stuck on the ball when a story stage was cleared; the achievement and Extra stage counts come from the pickup rules in MonoHit.cppi (A114).
@@ -204,7 +204,7 @@ async function briefExtra() {
 }
 
 (async function () {
-  KT.fit($('box')); await KT.load();
+  KLang.dom(document.body); document.documentElement.lang = KT.lang; KT.fit($('box')); await KT.load();
   if (KT.lang === 'ja') { $('tLogo').style.display = 'none'; $('tLogoJa').style.display = 'block'; document.title = '塊魂 モバイル 2'; }
   $('tLang').textContent = KT.LANGS.find(x => x[0] === KT.lang)[1] + ' \u25B8'; $('tLang').onclick = e => { e.stopPropagation(); KT.nextLang(); location.reload(); };
   if (qs.get('screen')) KSnd.bgm('KD_BGM_00'); if (qs.get('screen') === 'pack') packScreen(); else if (qs.get('screen') === 'stage') stageScreen(); else if (qs.get('screen') === 'mode') modeScreen(); else if (qs.get('screen') === 'demo') demo(stageScreen); else logo();

@@ -1,7 +1,8 @@
 var KSnd = window.KSnd || { bgm() {}, stopBgm() {}, se() {}, start() {}, setMuted() {}, isMuted: () => false };   // audio.js is optional (tests run without it)
 'use strict';
 // Katamari Amore web port: playable stage. Rendering only; all rules are in sim.js (see ASSUMPTIONS.md, P entries).
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), tr = window.KLang ? KLang.tr : (s => s);   // the port's own texts in the chosen language (lang.js)
+if (window.KLang) KLang.dom(document.body);
 const canvas = $('c');
 const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 const qs = new URLSearchParams(location.search);
@@ -244,7 +245,7 @@ function readInput() {
 const KBGAME = /^(Arrow|Key[WASDQE]|Shift|Space)/;
 window.addEventListener('keydown', e => { if (KBGAME.test(e.code)) { lastKb = performance.now(); if (document.body) document.body.classList.add('noscreen'); } keys[e.code] = true; if (e.code === 'KeyR') restartUI(); if (e.code === 'Escape' || e.code === 'KeyP') setPause(!paused); if (e.code === 'KeyM') { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
-const bSnd = document.getElementById('bSnd'); const syncSnd = () => { bSnd.textContent = KSnd.isMuted() ? 'Sound off' : 'Sound on'; }; bSnd.onclick = () => { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); }; syncSnd();
+const bSnd = document.getElementById('bSnd'); const syncSnd = () => { bSnd.textContent = tr(KSnd.isMuted() ? 'Sound off' : 'Sound on'); }; bSnd.onclick = () => { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); }; syncSnd();
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const PAD_R = 70;   // the old stick modes (?ctl=stick, ?ctl=tank and the keyboard HUD)
 const padR = () => Math.max(40, 32 * window.innerWidth / 480);   // the engine's full push is 32 points on a 480 point wide screen (A121); scaled with the screen width, never under 40 px
@@ -614,7 +615,7 @@ function showResult() {
   { const sc = $('rScore'), ln = []; if (MODE === 'extra') ln.push(String(EX.score)); else { ln.push(KT.fmtTime(elapsed), fmtDiam(S.diam)); if (MODE === 'exact') ln.push('(' + fmtDiam(S.goal) + ')'); ln.push(String(S.picked)); }   // the final score on the result screen, as the testers asked (2026-12-01): size, time, and the object total below it. The layout is mine
     sc.textContent = ''; for (const t of ln) { const d = document.createElement('div'); d.textContent = t; sc.appendChild(d); } sc.style.display = 'none'; }
   resLook(!S.won ? 'old' : MODE === 'extra' ? 'extra' : 'win');
-  const done = () => { $('rRetry').textContent = window.KText && KText.lang === 'ja' ? 'もう1回' : 'Retry'; $('rRetry').style.display = $('rMenu').style.display = 'block'; };
+  const done = () => { $('rRetry').textContent = tr('Retry'); $('rRetry').style.display = $('rMenu').style.display = 'block'; };
   if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (fPage[i] || !fPage.includes(true) || i === pages.length - 1) $('rScore').style.display = 'block'; if (S.won && i === endN) { if (!said) KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, 2600); } });   // success: res_00 once the end dialog is over (A94)
   failSnd = !S.won; if (failSnd) { KSnd.se('KD_SE_over_01'); (function again() { if (!failSnd) return; setTimeout(() => { if (!failSnd) return; KSnd.se('KD_SE_over_00' + (failN++ % 2 ? '_2' : '')); again(); }, (KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS)) / KSim.FPS * 1000); })(); }   // failure: over_01, then over_00 / over_00_2 alternating every 1 to 5 s (FUN_0003342c, A94)
 }
@@ -823,7 +824,7 @@ function frame(now) {
     }
     if (gotPick && !(MODE === 'extra' && EXG === 1)) KSnd.se(MODE === 'extra' && EXG === 2 ? 'kuma_dm_s_0' + (1 + Math.floor(Math.random() * 3)) : 'KD_SE_game_0' + Math.floor(Math.random() * 3));   // Pac-Man has its own pick-up sounds (FUN_0001446c); Tekken picks one of ids 53 to 55 (MonoHit.cppi SND_SE_TEKKEN07 to 09)   // MonoHit: when anything was picked up this frame, one of SND_SE_CATCH0..2 (ids 6 to 8 = game_00 to game_02) at random (A99)
     if (activeCatch && !over && S.frame >= activeCatch.next) { if (activeCatch.se) KSnd.se('KD2_SE_mono_' + String(activeCatch.se).padStart(2, '0')); activeCatch.next = S.frame + activeCatch.every; }   // the original repeats the object's own sound every N frames while it sits on the ball (MonoMain catchSE)
-    if (S.events.some(e => e.type === 'recover')) { prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; if (OPT.royalwarp) { let v; do v = Math.floor(Math.random() * WARPTXT.en.length); while (v === warpLast); warpLast = v; warp = { ph: 1, t: 0, v }; } else toast = { t: 2 * KSim.FPS, text: 'Back on the map' }; }   // fell out of the map: respawn at the recover point (A56)
+    if (S.events.some(e => e.type === 'recover')) { prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; if (OPT.royalwarp) { let v; do v = Math.floor(Math.random() * WARPTXT.en.length); while (v === warpLast); warpLast = v; warp = { ph: 1, t: 0, v }; } else toast = { t: 2 * KSim.FPS, text: tr('Back on the map') }; }   // fell out of the map: respawn at the recover point (A56)
     if (!over && isFinite(S.timeLimit) && S.timeLimit * KSim.FPS - S.frame <= 30 * KSim.FPS && S.frame % KSim.FPS === 0) KSnd.se('KD_SE_game_19');   // last 30 seconds: a 1 s sound (id 0x19, game_19) is restarted whenever it is not playing (A94)
     if (isFinite(S.timeLimit) && S.timeLimit > 60 && S.frame === Math.round((S.timeLimit - 60) * KSim.FPS) && window.KText) toast = bannerToast(KText.clean(KText.group('REMAIN_1MIN')[0]));   // "1 minute remaining", from FUN_00024xxx: shown when the remaining-frames counter hits 60 s (A93)
     if (MODE === 'extra' && !over) exTick();
@@ -868,7 +869,7 @@ function reportText() {
     'picked: ' + S.picked + '  layer: ' + S.layer + '  pos: ' + S.pos.map(v => v.toFixed(1)).join(', ') + '  target: ' + (S.targetLabel || 'none'),
     'fps ~' + fps + '  window: ' + innerWidth + 'x' + innerHeight + '  touch: ' + ('ontouchstart' in window), 'ua: ' + navigator.userAgent, '', 'what happened: '].join('\n');
 }
-$('bStop').style.display = MODE === 'exact' || MODE === 'eternal' ? 'block' : 'none'; $('bStop').textContent = MODE === 'exact' ? 'Stop with this size' : 'Stop rolling';   // a visible way to end Exact Size and Eternal, under the size gauge (tester); it asks the same question as the pause menu (A93)
+$('bStop').style.display = MODE === 'exact' || MODE === 'eternal' ? 'block' : 'none'; $('bStop').textContent = tr(MODE === 'exact' ? 'Stop with this size' : 'Stop rolling');   // a visible way to end Exact Size and Eternal, under the size gauge (tester); it asks the same question as the pause menu (A93)
 // the on screen Stop button asks on its own card (tester 2026-12-20). The wording is mine
 const YESNO = { en: ['Are you sure?', 'Yes', 'No'], fr: ['Êtes-vous sûr ?', 'Oui', 'Non'], de: ['Bist du sicher?', 'Ja', 'Nein'], it: ['Sei sicuro?', 'Sì', 'No'], es: ['¿Seguro?', 'Sí', 'No'], ja: ['よろしいですか？', 'はい', 'いいえ'] };
 $('bStop').onclick = () => {
@@ -881,7 +882,7 @@ $('sureNo').onclick = () => setPause(false);
 // a test button for the Royal Warp: drops the ball below the map. Pause menu switch (Warp button) or ?testwarp=1. Remove before the final release
 function syncWarpBtn() {
   if (!document.body) return; let b = $('bWarp'); const on = !!OPT.warpbtn || !!qs.get('testwarp');
-  if (on && !b) { b = document.createElement('button'); b.id = 'bWarp'; b.textContent = 'Warp (test)'; b.style.cssText = 'position:fixed;left:10px;top:50%;z-index:4;background:#ffd24a;color:#222;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-size:14px'; b.onclick = () => { b.blur(); if (S && S.recover && !paused && !warp && !S.won && !lost) S.pos[1] = -S.recover[0] - 1; }; document.body.appendChild(b); }
+  if (on && !b) { b = document.createElement('button'); b.id = 'bWarp'; b.textContent = tr('Warp (test)'); b.style.cssText = 'position:fixed;left:10px;top:50%;z-index:4;background:#ffd24a;color:#222;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-size:14px'; b.onclick = () => { b.blur(); if (S && S.recover && !paused && !warp && !S.won && !lost) S.pos[1] = -S.recover[0] - 1; }; document.body.appendChild(b); }
   if (b) b.style.display = on ? 'block' : 'none';
 }
 $('bPause').onclick = () => setPause(true); $('pResume').onclick = () => setPause(false);
@@ -889,26 +890,26 @@ $('bPause').onclick = () => setPause(true); $('pResume').onclick = () => setPaus
 const CONFIRMS = [['pMenu', 0, 'Back to stages', () => { location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE0; }], ['pRestart', 3, 'Restart', () => { setPause(false); restartUI(); }],
   ['pStop', 1, 'Stop with this size', () => { paused = false; $('pause').style.display = 'none'; S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); }], ['pQuit', 2, 'Finish Eternal mode', () => { paused = false; $('pause').style.display = 'none'; S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); }]];
 let armed = null;
-function resetConfirms() { armed = null; for (const [id, , label] of CONFIRMS) $(id).textContent = label; $('pNote').textContent = ''; }
+function resetConfirms() { armed = null; for (const [id, , label] of CONFIRMS) $(id).textContent = tr(label); $('pNote').textContent = ''; }
 for (const [id, q, label, go] of CONFIRMS) $(id).onclick = () => {
-  if (armed !== id) { resetConfirms(); armed = id; const t = window.KText ? KText.group('PAUSE_MENU')[q] : label + '?'; $(id).textContent = 'Yes: ' + label; $('pNote').textContent = t + '  (tap the button again to confirm)'; return; }
+  if (armed !== id) { resetConfirms(); armed = id; const t = window.KText ? KText.group('PAUSE_MENU')[q] : label + '?'; $(id).textContent = tr('Yes') + ': ' + tr(label); $('pNote').textContent = t + '  ' + tr('(tap the button again to confirm)'); return; }
   go();
 };
-const syncSet = () => { $('pLight').textContent = 'Lighting: ' + LIGHTS[SET.light][0]; $('pTex').textContent = 'Textures: ' + FILTERS[SET.filter]; };
+const syncSet = () => { $('pLight').textContent = tr('Lighting') + ': ' + tr(LIGHTS[SET.light][0]); $('pTex').textContent = tr('Textures') + ': ' + tr(FILTERS[SET.filter]); };
 const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size'], ['pOInf', 'dashinf', 'Dash meter never runs out'], ['pONoCr', 'nocrumble', 'A crash does not shake objects off the ball'], ['pOCombo', 'combo3', 'Kuma: show Combo x3 for any three tricks (score unchanged)'], ['pOModeTxt', 'modetext', 'Plain mode text under the size (no goal line in Time Attack and Eternal)'], ['pOPickL', 'pickleft', 'Last rolled-up object tag at the bottom left'], ['pOWarp', 'royalwarp', 'Royal Warp: the King sends you back to the map with a message'], ['pOSettle', 'settle', 'Start with the ball at rest (no start fall or bounce on the big stages)'], ['pOClock', 'bkclock', 'Katamari Damacy clock: the digit is the minutes left minus one and the hand turns once a minute (off: the original, whole minutes and a slow sweep to the red wedge)'], ['pOKeep', 'keeptouch', 'Keep the touch buttons on screen when a keyboard or pad is used'], ['pOWarpBtn', 'warpbtn', 'Warp button for testing the Royal Warp']];
 function applyOptSim() { syncWarpBtn(); if (document.body) document.body.classList.toggle('keeptouch', !!OPT.keeptouch); if (!S) return; S.climbLock = !!OPT.climb; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; }
-function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = label + ': ' + (OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : k === 'ballflat' ? 'off (shaded)' : k === 'keeptouch' ? 'off (they hide)' : k === 'warpbtn' ? 'off' : 'off (original)'); if (typeof syncPresets === 'function') syncPresets(); }
+function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = tr(label) + ': ' + tr(OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : k === 'ballflat' ? 'off (shaded)' : k === 'keeptouch' ? 'off (they hide)' : k === 'warpbtn' ? 'off' : 'off (original)'); if (typeof syncPresets === 'function') syncPresets(); }
 for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); applyOptSim(); };
 $('pLight').onclick = () => { SET.light = (SET.light + 1) % LIGHTS.length; saveSet(); syncSet(); };
 $('pTex').onclick = () => { SET.filter = (SET.filter + 1) % FILTERS.length; saveSet(); applyFilter(); syncSet(); };
 const PBTN = [['pPAmore', 'amore'], ['pPClassic', 'classic'], ['pPEasy', 'easy']];
-function syncPresets() { const cur = presetNow(); for (const [id, n] of PBTN) $(id).textContent = 'Difficulty: ' + PRESETS[n][0] + (cur === n ? '  \u2713' : ''); }
+function syncPresets() { const cur = presetNow(); for (const [id, n] of PBTN) $(id).textContent = tr('Difficulty') + ': ' + tr(PRESETS[n][0]) + (cur === n ? '  \u2713' : ''); }
 for (const [id, n] of PBTN) $(id).onclick = () => { applyPreset(n, false); saveOpt(); syncOpts(); syncPresets(); applyOptSim(); };
 $('pRecommended').onclick = () => { applyPreset('amore', true); saveOpt(); saveSet(); applyFilter(); syncOpts(); syncSet(); syncPresets(); applyOptSim(); };
 $('pOG').onclick = () => { applyPreset('classic', true); saveOpt(); saveSet(); applyFilter(); syncOpts(); syncSet(); syncPresets(); applyOptSim(); };
 syncSet();
 $('pCatch').onclick = () => { const u = new URL(location.href); if (qs.get('catch') === 'f0') u.searchParams.delete('catch'); else u.searchParams.set('catch', 'f0'); location.href = u.toString(); };
-$('pReport').onclick = () => { const t = $('pText'); t.value = reportText(); t.style.display = 'block'; t.focus(); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} try { if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => {}); ok = true; } catch (e) {} $('pNote').textContent = (ok ? 'Copied. ' : 'Select and copy this. ') + 'Paste it into a message and add what went wrong.'; };
+$('pReport').onclick = () => { const t = $('pText'); t.value = reportText(); t.style.display = 'block'; t.focus(); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} try { if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => {}); ok = true; } catch (e) {} $('pNote').textContent = tr(ok ? 'Copied.' : 'Select and copy this.') + ' ' + tr('Paste it into a message and add what went wrong.'); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.won && !lost) setPause(true); });
 
 
