@@ -43,7 +43,9 @@
   }
   const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
   const sphereVol = rM => 4 / 3 * Math.PI * rM * rM * rM;                       // m^3
-  const diamFromVol = v => 2 * 100 * Math.cbrt(3 * v / (4 * Math.PI)) + 0.02;  // cm, as in gYm_KatamariUpdateVolumeInfo (radius += 0.01)
+  // in 32 bit floats step by step like the engine (powf with 0.3333333, 0x3eaaaaab): at 67 m that decides the last millimetre (67m32cm6mm, tester and record video, A219)
+  const f32 = Math.fround, PI4_32 = f32(4 * f32(Math.PI)), THIRD32 = f32(0.33333334), RCORR = f32(0.01);
+  const diamFromVol = v => { const r = f32(f32(100 * f32(Math.pow(f32(f32(3 * f32(v)) / PI4_32), THIRD32))) + RCORR); return f32(r * 2); };  // cm, as in gYm_KatamariUpdateVolumeInfo (radius += 0.01)
 
   // piecewise-linear lookup. rows: [x, y...]; clamps at both ends
   function interpRows(rows, x, col) {
@@ -477,7 +479,7 @@
   const addRatio = S => S.addRows.length ? interpRows(S.addRows, S.diam, 1) : 1;      // A-VR: table is (diameter, ratio) pairs
 
   function grow(S, add) {
-    const r0 = radius(S); S.volume += add; S.diam = diamFromVol(S.volume + (S.vvol || 0));   // S.vvol: Galaga's virtual volume of captured enemies (FUN_0001de50, A164)
+    const r0 = radius(S); S.volume = f32(S.volume + f32(add)); S.diam = diamFromVol(S.volume + (S.vvol || 0));   // S.vvol: Galaga's virtual volume of captured enemies (FUN_0001de50, A164)
     if (S.diam > 99900) S.diam = 99900;            // KatamariMain.cppi: limiter at __M__(999) = 999 m (was wrongly 999 cm, A47)
     S.pos[1] += radius(S) - r0;                       // keep the bottom where it was
   }

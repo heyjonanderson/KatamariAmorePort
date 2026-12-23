@@ -1,0 +1,7 @@
+// U-turn camera (A220): goes up over the ball during the hop, keeps the ball in the picture, and comes back. SHOT=file saves a strip
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 480, height: 320 } }); const errs = []; p.on('pageerror', e => errs.push(e.message)); let bad = 0;
+  for (const st of ['S001', 'S012']) { await p.goto('http://localhost:8123/game.html?stage=' + st + '&mode=story&nodemo=1'); await p.waitForFunction(() => typeof S !== 'undefined' && S && S.frame > 5, null, { timeout: 60000 });
+    const r = await p.evaluate(async () => { const out = []; const e0 = cam.e; keys.KeyQ = true; const t0 = performance.now(); while (performance.now() - t0 < 3500) { await new Promise(q => requestAnimationFrame(q)); if (S.flipHeld) keys.KeyQ = false; out.push([cam.e, G.ballScr ? G.ballScr.y : 9, G.ballScr ? G.ballScr.x : 9]); } return { e0, max: Math.max(...out.map(a => a[0])), end: cam.e, y: [Math.min(...out.map(a => a[1])), Math.max(...out.map(a => a[1]))] }; });
+    const ok = r.max > 1.3 && Math.abs(r.end - r.e0) < 0.06 && r.y[0] > 0.2 && r.y[1] < 0.95; if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', st, JSON.stringify(r)); }
+  if (errs.length) { bad++; console.log(errs); } await b.close(); process.exit(bad); })();

@@ -41,7 +41,7 @@
       const f32 = new Float32Array(buf), byName = {};
       for (const m of man.models) { let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < m.nv; i++) for (let k = 0; k < 3; k++) { const v = f32[m.voff / 4 + i * 8 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } m.lo = lo; m.hi = hi; byName[m.name] = m; }
       return { vbo, ibo, texs, byName };
-    })();
+    })().catch(e => { delete groups[stage]; throw e; });   // a failed download is tried again the next time
   }
   // draw one model, yaw in radians. Returns false when the model is not in the stage's object file
   async function draw(stage, modelName, yaw) {

@@ -143,11 +143,12 @@ async function albItems(si) {
   albDraw();
 }
 function albPage(d) { const n = Math.max(1, Math.ceil(albSt.items.length / 6)); albSt.page = Math.min(n - 1, Math.max(0, albSt.page + d)); albSt.sel = albSt.page * 6; albDraw(); }
-let albTok = 0; const albMmC = {};
+let albTok = 0; const albMmC = {}, albInfC = {};
+const albInfo = st => albInfC[st] || (albInfC[st] = KData.json('data/' + st + '/play.json?v=40').then(p => p.info, () => { delete albInfC[st]; return {}; }));   // animated items (the Cell Phone, people, animals) name an animation set in stage.json, not a model: play.json has the model to draw
 // the size to roll up each item, from the item's volume with the formula the pickup test uses (sim.js engineCatchMm), per object name
 async function albMm(st) {
   if (albMmC[st]) return albMmC[st];
-  let info = {}; try { info = (await KData.json('data/' + st + '/play.json?v=40')).info; } catch (e) {}
+  const info = await albInfo(st);
   const o = {}; for (const key in info) { const q = info[key]; o[key] = Math.floor(2000 * Math.cbrt(3 * q.boxvol * q.vol_ratio / 0.1 / (4 * Math.PI))); }
   return albMmC[st] = o;
 }
@@ -157,7 +158,7 @@ async function albDraw() {
   $('abPg').textContent = (A.page + 1) + ' / ' + n; $('abPrev').classList.toggle('off', A.page === 0); $('abNext').classList.toggle('off', A.page >= n - 1);
   const it = A.items[A.sel], tok = ++albTok; $('abDesc').textContent = it && it.got ? it.desc : '';
   if (it && readOpt().sizeroll) albMm(A.st).then(mm => { const m = mm[it.name]; if (m !== undefined && tok === albTok) $('abDesc').textContent = (it.got ? it.desc + '\n' : '') + '\u2265 ' + KT.fmtSize(m / 10); });   // optional (A167): the size to roll it up
-  const cv = $('abPic'); if (window.KThumb && cv) { if (it && it.got) { try { await KThumb.draw(A.st, it.model); } catch (e) {} } else { const g = cv.getContext('webgl'); if (g) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } } }
+  const cv = $('abPic'); if (window.KThumb && cv) { if (it && it.got) { try { if (!await KThumb.draw(A.st, it.model)) { const q = (await albInfo(A.st))[it.name]; if (q && tok === albTok) await KThumb.draw(A.st, q.anim && q.anim.frames ? q.anim.frames[0] : q.model); } } catch (e) {} } else { const g = cv.getContext('webgl'); if (g) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } } }
 }
 
 // Opening story: played from the original's script tables by intro.js (data/intro.json, A107). The strings are STORY_DEMO1 to 3 (16, 18 and 16 strings: the last two or so are the lines shown during the ending scroll)
