@@ -3,7 +3,7 @@
 (function (root) {
   const BASE = 'audio/';
   let ctx = null, master = null, bgmGain = null, seGain = null, muted = false, started = false, bgmNodes = [], bgmTg = null, wantBgm = null;
-  const buf = new Map(), pending = new Map();
+  const buf = new Map(), pending = new Map(); let bgmCall = 0;
   try { muted = localStorage.getItem('kmute') === '1'; } catch (e) { }
   function ensure() {
     if (ctx) return ctx;
@@ -14,9 +14,12 @@
     bgmGain = ctx.createGain(); bgmGain.gain.value = 0.55; bgmGain.connect(master); seGain = ctx.createGain(); seGain.gain.value = 0.9; seGain.connect(master);
     return ctx;
   }
+  // The shortest sounds (under 0.2 s) are plain WAV: Firefox on Android gave no sound for the 0.1 s Pac-Man dot sounds as AAC (tester 2026-12-19, A224)
+  const WAVS = new Set(['galaga_21', 'KD_SE_oujih_00', 's11', 's12', 'KD_SE_common_00', 'KD_SE_common_02', 'KD_SE_game_02', 'galaga_04']);
   function load(name) {
+    const E1 = WAVS.has(name) ? '.wav' : '.m4a', E2 = WAVS.has(name) ? '.m4a' : '.wav';
     if (buf.has(name)) return Promise.resolve(buf.get(name)); if (pending.has(name)) return pending.get(name);
-    const D = root.KData, p = (D ? D.ready.then(() => D.buf(BASE + name + '.m4a').catch(() => D.buf(BASE + name + '.wav'))) : fetch(BASE + name + '.m4a').then(r => r.ok ? r : fetch(BASE + name + '.wav')).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }))   // everything is AAC now (A68); the .wav is only a fallback
+    const D = root.KData, p = (D ? D.ready.then(() => D.buf(BASE + name + E1).catch(() => D.buf(BASE + name + E2))) : fetch(BASE + name + E1).then(r => r.ok ? r : fetch(BASE + name + E2)).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }))   // everything is AAC now (A68); the .wav is only a fallback
       .then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => { buf.set(name, b); return b; }).catch(() => null);
     pending.set(name, p); return p;
   }
@@ -27,11 +30,13 @@
   async function bgm(stem) {
     if (wantBgm === stem && bgmNodes.length) return;   // already playing: do not restart on every screen
     wantBgm = stem; if (!ensure()) return;   // the context can be made and can decode before the first tap (it stays suspended), so the music is ready the moment the tap unlocks it
-    let [a, b] = await Promise.all([load(stem + '_A'), load(stem + '_B')]); if (!b) { a = null; b = await load(stem); }   // a plain file loops by itself
-    if (!started || wantBgm !== stem || !b) return;
-    dropBgm(); const tg = ctx.createGain(); tg.connect(bgmGain); bgmTg = tg;
-    const t0 = ctx.currentTime + 0.05; let t = t0;
-    if (a) { const s = ctx.createBufferSource(); s.buffer = a; s.connect(tg); s.start(t); bgmNodes.push(s); t += a.duration; }
+    // The intro is short (2 to 15 s) and the loop is long: Firefox on an Android tablet takes 4 to 5 s to decode a loop, and nothing played until both were ready (tester 2026-12-19, A224). The intro now starts as soon as it is there and the loop is hung on its end; a loop that comes too late starts at once
+    const call = ++bgmCall, pb = load(stem + '_B'), a = await load(stem + '_A'), live = () => started && wantBgm === stem && call === bgmCall; let tg = null, t = 0;
+    const open = () => { dropBgm(); tg = ctx.createGain(); tg.connect(bgmGain); bgmTg = tg; t = ctx.currentTime + 0.05; }, intro = () => { const s = ctx.createBufferSource(); s.buffer = a; s.connect(tg); s.start(t); bgmNodes.push(s); t += a.duration; };
+    if (a && live()) { open(); intro(); }
+    const b = await pb || (a ? null : await load(stem)); if (!live() || !b) return;   // a plain file loops by itself
+    if (!tg) { open(); if (a) intro(); }
+    t = Math.max(t, ctx.currentTime + 0.02);
     const l = ctx.createBufferSource(); l.buffer = b; l.loop = true; l.connect(tg); l.start(t); bgmNodes.push(l);
   }
   const jingleSrc = new Set();
