@@ -18,7 +18,8 @@ static int findName(const KStr *K, const char *n) { size_t i, l = strlen(n); for
 static int range(KStr *K, const char *g, int *a) { char n[48]; int i = -1, b; if (*g == '=') g++; else if (K->pack > 1) { snprintf(n, sizeof n, "%s%d", g, K->pack); i = findName(K, n); } if (i < 0) i = findName(K, g); if (i < 0) return 0; *a = start(K->names->u.arr.v[i]); b = i + 1 < (int)K->names->u.arr.n ? start(K->names->u.arr.v[i+1]) : (int)K->strings->u.arr.n; return b > *a ? b - *a : 0; }
 int kstr_count(KStr *K, const char *g) { int a; return range(K, g, &a); }
 const char *kstr_get(KStr *K, const char *g, int i) { int a, n = range(K, g, &a); const Node *s; if (i < 0 || i >= n || a + i >= (int)K->strings->u.arr.n) return ""; s = K->strings->u.arr.v[a + i]; return s->type == N_STR ? s->u.str.s : ""; }
-const char *kstr_tr(const KStr *K, const char *e) { size_t i; if (K->lang) for (i = 0; i < sizeof KLANG / sizeof *KLANG; i++) if (!strcmp(KLANG[i][0], e)) return KLANG[i][K->lang]; return e; }
+const char *kstr_text(int lang, const char *e) { size_t i; if (lang) for (i = 0; i < sizeof KLANG / sizeof *KLANG; i++) if (!strcmp(KLANG[i][0], e)) return KLANG[i][lang]; return e; }
+const char *kstr_tr(const KStr *K, const char *e) { return kstr_text(K->lang, e); }
 void kstr_time(KStr *K, double sec, char *o, size_t n) { int t = (int)floor(sec + 1e-6), m = t / 60, s = t % 60; char a[24] = "", b[24] = ""; if (m) snprintf(a, sizeof a, "%d", m); if (s || !m) snprintf(b, sizeof b, "%d", s); snprintf(o, n, "%s%s%s%s%s", a, m ? kstr_get(K, "TIME_MIN", 0) : "", m && s ? kstr_get(K, "TIME_AND", 0) : "", b, s || !m ? kstr_get(K, "TIME_SEC", 0) : ""); }
 /* & waits for a tap, $ ends the block, F1 marks a big number, # surrounds a coloured word: none of them is shown */
 static char *clean(const char *s, const KFill *v, int *big, int latin) {

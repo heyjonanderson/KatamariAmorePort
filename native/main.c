@@ -35,17 +35,51 @@ static int script(const char **s, int frame, char *out, size_t n, int *roll, int
   if (!strncmp(w, "shot=", 5)) { snprintf(out, n, "%s", w + 5); return -1; } if (!strcmp(w, "roll")) *roll = 1; if (!strcmp(w, "stop")) *roll = 0; if (!strcmp(w, "quit")) *quit = 1; if (!strcmp(w, "late")) *quit = 2; if (!strcmp(w, "fall")) *quit = 3; for (i = 1; i < 8; i++) if (!strcmp(w, W[i])) return i; return 0;
 }
 static void shoot(const char *name, int w, int h) { void (*rp)(int, int, int, int, unsigned, unsigned, void *); unsigned char *px = malloc((size_t)w * (size_t)h * 4); FILE *o = fopen(name, "wb"); int y; void *g = gp("glReadPixels"); memcpy(&rp, &g, sizeof g); if (o && px) { rp(0, 0, w, h, 0x1908, 0x1401, px); for (y = h - 1; y >= 0; y--) fwrite(px + (size_t)y * (size_t)w * 4, 4, (size_t)w, o); } if (o) fclose(o); free(px); }
+#ifdef KIMPORT
+#include "kimport.h"
+/* ---- no game data yet: the player's IPA goes in here, like import.html ---- */
+static char PICK[1200]; static SDL_AtomicInt PICKED;
+static void SDLCALL chosen(void *u, const char *const *l, int filter) { (void)u; (void)filter; if (l && l[0]) { snprintf(PICK, sizeof PICK, "%s", l[0]); SDL_SetAtomicInt(&PICKED, 1); } }
+typedef struct { KImport I; const char *ipa, *out; SDL_AtomicInt over; int ok; } Work;
+static int SDLCALL work(void *u) { Work *W = u; W->ok = kimport_run(&W->I, W->ipa, W->out); SDL_SetAtomicInt(&W->over, 1); return 0; }
+static void rows(KDraw *D, double x, double y, double w, double h, double r, double g, double b, double a) { double p[8], c[4]; p[0] = p[6] = x; p[1] = p[3] = y; p[2] = p[4] = x + w; p[5] = p[7] = y + h; c[0] = r; c[1] = g; c[2] = b; c[3] = a; kdraw_shape(D, p, 4, c); }
+static int importScreen(SDL_Window *w, KDraw *D, KText *T, int lang, const char *out, const char *first) {   /* 1 when the pack is there, 0 when the player closes the window */
+  static const SDL_DialogFileFilter F[1] = { { "IPA", "ipa" } }; static Work W; SDL_Thread *th = NULL; char error[200] = ""; int run = 1, ok = 0; if (first) { snprintf(PICK, sizeof PICK, "%s", first); SDL_SetAtomicInt(&PICKED, 1); }
+  while (run && !ok) { SDL_Event e; int pw, ph; double s, x, y; while (SDL_PollEvent(&e)) switch (e.type) { case SDL_EVENT_QUIT: run = 0; break; case SDL_EVENT_DROP_FILE: if (!th) { snprintf(PICK, sizeof PICK, "%s", e.drop.data); SDL_SetAtomicInt(&PICKED, 1); } break; case SDL_EVENT_MOUSE_BUTTON_DOWN: if (!th) SDL_ShowOpenFileDialog(chosen, NULL, w, F, 1, NULL, false); break; case SDL_EVENT_KEY_DOWN: if (e.key.scancode == SDL_SCANCODE_ESCAPE) run = 0; else if (!th && (e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_SPACE)) SDL_ShowOpenFileDialog(chosen, NULL, w, F, 1, NULL, false); break; default: break; }
+    if (!th && SDL_SetAtomicInt(&PICKED, 0)) { memset(&W, 0, sizeof W); W.ipa = PICK; W.out = out; error[0] = 0; { SDL_PropertiesID q = SDL_CreateProperties(); SDL_SetPointerProperty(q, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, (void *)work); SDL_SetStringProperty(q, SDL_PROP_THREAD_CREATE_NAME_STRING, "import"); SDL_SetPointerProperty(q, SDL_PROP_THREAD_CREATE_USERDATA_POINTER, &W); SDL_SetNumberProperty(q, SDL_PROP_THREAD_CREATE_STACKSIZE_NUMBER, 8 << 20); th = SDL_CreateThreadWithProperties(q); SDL_DestroyProperties(q); } } if (th && SDL_GetAtomicInt(&W.over)) { SDL_WaitThread(th, NULL); th = NULL; ok = W.ok; snprintf(error, sizeof error, "%s", W.I.error); }
+    SDL_GetWindowSizeInPixels(w, &pw, &ph); s = fmin(pw / 480.0, ph / 320.0); x = (pw - 480 * s) / 2; y = (ph - 320 * s) / 2; kdraw_clear(D, pw, ph, 0.05, 0.16, 0.36); kdraw_2d(D, pw, ph); kdraw_place(D, x, y, s); ktext_scale(T, s);
+    { KStyle t = ktext_style(22, 1, 0.894, 0.361, 1), b = ktext_style(15, 1, 1, 1, 1), n = ktext_style(11, 0.8, 0.88, 1, 1); ktext_draw(T, "Katamari Re-Amore", 0, 44, 480, &t, -1);
+      if (th) { double q = W.I.total ? (double)W.I.done / W.I.total : 0; ktext_draw(T, kstr_text(lang, W.I.sounds ? "Music and sounds" : "Building the game"), 0, 130, 480, &b, -1); rows(D, 90, 160, 300, 14, 1, 1, 1, 0.2); rows(D, 90, 160, 300 * q, 14, 1, 0.824, 0.29, 1); }
+      else { rows(D, 60, 104, 360, 92, 1, 1, 1, 0.12); ktext_draw(T, kstr_text(lang, "Drop your decrypted IPA here"), 70, 128, 340, &b, -1); ktext_draw(T, kstr_text(lang, "or tap to choose the file"), 70, 156, 340, &n, -1); ktext_draw(T, kstr_text(lang, "The IPA must be decrypted. A file straight from the App Store does not work."), 60, 214, 360, &n, -1); if (error[0]) { KStyle r = ktext_style(13, 1, 0.55, 0.5, 1); ktext_draw(T, kstr_text(lang, error), 40, 262, 400, &r, -1); } } }
+    SDL_GL_SwapWindow(w); SDL_Delay(8); }
+  if (th) { SDL_DetachThread(th); if (!ok) { SDL_Quit(); exit(0); } } return ok;
+}
+#endif
 static int begin(KDraw *D, KFiles *f, KPlay *P, SDL_Window *w, int stage, int mode) { static const char *const M[5] = { "Story", "Time Attack", "Exact Size", "Eternal", "Extra" }; char s[80]; snprintf(s, sizeof s, "S%03d", stage); if (!kplay_start(P, f, s, mode) || !kdraw_stage(D, f, P)) return 0; snprintf(s, sizeof s, "Katamari Re-Amore: stage %d, %s", stage, M[mode]); SDL_SetWindowTitle(w, s); ksound_start(SND, P); return 1; }
 int main(int argc, char **argv) {
-  const char *test = getenv("KSCRIPT"); int used, stage = 0, mode = 0, run = 1, load = 0, desktop = 0, mute = 0, frame = 0, roll = 0, lang = 0, i; SDL_Window *w = NULL; SDL_GLContext c = NULL; KFiles *f; KDraw *D; KText *T; KHud H; KFx X; KPlay P; KSave V; KStr *K; KUi *U; SDL_Gamepad *pad = NULL; SDL_AudioStream *au = NULL; Uint64 last, now; double acc = 0; char res[1200], shot[256] = ""; Sint16 ax0 = 0, ay0 = 0;
-  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(SDL_GetError()); if (!(f = findData(argc, argv, &used))) return fail("The game data was not found. Put katamari.kpk beside the program.");
+  const char *test = getenv("KSCRIPT"); int used, stage = 0, mode = 0, run = 1, load = 0, desktop = 0, mute = 0, frame = 0, roll = 0, lang = 0, i; SDL_Window *w = NULL; SDL_GLContext c = NULL; KFiles *f; KDraw *D; KText *T; KHud H; KFx X; KPlay P; KSave V; KStr *K; KUi *U; SDL_Gamepad *pad = NULL; SDL_AudioStream *au = NULL; Uint64 last, now; double acc = 0; const char *ipa = NULL; char own[1200], res[1200], shot[256] = ""; Sint16 ax0 = 0, ay0 = 0;
+  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(SDL_GetError()); { char *pr = SDL_GetPrefPath("", "KatamariReAmore"); snprintf(own, sizeof own, "%skatamari.kpk", pr ? pr : ""); SDL_free(pr); }
+#ifdef KIMPORT
+  if (argc > 1 && strlen(argv[1]) > 4 && !SDL_strcasecmp(argv[1] + strlen(argv[1]) - 4, ".ipa")) { ipa = argv[1]; f = NULL; } else
+#endif
+  if (!(f = findData(argc, argv, &used)) && !(f = kfiles_open(own))) {
+#ifndef KIMPORT
+    return fail("The game data was not found. Put katamari.kpk beside the program.");
+#endif
+  }
   if (argc > used + 1) { stage = atoi(argv[used + 1] + (argv[used + 1][0] == 'S')); if (stage < 1 || stage > 21) stage = 1; } if (argc > used + 2) mode = atoi(argv[used + 2]) & 3; if (stage && stage % 7 == 0) mode = KM_EXTRA;
   for (i = getenv("KDESKTOPGL") ? 2 : 0; i < 4 && !c; i++) {   /* OpenGL ES 2 first, then desktop OpenGL 2.1, each with smooth edges and without */
     desktop = i > 1; if (w) SDL_DestroyWindow(w); SDL_GL_ResetAttributes(); if (!desktop) SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, desktop); SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24); if (!(i & 1)) { SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1); SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4); }
     w = SDL_CreateWindow("Katamari Re-Amore", 960, 640, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY); c = w ? SDL_GL_CreateContext(w) : NULL; }
-  if (!c) return fail(SDL_GetError()); SDL_GL_SetSwapInterval(test ? 0 : 1); D = kdraw_open(gp, desktop); if (kdraw_error(D)) return fail(kdraw_error(D)); khud_open(&H, D, f); kfx_open(&X, D, f);
+  if (!c) return fail(SDL_GetError()); SDL_GL_SetSwapInterval(test ? 0 : 1); D = kdraw_open(gp, desktop); if (kdraw_error(D)) return fail(kdraw_error(D));
   { const char *b = SDL_GetBasePath(); char *pr; snprintf(res, sizeof res, "%sres/", b ? b : ""); if (!(T = ktext_open(D, res))) return fail("The folder res with the fonts has to be beside the program."); if (getenv("KSAVE")) ksave_open(&V, getenv("KSAVE")); else { char p[1200]; pr = SDL_GetPrefPath("", "KatamariReAmore"); snprintf(p, sizeof p, "%ssave.txt", pr ? pr : ""); SDL_free(pr); ksave_open(&V, p); } }
-  lang = (int)ksave_get(&V, "lang", -1); if (lang < 0 || lang >= KLANGS) { int n = 0; SDL_Locale **l = SDL_GetPreferredLocales(&n); lang = 0; if (l && n) for (i = 0; i < KLANGS; i++) if (!strcmp(l[0]->language, KLANG_ID[i])) lang = i; SDL_free(l); } if (!(K = kstr_open(f, lang)) && !(K = kstr_open(f, lang = 0))) return fail("The game's texts are missing from the data.");
+  lang = (int)ksave_get(&V, "lang", -1); if (lang < 0 || lang >= KLANGS) { int n = 0; SDL_Locale **l = SDL_GetPreferredLocales(&n); lang = 0; if (l && n) for (i = 0; i < KLANGS; i++) if (!strcmp(l[0]->language, KLANG_ID[i])) lang = i; SDL_free(l); } 
+#ifdef KIMPORT
+  if (!f) { if (!importScreen(w, D, T, lang, own, ipa)) { SDL_Quit(); return 0; } if (!(f = kfiles_open(own))) return fail("The game data cannot be read."); }
+#else
+  (void)ipa;
+#endif
+  khud_open(&H, D, f); kfx_open(&X, D, f); if (!(K = kstr_open(f, lang)) && !(K = kstr_open(f, lang = 0))) return fail("The game's texts are missing from the data.");
   if (!test && SDL_InitSubSystem(SDL_INIT_AUDIO)) { SDL_AudioSpec sp; sp.format = SDL_AUDIO_F32; sp.channels = 2; sp.freq = 44100; au = SDL_CreateAudioStream(&sp, &sp); if (au && (SND = ksound_open(f, sndLock, au))) { SDL_AudioDeviceID dev; SDL_SetAudioStreamGetCallback(au, sndFeed, NULL); dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL); if (dev) SDL_BindAudioStream(dev, au); } }   /* no sound card: the game runs silent */
   mute = ksave_get(&V, "mute", 0) != 0; ksound_mute(SND, mute); memset(&P, 0, sizeof P); U = kui_open(D, T, f, SND, &V, K, res); kui_options(U, &P); H.ja = lang == 5; if (stage) { load = 1; kui_goto(U, KS_PLAY); } last = SDL_GetTicks();
   while (run) { SDL_Event e; int pw, ph, cmd; double dt, dens = SDL_GetWindowPixelDensity(w);

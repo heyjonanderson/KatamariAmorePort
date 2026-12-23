@@ -1,0 +1,5 @@
+// Writes native/kimport_js.h: ipa.js, imp_intro.js and imp/*.js as C strings for native/kimport.c. node tools/native_js.js
+const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+const files = ['ipa.js', 'imp_intro.js', ...fs.readdirSync(path.join(root, 'imp')).filter(f => /^imp_.*\.js$/.test(f)).sort().map(f => 'imp/' + f)];
+const lit = s => s.split('\n').map(l => { const e = Buffer.from(l + '\n', 'utf8'); let o = '"', hex = false; for (const b of e) { const c = String.fromCharCode(b); if (b === 10) { o += '\\n'; hex = false; } else if (b === 34 || b === 92) { o += '\\' + c; hex = false; } else if (b === 63) { o += '\\?'; hex = false; } else if (b < 32 || b > 126) { o += '\\' + b.toString(8).padStart(3, '0'); } else o += c; } return o + '"'; }).join('\n');
+fs.writeFileSync(path.join(root, 'native/kimport_js.h'), '/* made by tools/native_js.js: the importer of the web version, as it is */\nstatic const struct { const char *name, *src; } KJS[] = {\n' + files.map(f => '{ "' + f + '",\n' + lit(fs.readFileSync(path.join(root, f), 'utf8')) + ' }').join(',\n') + '\n};\n'); console.log(files.length + ' files');

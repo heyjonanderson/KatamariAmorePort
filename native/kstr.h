@@ -13,6 +13,7 @@ int  kstr_lang(const KStr *K);
 void kstr_pack(KStr *K, int pack);                                             /* packs 2 and 3 have their own version of many texts */
 const char *kstr_get(KStr *K, const char *group, int i);                       /* "" when there is none. A leading = skips the pack */
 int  kstr_count(KStr *K, const char *group);
+const char *kstr_text(int lang, const char *english);                          /* the same without an open KStr */
 const char *kstr_tr(const KStr *K, const char *english);
 void kstr_time(KStr *K, double seconds, char *out, size_t n);                  /* 3 minutes and 20 seconds */
 void kpages_add(KPages *P, KStr *K, const char *group, int from, int to, const KFill *v);   /* cleans the markers out and fills in goal, time, size. to -1: the whole group */

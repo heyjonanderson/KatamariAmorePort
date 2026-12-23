@@ -9,6 +9,8 @@ The native version (Windows, Linux, macOS, Android later), in C with SDL3 and Op
 - `kpac.c`: the rules of the Pac-Man stage, not joined yet. `rules/galaga_prog.c`: the same for Galaga, still with its test program around it.
 - Importer pieces, checked against the JavaScript with `check.js`, not joined yet: `kdat.c`, `kimg.c`, `kmdl.c`, `kpack.c`.
 
+Import: started without data, the program asks for the player's decrypted IPA and builds the pack itself in about 20 seconds (`kimport.c`). It runs the web version's own importer (`imp/`, put into `kimport_js.h` by `tools/native_js.js`) in QuickJS-ng (MIT), so pass `-DQUICKJS_DIR=<its source folder>` to cmake. `tests/native_import.js` compares the result with the web importer's.
+
 Build: `cmake -S native -B build -DCMAKE_PREFIX_PATH=<SDL3>`, then `cmake --build build`. Start: `katamari`, with `katamari.kpk` and `res` beside it. `katamari <pack or folder> S001 1` starts a run at once (mode 0 Story, 1 Time Attack, 2 Exact Size, 3 Eternal). `KSCRIPT` in `main.c` drives the menus for tests.
 
 Checks: `sim/check_sim.js` (the simulation, bit for bit), `../tests/native_shot.js` (the picture against the web version at the same frame, from the folder or with `PACK=`).
