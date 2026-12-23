@@ -6,7 +6,7 @@
 #include "kstr.h"
 #include "ktext.h"
 enum { KS_LOGO, KS_TITLE, KS_PACK, KS_STAGE, KS_MODE, KS_KING, KS_PLAY, KS_RESULT, KS_STORY, KS_EXTRA, KS_RECORDS, KS_ALBUM, KS_OPTIONS };
-enum { KC_NONE, KC_START, KC_RESTART, KC_LEAVE, KC_STOP, KC_QUIT, KC_LANG, KC_OPTIONS, KC_FULL };      /* what the host has to do: start P-less stage and mode, start again, leave the run, end an Exact Size or Eternal run, close the program, load the texts of the new language */
+enum { KC_NONE, KC_START, KC_RESTART, KC_LEAVE, KC_STOP, KC_QUIT, KC_LANG, KC_OPTIONS, KC_FULL, KC_REPORT };      /* what the host has to do: start P-less stage and mode, start again, leave the run, end an Exact Size or Eternal run, close the program, load the texts of the new language */
 enum { KA_NONE, KA_UP, KA_DOWN, KA_LEFT, KA_RIGHT, KA_OK, KA_BACK, KA_PAUSE };
 typedef struct KUi KUi;
 KUi *kui_open(KDraw *D, KText *T, KFiles *f, KSound *A, KSave *V, KStr *K, const char *resDir);
@@ -21,5 +21,6 @@ void kui_options(const KUi *U, KPlay *P);                                      /
 int  kui_covers(const KUi *U);                                                 /* 1 when the stage behind it is not visible */
 unsigned kui_picture(KDraw *D, const char *res, const char *name);             /* a picture from the folder res */
 int  kui_draw(KUi *U, KPlay *P, int w, int h, double dt);                      /* the whole screen, or what goes over a run. Returns a KC_ command */
+void kui_report(const KUi *U, const KPlay *P, char *out, size_t n);             /* the text of a bug report; for KC_REPORT, which puts it on the clipboard */
 void kui_choice(const KUi *U, int *stage, int *mode);                          /* for KC_START */
 #endif

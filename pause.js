@@ -10,7 +10,8 @@ const PM = (() => {
     ['Screen', [['pickleft', 'Last object at bottom left'], ['bkclock', 'Katamari Damacy clock', 'The hand turns once a minute'], ['modetext', 'Mode text', 'Under the size'], ['perfect', 'Easier Perfect', 'Exact Size within 1 percent'], ['sizeroll', 'Sizes in the Collection', 'How big to be to roll it up']]],
     ['Controls', [['kbsmooth', 'Smooth keyboard steering'], ['keeptouch', 'Always show touch buttons']]],
     ['Sound', [['sound', 'Sound'], ['quiet', 'Repeating object sounds', '', true]]],
-    ['Extras', [['gatepass', 'Open gateways', 'Space Colony'], ['pachud', 'Dots left', 'Pac-Man'], ['combo3', 'Combo for any three tricks', 'Kuma'], ['warpbtn', 'Warp button', 'To test Royal Warp']]],
+    ['Extras', [['gatepass', 'Open gateways', 'Space Colony'], ['pachud', 'Dots left', 'Pac-Man'], ['combo3', 'Combo for any three tricks', 'Kuma']]],
+    ['Debug', [['warpbtn', 'Warp button', 'To test Royal Warp']].concat(window.KNOGAME ? [] : [['viewer', 'Viewer', 'Every model and stage, in a new tab']])],
   ];
   const HELP = ['WASD / arrows: roll and steer', 'Shift or Space: dash (tap it a few times, or hold)', 'Q or E (or the orange button): U-turn', 'R: restart', 'Esc or P: pause', 'Touch: drag on the left side to steer', 'Gamepad: the two sticks are the two sides of the ball, flick both up and down to dash, press both sticks in to turn around, Start pauses'];
   const DIFF = [['amore', 'Amore', 'The original with small fixes and comforts'], ['classic', 'Classic', 'Plays like the original'], ['easy', 'Easy', 'An extra minute, endless dash, and nothing falls off'], ['custom', 'Custom', 'Your own mix']];
@@ -38,6 +39,7 @@ const PM = (() => {
   }
   function row([k, name, hint, inv]) {
     const b = el('button', 'pmRow'), t = el('span', 'pmName', tr(name)); b.id = 'pO_' + k; b.append(t); if (hint) t.append(el('small', '', tr(hint)));
+    if (k === 'viewer') { b.append(el('span', 'pmVal', tr('Open'))); b.onclick = () => { click(); window.open('viewer.html', '_blank'); }; return b; }
     if (k === 'light' || k === 'tex') b.append(el('span', 'pmVal', tr(k === 'light' ? LIGHTS[SET.light][0] : FILTERS[SET.filter])));
     else { const on = k === 'sound' ? !KSnd.isMuted() : !!OPT[k] !== !!inv; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); b.append(ring()); }
     b.onclick = () => { if (k === 'light') SET.light = (SET.light + 1) % LIGHTS.length; else if (k === 'tex') SET.filter = (SET.filter + 1) % FILTERS.length; else if (k === 'sound') KSnd.setMuted(!KSnd.isMuted()); else OPT[k] = !OPT[k]; click(); changed(); keep(); draw(true); };

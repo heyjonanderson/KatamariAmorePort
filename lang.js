@@ -74,6 +74,11 @@
     'This browser is too old for the import. Please update it.': ['Ce navigateur est trop ancien pour l’importation. Mettez-le à jour.', 'Dieser Browser ist zu alt für den Import. Bitte aktualisiere ihn.', 'Questo browser è troppo vecchio per l’importazione. Aggiornalo.', 'Este navegador es demasiado antiguo para la importación. Actualízalo.', 'このブラウザは古すぎて取り込みができません。更新してください。'],
     'The import stopped. Please try again.': ['L’importation s’est arrêtée. Réessayez.', 'Der Import wurde abgebrochen. Bitte versuch es noch einmal.', 'L’importazione si è interrotta. Riprova.', 'La importación se ha detenido. Inténtalo otra vez.', '取り込みが止まりました。もう一度試してください。'],
     // the pause menu (pause.js, A251)
+    'Language': ['Langue', 'Sprache', 'Lingua', 'Idioma', '言語'],
+    'Debug': ['Débogage', 'Debug', 'Debug', 'Depuración', 'デバッグ'],
+    'Viewer': ['Visionneuse', 'Viewer', 'Visualizzatore', 'Visor', 'ビューア'],
+    'Every model and stage, in a new tab': ['Tous les modèles et niveaux, nouvel onglet', 'Alle Modelle und Levels, neuer Tab', 'Tutti i modelli e livelli, nuova scheda', 'Todos los modelos y niveles, pestaña nueva', 'すべてのモデルとステージ（新しいタブ）'],
+    'Open': ['Ouvrir', 'Öffnen', 'Apri', 'Abrir', '開く'],
     'Port options': ['Options du portage', 'Port-Optionen', 'Opzioni del port', 'Opciones del port', '移植版の設定'],
     'Report a bug': ['Signaler un bug', 'Fehler melden', 'Segnala un bug', 'Informar de un error', '不具合を報告'],
     'Back to stage select': ['Retour au choix du niveau', 'Zurück zur Levelauswahl', 'Torna alla scelta livello', 'Volver a elegir nivel', 'ステージ選択にもどる'],

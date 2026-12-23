@@ -61,7 +61,7 @@ static void script(Inst *I, double now)
         double op = r[0], si = r[1], pg = r[2], a0 = r[3], a1 = r[4];
         double x = r[5], y = r[6], p0 = r[7], p1 = r[8];
         double cr = r[9], cg = r[10], cb = r[11], layer = r[12], f6 = r[13];
-        Sprite *s = &I->S[(int)si];
+        Sprite *s = &I->S[si < 0 ? 0 : (int)si];   /* -1: a row without a picture */
         if (op == 5.0) {
             if (R->s == 1) { if (now >= a1) { hide(s); R->s = 2; } }
             else if (R->s == 0 && a0 <= now) { s->layer = layer; s->a = 1.0; s->x = x; s->y = y; show(s); R->s = 1; }
