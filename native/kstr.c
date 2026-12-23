@@ -1,0 +1,33 @@
+#define KJSON_LIB
+#include "kjson.c"
+#include "kstr.h"
+#include "klang.h"
+#include <math.h>
+const char *const KLANG_ID[KLANGS] = { "en", "fr", "de", "it", "es", "ja" }, *const KLANG_NAME[KLANGS] = { "English", "Français", "Deutsch", "Italiano", "Español", "日本語" };
+struct KStr { Node *root, *names, *strings; int lang, pack; };
+KStr *kstr_open(KFiles *f, int lang) {
+  char n[40]; size_t len, i; unsigned char *b; Parser ps; KStr *K; snprintf(n, sizeof n, "data/strings_%s.json", KLANG_ID[lang]); if (!(b = kfiles_read(f, n, &len))) return NULL; K = calloc(1, sizeof *K); if (!K) { free(b); return NULL; } ps.p = (const char *)b; ps.end = ps.p + len; ps.depth = 0; K->root = parse_value(&ps); free(b); K->lang = lang; K->pack = 1;
+  if (K->root->type == N_OBJ) for (i = 0; i < K->root->u.obj.n; i++) { if (!strcmp(K->root->u.obj.kv[i].k, "names")) K->names = K->root->u.obj.kv[i].val; if (!strcmp(K->root->u.obj.kv[i].k, "strings")) K->strings = K->root->u.obj.kv[i].val; }
+  if (!K->names || !K->strings || K->names->type != N_ARR || K->strings->type != N_ARR) { kstr_close(K); return NULL; } return K;
+}
+void kstr_close(KStr *K) { if (K) { free_node(K->root); free(K); } }
+int kstr_lang(const KStr *K) { return K->lang; }
+void kstr_pack(KStr *K, int p) { K->pack = p; }
+static int start(const Node *e) { return e->type == N_ARR && e->u.arr.n > 1 && e->u.arr.v[1]->type == N_NUM ? (int)e->u.arr.v[1]->u.num : 0; }
+static int findName(const KStr *K, const char *n) { size_t i, l = strlen(n); for (i = 0; i < K->names->u.arr.n; i++) { const Node *e = K->names->u.arr.v[i]; if (e->type == N_ARR && e->u.arr.n && e->u.arr.v[0]->type == N_STR && !strncmp(e->u.arr.v[0]->u.str.s, n, l)) return (int)i; } return -1; }
+static int range(KStr *K, const char *g, int *a) { char n[48]; int i = -1, b; if (*g == '=') g++; else if (K->pack > 1) { snprintf(n, sizeof n, "%s%d", g, K->pack); i = findName(K, n); } if (i < 0) i = findName(K, g); if (i < 0) return 0; *a = start(K->names->u.arr.v[i]); b = i + 1 < (int)K->names->u.arr.n ? start(K->names->u.arr.v[i+1]) : (int)K->strings->u.arr.n; return b > *a ? b - *a : 0; }
+int kstr_count(KStr *K, const char *g) { int a; return range(K, g, &a); }
+const char *kstr_get(KStr *K, const char *g, int i) { int a, n = range(K, g, &a); const Node *s; if (i < 0 || i >= n || a + i >= (int)K->strings->u.arr.n) return ""; s = K->strings->u.arr.v[a + i]; return s->type == N_STR ? s->u.str.s : ""; }
+const char *kstr_tr(const KStr *K, const char *e) { size_t i; if (K->lang) for (i = 0; i < sizeof KLANG / sizeof *KLANG; i++) if (!strcmp(KLANG[i][0], e)) return KLANG[i][K->lang]; return e; }
+void kstr_time(KStr *K, double sec, char *o, size_t n) { int t = (int)floor(sec + 1e-6), m = t / 60, s = t % 60; char a[24] = "", b[24] = ""; if (m) snprintf(a, sizeof a, "%d", m); if (s || !m) snprintf(b, sizeof b, "%d", s); snprintf(o, n, "%s%s%s%s%s", a, m ? kstr_get(K, "TIME_MIN", 0) : "", m && s ? kstr_get(K, "TIME_AND", 0) : "", b, s || !m ? kstr_get(K, "TIME_SEC", 0) : ""); }
+/* & waits for a tap, $ ends the block, F1 marks a big number, # surrounds a coloured word: none of them is shown */
+static char *clean(const char *s, const KFill *v, int *big, int latin) {
+  size_t cap = strlen(s) + 1, n = 0, l; char *o, *e; const char *in[3] = { "[GOAL]", "[TIME]", "[SIZE]" }, *to[3]; int i; to[0] = v && v->goal ? v->goal : ""; to[1] = v && v->time ? v->time : ""; to[2] = v && v->size ? v->size : ""; for (i = 0; i < 3; i++) cap += 4 * strlen(to[i]); o = malloc(cap + 16); *big = 0; if (!o) return NULL;
+#define NL() do { if (n && o[n-1] == '\n') n--; } while (0)
+  while (*s && n < cap) { int hit = 0; if (*s == '&') { NL(); s++; if (*s == '\n') s++; if (*s == '$') s++; continue; } if (*s == '$') { NL(); s++; continue; } if (*s == '#') { s++; continue; } if (*s == 'F' && s[1] == '1' && (!n || o[n-1] == '\n')) { *big = 1; s += 2; if (*s == '\n') s++; continue; }
+    if (!strncmp(s, "\xe3\x80\x80", 3)) { o[n++] = ' '; s += 3; continue; } if (latin && !strncmp(s, "\xe2\x80\xa6", 3)) { memcpy(o + n, "...", 3); n += 3; s += 3; continue; }   /* this font has its dots in the middle of the line, the Japanese way */
+    for (i = 0; i < 3; i++) if (!strncmp(s, in[i], 6)) { l = strlen(to[i]); if (n + l < cap) { memcpy(o + n, to[i], l); n += l; } s += 6; hit = 1; break; } if (!hit) o[n++] = *s++; }
+  while (n && (o[n-1] == ' ' || o[n-1] == '\n')) n--; o[n] = 0; for (e = o; *e == ' ' || *e == '\n'; e++) ; memmove(o, e, strlen(e) + 1); return o;
+}
+void kpages_add(KPages *P, KStr *K, const char *g, int from, int to, const KFill *v) { int i, n = kstr_count(K, g); if (to < 0 || to > n) to = n; for (i = from; i < to && P->n < 24; i++) { int big; char *s = clean(kstr_get(K, g, i), v, &big, K->lang != 5); if (!s) continue; if (!*s) { free(s); continue; } P->text[P->n] = s; P->big[P->n++] = big; } }
+void kpages_clear(KPages *P) { int i; for (i = 0; i < P->n; i++) free(P->text[i]); memset(P, 0, sizeof *P); }

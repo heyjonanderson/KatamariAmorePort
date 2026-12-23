@@ -9,6 +9,7 @@
     'Restart': ['Recommencer', 'Neu starten', 'Ricomincia', 'Reiniciar', 'さいしょから'],
     'Retry': ['Réessayer', 'Nochmal', 'Riprova', 'Reintentar', 'もう1回'],
     'Play again': ['Rejouer', 'Nochmal spielen', 'Gioca ancora', 'Jugar otra vez', 'もう1回'],
+    'Stage select': ['Choix du niveau', 'Levelauswahl', 'Scelta livello', 'Elegir nivel', 'ステージ選択'],
     'Menu': ['Menu', 'Menü', 'Menu', 'Menú', 'メニュー'],
     'Stop with this size': ['S’arrêter à cette taille', 'Mit dieser Größe aufhören', 'Fermati a questa dimensione', 'Parar con este tamaño', 'この大きさで終わる'],
     'Stop rolling': ['Arrêter de rouler', 'Aufhören zu rollen', 'Smetti di rotolare', 'Dejar de rodar', '転がすのをやめる'],
