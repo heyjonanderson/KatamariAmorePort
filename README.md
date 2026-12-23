@@ -1,8 +1,6 @@
 # Katamari Re-Amore
 
-A fan port of Katamari Amore (iOS, 2011) that runs in any modern browser, on phones, tablets, and computers. The repo keeps its working name, KatamariAmorePort, until the public release.
-
-A browser port of the iOS game Katamari Amore (v1.3.2), in WebGL and plain JavaScript with no build step. Game data comes from the app's own files and the physics numbers are read from its binary. Work in progress, with six stages playable.
+A fan port of the iOS game Katamari Amore (v1.3.2) that runs in any modern browser, on phones, tablets, and computers. WebGL and plain JavaScript, no build step. All 18 stages and the three extra stages are playable. The physics numbers and rules are read from the app's own files and code. The repo keeps its working name, KatamariAmorePort, until the public release.
 
 - Play: https://heyjonanderson.github.io/KatamariAmorePort/
 - Repo: https://github.com/heyjonanderson/KatamariAmorePort
