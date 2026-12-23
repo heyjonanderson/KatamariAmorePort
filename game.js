@@ -318,8 +318,10 @@ const GALCAM_EYE = [0, -100, -200], GALCAM_EYE2 = [0, 100, -200];   // GALCAM_EY
 let prevR = null, ballR = null;   // the ball's rotation before the last step, and the one to draw now
 // The ball turns about 19 degrees a step at normal speed. Drawn as it is, it spins in 30 jumps a second on any screen, so the picture gets the last step's turn only as far as alpha says (A245)
 function spinAt(alpha) {
-  const R = S.R, P = prevR; if (!P || alpha >= 1) return R; const D = KSim.mmul(R, [P[0], P[3], P[6], P[1], P[4], P[7], P[2], P[5], P[8]]), x = D[7] - D[5], y = D[2] - D[6], z = D[3] - D[1], n = Math.hypot(x, y, z), th = Math.atan2(n, D[0] + D[4] + D[8] - 1); if (n < 1e-7) return R;
-  const a = -(1 - alpha) * th, c = Math.cos(a), s = Math.sin(a), t = 1 - c, X = x / n, Y = y / n, Z = z / n; return KSim.mmul([t * X * X + c, t * X * Y - s * Z, t * X * Z + s * Y, t * X * Y + s * Z, t * Y * Y + c, t * Y * Z - s * X, t * X * Z - s * Y, t * Y * Z + s * X, t * Z * Z + c], R);
+  const R = S.R, P = prevR; if (!P || alpha >= 1) return R; const D = KSim.mmul(R, [P[0], P[3], P[6], P[1], P[4], P[7], P[2], P[5], P[8]]), x = D[7] - D[5], y = D[2] - D[6], z = D[3] - D[1], n = Math.hypot(x, y, z), th = Math.atan2(n, D[0] + D[4] + D[8] - 1); return n < 1e-7 ? R : turned(R, [x / n, y / n, z / n], -(1 - alpha) * th);
+}
+function turned(R, ax, a) {   // R turned by the angle a about the world axis ax
+  const c = Math.cos(a), s = Math.sin(a), t = 1 - c, X = ax[0], Y = ax[1], Z = ax[2]; return KSim.mmul([t * X * X + c, t * X * Y - s * Z, t * X * Z + s * Y, t * X * Y + s * Z, t * Y * Y + c, t * Y * Z - s * X, t * X * Z - s * Y, t * Y * Z + s * X, t * Z * Z + c], R);
 }
 function camMark() { prevR = S.R.slice ? S.R.slice() : Array.from(S.R); cam.pv = { hop: cam.hop || 0, back: cam.back, up: cam.up, ahead: cam.ahead, lookUp: cam.lookUp }; }
 function camInit() {   // gYm_CameraInit: the row for the current size, no transition
@@ -400,7 +402,7 @@ function draw(alpha) {
   bindGroup(og);
   for (const o of S.objs) { if ((o.state !== 'map' && o.state !== 'fly') || o.stopped) continue; const an = S.info[o.n].anim; let m = og.mods[an ? an.frames[Math.floor((o.aph || 0) + alpha * an.speed) % an.frames.length] : o.model] || og.mods[o.model]; if (!m) continue;   // flip-book monos (A59)
     let sc = o.sc !== undefined ? o.sc : 1; if (o.born !== undefined) { const d = Math.hypot(o.pos[0] - pos[0], o.pos[2] - pos[2]); const k = (S.frame + alpha - o.born - Math.min(d / 40, 24)) / 10; if (k <= 0) continue; if (k < 1) { const c = 1.70158, x = k - 1; sc = 1 + (c + 1) * x * x * x + c * x * x; } }   // grow in over ~0.35 s, nearer ones first
-    drawModel(og, m, M.fromR3(o.rot, o.ppos ? [0,1,2].map(q => o.ppos[q] + (o.pos[q] - o.ppos[q]) * alpha) : o.pos, sc)); }
+    drawModel(og, m, M.fromR3(o.state === 'fly' && o.spin && o.ppos ? turned(o.rot, o.spin.ax, -(1 - alpha) * o.spin.w) : o.rot, o.ppos ? [0,1,2].map(q => o.ppos[q] + (o.pos[q] - o.ppos[q]) * alpha) : o.pos, sc)); }
   // water ripples (A139): the engine draws the GiFx02 quad (100 cm, flat) at the water point with depth test GL_ALWAYS (FUN_00034d58). Lighting state, blend mode and draw order are my guesses: unlit, normal alpha blend, before the ball
   if (S.ripples && S.ripples.length) {
     if (!ripQ) ripQ = makeRippleQuad();
