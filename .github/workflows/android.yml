@@ -29,3 +29,29 @@ jobs:
         with:
           name: katamari-re-amore-android
           path: native/android/app/build/outputs/apk/debug/app-debug.apk
+  start:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: native
+      - uses: actions/download-artifact@v4
+        with:
+          name: katamari-re-amore-android
+      - name: Start it on an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          bash native/android/smoke.sh out app-debug.apk
+      - name: The import screen can be read
+        if: always()
+        run: |
+          sudo apt-get -qq install -y tesseract-ocr > /dev/null
+          for f in out/*.png; do echo "== $f"; tesseract "$f" - --psm 11 2>/dev/null | grep -v '^\s*$'; done
+          for n in 1_import 3_back 4_again; do tesseract out/$n.png - --psm 11 2>/dev/null | grep -qi "decrypted" || { echo "$n: the import text is not there"; exit 1; }; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-pictures
+          path: out
