@@ -77,10 +77,10 @@ function stageScreen() {
   KSnd.bgm('KD_BGM_01'); show('sStage'); KT.setPack(pack); $('stHdr').textContent = KT.group('PACK_STAGE')[0]; $('stInfo').textContent = '';
   const names = KT.group('STAGE_NAME'), box = $('stTiles'); box.innerHTML = '';
   STAGES().forEach((st, i) => {
-    const col = i % 3, row = Math.floor(i / 3), x = 22 + col * 156, y = 44 + row * 118, ax = (i % 2) * 202, ay = [1, 135, 269][Math.floor(i / 2)];   // thumbnails sit 2 across, 3 down in ModSTAG1 (A39; packs 2 and 3 checked against the images, same layout)
+    const col = i % 3, row = Math.floor(i / 3), x = 22 + col * 156, y = 40 + row * 112, ax = (i % 2) * 202, ay = [1, 135, 269][Math.floor(i / 2)];   // thumbnails sit 2 across, 3 down in ModSTAG1 (A39; packs 2 and 3 checked against the images, same layout)
     const locked = i > 0 && i < PLAYABLE && !stageOpen(i);   // in each pack only stage 1 starts open; the next one opens when Story is cleared on the one before (testers 2026-12-05, from the original)
     const t = document.createElement('div'); t.className = 'tile' + (i >= PLAYABLE || locked ? ' off' : ''); t.style.left = x + 'px'; t.style.top = y + 'px'; t.style.backgroundImage = `url(ui/MODE/ModSTAG${pack}.png)`; t.style.backgroundPosition = `${-ax * 308 / 512 - 1}px ${-ay * 308 / 512 - 1}px`;
-    const l = document.createElement('div'); l.className = 'tlab'; l.style.left = (x - 3) + 'px'; l.style.top = (y + 88) + 'px'; l.textContent = names[i] || st;
+    const l = document.createElement('div'); l.className = 'tlab'; l.style.left = (x - 3) + 'px'; l.style.top = (y + 85) + 'px'; l.textContent = names[i] || st;
     box.appendChild(t); box.appendChild(l);
     { let r = {}; try { r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[st] || {}; } catch (e) {}
       const txt = true ? (r.story ? KLang.tr('best') + ' ' + Math.floor(r.story / 60) + ':' + String(Math.floor(r.story % 60)).padStart(2, '0') : '') : mode === 'exact' ? (r.exactMm !== undefined ? 'best: off by ' + KT.fmtSize(r.exactMm / 10) : '') : (r[mode] ? 'best ' + (r[mode] >= 100 ? (r[mode] / 100).toFixed(2) + ' m' : r[mode].toFixed(1) + ' cm') : '');

@@ -11,14 +11,14 @@ const { chromium } = require('playwright');
   const game = async (q, gp) => { const p = await open('game.html?nodemo=1&' + q, gp); await p.waitForFunction(() => typeof S !== 'undefined' && S && S.frame > 5, null, { timeout: 60000 }); return p; };
   let p = await game('stage=S001&mode=exact&testwarp=1');
   ok('time is whole seconds, counted down to', await p.evaluate(() => [KText.fmtTime(419.7), KText.fmtTime(216.9)].join(' | ')) .then(s => /6\D+59/.test(s) && /3\D+36/.test(s)));
-  await p.click('#bStop'); ok('Are you sure card', await p.evaluate(() => $('sure').style.display === 'flex' && $('pause').style.display === 'none' && paused), await p.evaluate(() => $('sure').innerText));
-  await p.click('#sureNo'); ok('No goes back to the game', await p.evaluate(() => $('sure').style.display === 'none' && !paused && !S.won));
-  await p.click('#bStop'); await p.click('#sureYes'); ok('Yes ends the run', await p.evaluate(() => S.won === true && $('sure').style.display === 'none'));
+  await p.click('#bStop'); ok('Are you sure card', await p.evaluate(() => !!$('sureYes') && !$('pResume') && paused), await p.evaluate(() => $('pause').innerText));
+  await p.click('#sureNo'); ok('No goes back to the game', await p.evaluate(() => !$('sureYes') && !paused && !S.won));
+  await p.click('#bStop'); await p.click('#sureYes'); ok('Yes ends the run', await p.evaluate(() => S.won === true && !$('sureYes')));
   await p.close();
   p = await game('stage=S001&mode=story&testwarp=1'); const rec = await p.evaluate(() => !!S.recover); await p.click('#bWarp'); await p.waitForTimeout(400);
   ok('warp button starts the Royal Warp', rec && await p.evaluate(() => !!warp)); 
-  { const q = await game('stage=S002&mode=story'); ok('no warp button by default', await q.evaluate(() => !$('bWarp'))); await q.evaluate(() => { OPT.royalwarp = 1; setPause(true); }); await q.click('#pOWarpBtn'); ok('switch label', /: on$/.test(await q.evaluate(() => $('pOWarpBtn').textContent))); await q.click('#pResume'); await q.click('#bWarp'); await q.waitForTimeout(400); ok('switch shows a button that warps', await q.evaluate(() => !!warp)); await q.reload(); await q.waitForFunction(() => typeof S !== 'undefined' && S && S.frame > 5, null, { timeout: 60000 }); ok('button is still there after a reload', await q.evaluate(() => !!$('bWarp') && $('bWarp').style.display === 'block')); await q.close(); }
-  await p.click('#bPause'); ok('Catch size button hidden', await p.evaluate(() => getComputedStyle($('pCatch')).display === 'none')); await p.close();
+  { const q = await game('stage=S002&mode=story'); ok('no warp button by default', await q.evaluate(() => !$('bWarp'))); await q.evaluate(() => { OPT.royalwarp = 1; setPause(true); PM.page('Extras'); }); await q.click('#pO_warpbtn'); ok('switch label', await q.evaluate(() => $('pO_warpbtn').getAttribute('aria-checked') === 'true')); await q.click('#pTab'); await q.click('#bWarp'); await q.waitForTimeout(400); ok('switch shows a button that warps', await q.evaluate(() => !!warp)); await q.reload(); await q.waitForFunction(() => typeof S !== 'undefined' && S && S.frame > 5, null, { timeout: 60000 }); ok('button is still there after a reload', await q.evaluate(() => !!$('bWarp') && $('bWarp').style.display === 'block')); await q.close(); }
+  await p.click('#bPause'); ok('no Catch size button', await p.evaluate(() => !$('pCatch'))); await p.close();
   const run = async axes => { const g = await game('stage=S001&mode=timeattack', true); await g.waitForTimeout(300); await g.evaluate(a => { __gp.axes = a.slice(); }, axes); await g.waitForTimeout(1500); const r = await g.evaluate(() => ({ spd: S.speed, P: readInput().P })); await g.close(); return r; };
   const full = await run([0, -1, 0, -1]), off = await run([0.3, -0.86, 0.26, -0.88]);
   ok('a slightly slanted push goes as fast as a straight one', off.spd > full.spd * 0.95, { full: full.spd, off: off.spd, P: off.P });

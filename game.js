@@ -245,9 +245,8 @@ function readInput() {
   return { L: t.L, R: t.R, dash, flip, P: fwd ? 1 : undefined };
 }
 const KBGAME = /^(Arrow|Key[WASDQE]|Shift|Space)/;
-window.addEventListener('keydown', e => { if (KBGAME.test(e.code)) { lastKb = performance.now(); if (document.body) document.body.classList.add('noscreen'); } keys[e.code] = true; if (e.code === 'KeyR') restartUI(); if (e.code === 'Escape' || e.code === 'KeyP') setPause(!paused); if (e.code === 'KeyM') { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+window.addEventListener('keydown', e => { if (KBGAME.test(e.code)) { lastKb = performance.now(); if (document.body) document.body.classList.add('noscreen'); } keys[e.code] = true; if (e.code === 'KeyR') restartUI(); if (e.code === 'KeyP') setPause(!paused); if (e.code === 'Escape') { if (paused) PM.leave(); else setPause(true); } if (e.code === 'KeyM') { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
-const bSnd = document.getElementById('bSnd'); const syncSnd = () => { bSnd.textContent = tr(KSnd.isMuted() ? 'Sound off' : 'Sound on'); }; bSnd.onclick = () => { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); }; syncSnd();
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const PAD_R = 70;   // the old stick modes (?ctl=stick, ?ctl=tank and the keyboard HUD)
 const padR = () => Math.max(40, 32 * window.innerWidth / 480);   // the engine's full push is 32 points on a 480 point wide screen (A121); scaled with the screen width, never under 40 px
@@ -259,7 +258,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => { const p = pads.S; if (p && p.id === e.pointerId) { p.x = e.clientX; p.y = e.clientY; } });
 const endPad = e => { if (pads.S && pads.S.id === e.pointerId) pads.S = null; };
 canvas.addEventListener('pointerup', endPad); canvas.addEventListener('pointercancel', endPad);
-$('bRestart').onclick = restartUI; $('bAgain').onclick = restartUI;
+$('bAgain').onclick = restartUI;
 $('bTurn').addEventListener('pointerdown', e => { touchFlip = true; lastKb = performance.now(); e.stopPropagation(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bTurn').addEventListener(ev, () => { touchFlip = false; });
 if (OFF('btn')) { $('bDash').style.opacity = '0.02'; $('bDash').style.transition = 'none'; }
 $('bDash').addEventListener('pointerdown', e => { touchDash = true; lastKb = performance.now(); e.stopPropagation(); }); $('bDash').addEventListener('pointerup', () => { touchDash = false; }); $('bDash').addEventListener('pointercancel', () => { touchDash = false; });
@@ -480,15 +479,16 @@ function glyph(ch) {
   if (ch >= '0' && ch <= '9') { const d = +ch; return { x: (d % 5) * 44, y: d < 5 ? 0 : 56, w: 44, h: 56 }; }
   if (ch === 'c') return { x: 160, y: 152, w: 32, h: 40 }; if (ch === 'm') return { x: 192, y: 152, w: 32, h: 40 }; return null;
 }
-function drawNum(str, x, y, hgt, sheet) {   // draws with the big digits, c/m scaled to match; returns width
-  const img = UI[sheet]; if (!img) return 0; let cx = x;
+// The size numbers with the original's spacing, in units of the sheet (a digit is 49 high). Digits advance by their cell; the letters sit close together, measured on the South American Ruins and Big City videos (A251)
+const NUMX = [[4, 39], [20, 39], [4, 39], [4, 39], [4, 39], [3, 39], [4, 39], [4, 39], [4, 39], [4, 39]];
+function drawNum(str, x, y, hgt, sheet) {   // returns the width
+  const img = UI[sheet]; if (!img) return 0; const k = hgt / 49; let pen = 0, last = '';
   for (const ch of str) {
-    if (ch === '.') { hx.fillStyle = sheet === 'NUMO' ? '#ff7a2a' : '#fff'; const d = hgt * 0.12; hx.fillRect(cx + d * 0.3, y + hgt - d * 1.4, d, d); cx += d * 1.6; continue; }
-    const g = glyph(ch); if (!g) continue; const sc = hgt / 56, dw = (ch === 'c' || ch === 'm') ? g.w * sc * 0.9 : g.w * sc * 0.62, dh = (ch === 'c' || ch === 'm') ? g.h * sc * 0.9 : hgt;
-    const gx = (ch === 'c' || ch === 'm') ? g.x : g.x + 4, gw = (ch === 'c' || ch === 'm') ? g.w : g.w - 8;
-    hx.drawImage(img, gx, g.y, gw, g.h, cx, (ch === 'c' || ch === 'm') ? y + hgt - dh : y, dw, dh); cx += dw + hgt * 0.03;
+    if (ch === 'c' || ch === 'm') { const w = ch === 'c' ? 12 : 20; pen += last === 'c' ? 5.5 : last === 'm' ? 4.5 : ch === 'c' ? 4 : 1.5; hx.drawImage(img, ch === 'c' ? 168 : 196, 172, w, 16, x + pen * k, y + 33 * k, w * k, 16 * k); pen += w; }
+    else if (ch >= '0' && ch <= '9') { const d = +ch, [a, b] = NUMX[d]; if (last === 'c' || last === 'm') pen += 1; hx.drawImage(img, (d % 5) * 44 + a, d < 5 ? 4 : 60, b - a + 1, 49, x + (pen + a) * k, y, (b - a + 1) * k, hgt); pen += 44; }
+    last = ch;
   }
-  return cx - x;
+  return pen * k;
 }
 function fmtDiamHud(cm) {   // as the original shows it: 6cm4mm, 1m24cm1mm
   const t = Math.floor(Math.fround(Math.fround(cm) * 10) + 1e-6), m = Math.floor(t / 1000), c = Math.floor((t % 1000) / 10), mm = t % 10;
@@ -567,7 +567,7 @@ function drawHud0(dpr) {
   // size number
   const nh = gs * 0.26; if (MODE !== 'exact') { hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 4; drawNum(MODE === 'extra' && EXG === 1 && OPT.pachud ? String(pacRemain()) : fmtDiamHud(S.diam), 10, gs * 0.64, nh, 'NUMW'); hx.restore(); }   // Exact Size: the size is the puzzle, so it is not shown (tester)
   // goal marker text
-  hx.fillStyle = '#fff'; hx.font = '12px system-ui, sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText((MODE === 'extra' ? exHud() : S.targetLabel ? 'catch: ' + S.targetLabel + ' (' + fmtDiam(S.goal) + ')' : MODE === 'exact' ? 'make it ' + fmtDiam(S.goal) : MODE === 'timeattack' || MODE === 'eternal' ? (OPT.modetext ? modeTxt() : '') : 'goal ' + fmtDiam(S.goal)) + (OPT.modetext && MODE === 'story' && !S.picked ? '' : '   ' + S.picked + ' picked'), 10, gs * 0.64 + nh + 18); hx.shadowBlur = 0;
+  const gf = Math.round(gs * 0.078); hx.fillStyle = '#fff'; hx.font = `${gf}px KRound, "Arial Rounded MT Bold", system-ui, sans-serif`; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText(MODE === 'extra' ? exHud() : !OPT.modetext ? '' : MODE === 'exact' || MODE === 'story' ? tr('Goal') + ': ' + (MODE === 'story' && S.targetLabel ? S.targetLabel : fmtDiam(S.goal)) : modeTxt(), 12, gs * 0.64 + (MODE === 'exact' ? gf : nh + gf * 1.25)); hx.shadowBlur = 0;
   // timer, as in the original (A199: the white digit is the minutes left rounded up, 03 for the first minute of a 3 minute stage, read from the Pac-Man and John's Room Time Attack videos): minutes left in white beside a clock whose needle sweeps once a minute. The last minute turns red and counts seconds (A70)
   const inf = !isFinite(S.timeLimit), el = tFrame() / KSim.FPS, left = inf ? el : Math.max(0, S.timeLimit - el), ts = Math.max(64, Math.min(96, Math.min(W, H) * 0.16)), tx = W - ts - 12, ty = 12;
   const lastMin = !inf && left <= 60, face = lastMin ? UI.TIMERH : UI.TIMER;
@@ -820,6 +820,7 @@ function frame(now) {
   if (!G.ready) return;
   const dt = Math.min((now - last) / 1000, 0.25); last = now; last_dt = dt;
   if (paused || talk) { acc = 0; return; }
+  helpStep(dt);
   acc += dt; const stepDt = 1 / KSim.FPS;
   const inp = MODE === 'extra' && EXG === 3 && GAL ? galRead() : readInput();
   let n = 0;
@@ -883,60 +884,26 @@ function frame(now) {
 
 // ---- pause menu and tester report ----
 // The catch rule is the one open question that changes the stage 1 feel (A48), so testers can flip it here. It reloads the page with ?catch=goal or without it.
-function setPause(on) {
-  if (S && (S.won || lost)) on = false;
-  paused = on; $('sure').style.display = 'none'; $('pCatch').style.display = qs.has('catch') ? '' : 'none'; $('pStop').style.display = MODE === 'exact' ? 'block' : 'none'; $('pQuit').style.display = MODE === 'eternal' ? 'block' : 'none'; resetConfirms(); $('pause').style.display = on ? 'flex' : 'none'; $('pText').style.display = 'none'; $('pNote').textContent = '';
-  if (on) { syncOpts(); const cm = qs.get('catch') === 'f0'; $('pCatch').textContent = 'Catch size: ' + (cm ? 'old guess (first monolist float)' : 'from the engine formula (default)') + ' (tap to switch)'; }
-}
 function reportText() {
   const now = performance.now(); const fps = Math.round(1000 / Math.max(1, last_dt * 1000));
   return ['Katamari Re-Amore report', 'url: ' + location.href, 'stage: ' + STAGE + '  mode: ' + MODE + '  catch: ' + (qs.get('catch') || 'default'),
     'time: ' + (S.frame / KSim.FPS).toFixed(1) + ' s of ' + (S.timeLimit === Infinity ? 'no limit' : S.timeLimit) + '  diameter: ' + fmtDiam(S.diam) + '  goal: ' + fmtDiam(S.goal),
     'picked: ' + S.picked + '  layer: ' + S.layer + '  pos: ' + S.pos.map(v => v.toFixed(1)).join(', ') + '  target: ' + (S.targetLabel || 'none'),
-    'fps ~' + fps + '  window: ' + innerWidth + 'x' + innerHeight + '  touch: ' + ('ontouchstart' in window), 'ua: ' + navigator.userAgent, '', 'what happened: '].join('\n');
+    'fps ~' + fps + '  window: ' + innerWidth + 'x' + innerHeight + '  touch: ' + ('ontouchstart' in window), 'ua: ' + navigator.userAgent].join('\n');
 }
 $('bStop').style.display = MODE === 'exact' || MODE === 'eternal' ? 'block' : 'none'; $('bStop').textContent = tr(MODE === 'exact' ? 'Stop with this size' : 'Stop rolling');   // a visible way to end Exact Size and Eternal, under the size gauge (tester); it asks the same question as the pause menu (A93)
 // the on screen Stop button asks on its own card (tester 2026-12-20). The wording is mine
 const YESNO = { en: ['Are you sure?', 'Yes', 'No'], fr: ['Êtes-vous sûr ?', 'Oui', 'Non'], de: ['Bist du sicher?', 'Ja', 'Nein'], it: ['Sei sicuro?', 'Sì', 'No'], es: ['¿Seguro?', 'Sí', 'No'], ja: ['よろしいですか？', 'はい', 'いいえ'] };
-$('bStop').onclick = () => {
-  if (!S || S.won || lost) return;
-  const go = CONFIRMS[MODE === 'exact' ? 2 : 3][3], w = (window.KKo && KText.lang === 'ko' ? KKo.yesno : YESNO[(window.KText && KText.lang) || 'en']) || YESNO.en;
-  setPause(true); $('pause').style.display = 'none'; [$('sureQ').textContent, $('sureYes').textContent, $('sureNo').textContent] = w; $('sure').style.display = 'flex';
-  $('sureYes').onclick = () => { $('sure').style.display = 'none'; go(); };
-};
-$('sureNo').onclick = () => setPause(false);
 // a test button for the Royal Warp: drops the ball below the map. Pause menu switch (Warp button) or ?testwarp=1. Remove before the final release
 function syncWarpBtn() {
   if (!document.body) return; let b = $('bWarp'); const on = !!OPT.warpbtn || !!qs.get('testwarp');
   if (on && !b) { b = document.createElement('button'); b.id = 'bWarp'; b.textContent = tr('Warp (test)'); b.style.cssText = 'position:fixed;left:10px;top:50%;z-index:4;background:#ffd24a;color:#222;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-size:14px'; b.onclick = () => { b.blur(); if (S && S.recover && !paused && !warp && !S.won && !lost) S.pos[1] = -S.recover[0] - 1; }; document.body.appendChild(b); }
   if (b) b.style.display = on ? 'block' : 'none';
 }
-$('bPause').onclick = () => setPause(true); $('pResume').onclick = () => setPause(false);
-// Restart, quit and the two ways of ending a run ask the question from the original's PAUSE_MENU strings first: 0 exit to the menu, 1 exact size, 2 eternal, 3 restart (A93). Second tap = yes. The yes/no buttons themselves are mine
-const CONFIRMS = [['pMenu', 0, 'Back to stages', () => { location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE0; }], ['pRestart', 3, 'Restart', () => { setPause(false); restartUI(); }],
-  ['pStop', 1, 'Stop with this size', () => { paused = false; $('pause').style.display = 'none'; S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); }], ['pQuit', 2, 'Finish Eternal mode', () => { paused = false; $('pause').style.display = 'none'; S.won = true; KSnd.stopBgm(); KSnd.se('KD_SE_game_20'); }]];
-let armed = null;
-function resetConfirms() { armed = null; for (const [id, , label] of CONFIRMS) $(id).textContent = tr(label); $('pNote').textContent = ''; }
-for (const [id, q, label, go] of CONFIRMS) $(id).onclick = () => {
-  if (armed !== id) { resetConfirms(); armed = id; const t = window.KText ? KText.group('PAUSE_MENU')[q] : label + '?'; $(id).textContent = tr('Yes') + ': ' + tr(label); $('pNote').textContent = t + '  ' + tr('(tap the button again to confirm)'); return; }
-  go();
-};
-const syncSet = () => { $('pLight').textContent = tr('Lighting') + ': ' + tr(LIGHTS[SET.light][0]); $('pTex').textContent = tr('Textures') + ': ' + tr(FILTERS[SET.filter]); };
-const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOClimbF', 'climbfast', 'Faster wall climb (about twice as fast)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size'], ['pOInf', 'dashinf', 'Dash meter never runs out'], ['pONoCr', 'nocrumble', 'A crash does not shake objects off the ball'], ['pOCombo', 'combo3', 'Kuma: show Combo x3 for any three tricks (score unchanged)'], ['pOModeTxt', 'modetext', 'Plain mode text under the size (no goal line in Time Attack and Eternal)'], ['pOPickL', 'pickleft', 'Last rolled-up object tag at the bottom left'], ['pOWarp', 'royalwarp', 'Royal Warp: the King sends you back to the map with a message'], ['pOSettle', 'settle', 'Start with the ball at rest (no start fall or bounce on the big stages)'], ['pOClock', 'bkclock', 'Katamari Damacy clock: the digit is the minutes left minus one and the hand turns once a minute (off: the original, whole minutes and a slow sweep to the red wedge)'], ['pOGate', 'gatepass', 'Space Colony: the gateways do not block the ball'], ['pOKeep', 'keeptouch', 'Keep the touch buttons on screen when a keyboard or pad is used'], ['pOWarpBtn', 'warpbtn', 'Warp button for testing the Royal Warp']];
+// the pause menu is in pause.js (A251)
+let helpT = 0; try { if (localStorage.getItem('kl_helped')) $('help').style.display = 'none'; } catch (e) { }   // the keys are shown until the ball has rolled for 8 s once on this device; after that they are in the pause menu, under Controls
+function helpStep(dt) { if (helpT < 0 || !S || S.speed < 0.2 * S.diam / 10) return; helpT += dt; if (helpT > 8) { helpT = -1; $('help').style.display = 'none'; try { localStorage.setItem('kl_helped', '1'); } catch (e) { } } }
 function applyOptSim() { syncWarpBtn(); if (document.body) document.body.classList.toggle('keeptouch', !!OPT.keeptouch); if (!S) return; S.climbLock = !!OPT.climb; S.climbFast = !!OPT.climbfast; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; S.gatePass = !!OPT.gatepass; }
-function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = tr(label) + ': ' + tr(OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : k === 'ballflat' ? 'off (shaded)' : k === 'keeptouch' ? 'off (they hide)' : k === 'warpbtn' ? 'off' : 'off (original)'); if (typeof syncPresets === 'function') syncPresets(); }
-for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); applyOptSim(); };
-$('pLight').onclick = () => { SET.light = (SET.light + 1) % LIGHTS.length; saveSet(); syncSet(); };
-$('pTex').onclick = () => { SET.filter = (SET.filter + 1) % FILTERS.length; saveSet(); applyFilter(); syncSet(); };
-const PBTN = [['pPAmore', 'amore'], ['pPClassic', 'classic'], ['pPEasy', 'easy']];
-function syncPresets() { const cur = presetNow(); for (const [id, n] of PBTN) $(id).textContent = tr('Difficulty') + ': ' + tr(PRESETS[n][0]) + (cur === n ? '  \u2713' : ''); }
-for (const [id, n] of PBTN) $(id).onclick = () => { applyPreset(n, false); saveOpt(); syncOpts(); syncPresets(); applyOptSim(); };
-$('pRecommended').onclick = () => { applyPreset('amore', true); saveOpt(); saveSet(); applyFilter(); syncOpts(); syncSet(); syncPresets(); applyOptSim(); };
-$('pOG').onclick = () => { applyPreset('classic', true); saveOpt(); saveSet(); applyFilter(); syncOpts(); syncSet(); syncPresets(); applyOptSim(); };
-syncSet();
-$('pCatch').onclick = () => { const u = new URL(location.href); if (qs.get('catch') === 'f0') u.searchParams.delete('catch'); else u.searchParams.set('catch', 'f0'); location.href = u.toString(); };
-$('pReport').onclick = () => { const t = $('pText'); t.value = reportText(); t.style.display = 'block'; t.focus(); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} try { if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => {}); ok = true; } catch (e) {} $('pNote').textContent = tr(ok ? 'Copied.' : 'Select and copy this.') + ' ' + tr('Paste it into a message and add what went wrong.'); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.won && !lost) setPause(true); });
 
 
 // ---- achievements, mini-game items and the album (MonoHit.cppi, A114) ----
@@ -990,7 +957,7 @@ let EX = { score: 0, chain: 0, chainT: -999, dots: 0, hit: false, techs: [] }, M
 function exInit() { if (EXG === 1) S.noWallCrumble = true;   // Pac-Man: a wall hit never shakes dots off, only a ghost does (testers, 2026-12-09)
   if (EXG === 2) { const ks = Object.keys(play.info); S.keepKinds = new Set(TEK_CATS.map(i => ks[i])); }   // Tekken: the six trick items never fall off the ball (tester, P10)
   EX = { score: 0, chain: 0, chainT: -999, dots: S.objs.filter(o => o.n === 'COCKIE' || o.n === 'PCOCKIE').length, hit: false, techs: [], waka: false, musicAt: -1, tek: [0, 0, 0, 0, 0, 0] }; if (EXG === 1 && MAZE) pacInit(); if (EXG === 3 && GALD) galInit(); }
-function exHud() { return 'score ' + EX.score + (EXG === 1 ? '   dots left ' + pacRemain() : ''); }
+function exHud() { return tr('Score') + ': ' + EX.score + (EXG === 1 && !OPT.pachud ? '   ' + tr('Dots left') + ': ' + pacRemain() : ''); }
 // ---- Pac-Man (FUN_00050a4c per frame before the step, FUN_00050698 after it, FUN_000508c8 at the start) ----
 // The objects are the stage's own list in the binary's order (Pacman::LAYOUT_*): 0..3 ghosts, 4..7 frightened, 8..11 frightened and flashing, 12..15 eyes, 16..20 fruit, 21..24 power pellets, 25..27 the three Pac-Man models
 const PAC_LAYOUT = ['MRED', 'MBLUE', 'MORANGE', 'MPINK', 'MIJIKE', 'MIJIKE', 'MIJIKE', 'MIJIKE', 'MIJIKEB', 'MIJIKEB', 'MIJIKEB', 'MIJIKEB', 'MIJIKE_EYE', 'MIJIKE_EYE', 'MIJIKE_EYE', 'MIJIKE_EYE', 'APPLE', 'BERRY', 'CHERRY', 'MELON', 'ORANGE', 'PCOCKIE', 'PCOCKIE', 'PCOCKIE', 'PCOCKIE', 'PACMAN', 'PACMAN2', 'PACMAN3'];
@@ -1162,6 +1129,6 @@ function exactErr() { const e = exactRaw(); return OPT.perfect && e <= perfMm() 
 // ---- gamepad (A200, pad.js): Start pauses, B resumes, the pause menu and the result card work with the D-pad and A ----
 if (window.KPad) {
   KPad.on('start', () => { if (G.ready && !(S && (S.won || lost))) setPause(!paused); });
-  KPad.on('menuback', () => { if (paused) setPause(false); });
-  KPad.navRoot(() => kin && !paused ? $('kin') : $('sure').style.display === 'flex' ? $('sure') : paused ? $('pause') : ($('res') && $('res').style.display !== 'none' && $('res').style.display ? $('res') : null));
+  KPad.on('menuback', () => { if (paused) PM.leave(); });
+  KPad.navRoot(() => kin && !paused ? $('kin') : paused ? $('pause') : ($('res') && $('res').style.display !== 'none' && $('res').style.display ? $('res') : null));
 }

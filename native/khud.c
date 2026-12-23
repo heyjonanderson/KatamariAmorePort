@@ -8,8 +8,11 @@ void khud_open(KHud *U, KDraw *D, KFiles *f) {
   T(back, "GiSIZEB"); T(front, "GiSIZEF"); T(numW, "GiNUM_W"); T(numO, "GiNUM_O"); T(timer, "GiTIMER"); T(timerH, "GiTIMERH"); T(earth, "GiEARTH"); T(hand, "GiHAND"); T(ouji, "GiOUJI"); T(tired, "GiOUJI_NS"); T(head, "GiOUJI2"); T(tek, "GiEXTEKE"); T(tekJ, "GiEXTEKJ"); T(gal, "GiEXGAL1");
 }
 static void part(KDraw *D, unsigned t, double tw, double th, double sx, double sy, double sw, double sh, double x, double y, double w, double h, double a) { double s[4], d[4]; s[0] = sx / tw; s[1] = sy / th; s[2] = sw / tw; s[3] = sh / th; d[0] = x; d[1] = y; d[2] = w; d[3] = h; kdraw_quad(D, t, s, d, a); }
-static double number(KDraw *D, unsigned t, const char *q, double x, double y, double h, int draw) {   /* digits from the sheet; c and m are smaller. Returns the width */
-  double x0 = x, sc = h / 56; for (; *q; q++) { int cm = *q == 'c' || *q == 'm', d = *q - '0'; double gx = cm ? *q == 'c' ? 160 : 192 : (d % 5) * 44 + 4, gy = cm ? 152 : d < 5 ? 0 : 56, gw = cm ? 32 : 36, gh = cm ? 40 : 56, w = cm ? 32 * sc * 0.9 : 44 * sc * 0.62, dh = cm ? 40 * sc * 0.9 : h; if (draw) part(D, t, 256, 256, gx, gy, gw, gh, x, y + h - dh, w, dh, 1); x += w + h * 0.03; } return x - x0;
+static double number(KDraw *D, unsigned t, const char *q, double x, double y, double h, int draw) {   /* digits from the sheet, spaced as in the original; c and m are smaller (game.js drawNum, A251). Returns the width */
+  double k = h / 49, pen = 0; char last = 0; for (; *q; last = *q++) {
+    if (*q == 'c' || *q == 'm') { int c = *q == 'c', w = c ? 12 : 20; pen += last == 'c' ? 5.5 : last == 'm' ? 4.5 : c ? 4 : 1.5; if (draw) part(D, t, 256, 256, c ? 168 : 196, 172, w, 16, x + pen * k, y + 33 * k, w * k, 16 * k, 1); pen += w; }
+    else if (*q >= '0' && *q <= '9') { int d = *q - '0', a = d == 1 ? 20 : d == 5 ? 3 : 4, w = 40 - a; if (last == 'c' || last == 'm') pen += 1; if (draw) part(D, t, 256, 256, d % 5 * 44 + a, d < 5 ? 4 : 60, w, 49, x + (pen + a) * k, y, w * k, h, 1); pen += 44; } }
+  return pen * k;
 }
 void khud_size(double cm, char *o, size_t n) { long t = (long)floor((double)((float)((float)cm * 10)) + 1e-6), m = t / 1000, c = t % 1000 / 10; int mm = (int)(t % 10); if (m) snprintf(o, n, "%ldm%02ldcm%dmm", m, c, mm); else if (c) snprintf(o, n, "%ldcm%dmm", c, mm); else snprintf(o, n, "%dmm", mm); }
 /* ---- the extra stages: game.js tekHud, tekPopup, pacMap, galBanner ---- */

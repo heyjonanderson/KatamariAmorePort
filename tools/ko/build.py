@@ -28,6 +28,8 @@ port = {int(a): b.replace('/', '\n') for a, b in (l.split('|', 1) for l in rd('p
 for i, k in enumerate(keys):
     if k['w'] == 'ui': ui[k['en']] = port[i].replace('\n', '/')
 ui['Faster wall climb (about twice as fast)'] = port[165]
+for l in rd('pause.txt').split('\n'):
+    if '=' in l: k, v = l.split('=', 1); ui[k] = v
 easy = [port[i] for i, k in enumerate(keys) if k['w'] == 'easy']; warp = [port[i] for i, k in enumerate(keys) if k['w'] == 'warp']; mode = [port[i] for i, k in enumerate(keys) if k['w'] == 'mode']
 def take(sizes): return [[easy.pop(0) for _ in range(n)] for n in sizes]
 E = {'story': take([3, 3]), 'timeattack': take([3, 3]), 'extra': take([2, 2])}; assert not easy

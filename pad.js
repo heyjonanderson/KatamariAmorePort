@@ -57,6 +57,6 @@
     } else setFocus(null);
     prev = bt;
   }
-  root.KPad = { state: st, on, navRoot: f => { navRootFn = f; }, start() { if (!root.__kpadLoop) { root.__kpadLoop = true; requestAnimationFrame(poll); } }, touchUsed };
+  root.KPad = { state: st, on, navRoot: f => { navRootFn = f; }, start() { if (!root.__kpadLoop) { root.__kpadLoop = true; requestAnimationFrame(poll); } }, touchUsed, nav: move, press, focus: setFocus };
   KPad.start();
 })(typeof window !== 'undefined' ? window : globalThis);
