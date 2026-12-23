@@ -350,6 +350,35 @@ static Node *parse_value(Parser *ps)
     return NULL; /* not reached */
 }
 
+static void free_node(Node *n)
+{
+    if (!n) return;
+    switch (n->type) {
+    case N_STR:
+        free(n->u.str.s);
+        break;
+    case N_ARR:
+        for (size_t i = 0; i < n->u.arr.n; i++)
+            free_node(n->u.arr.v[i]);
+        free(n->u.arr.v);
+        break;
+    case N_OBJ:
+        for (size_t i = 0; i < n->u.obj.n; i++) {
+            free(n->u.obj.kv[i].k);
+            free_node(n->u.obj.kv[i].val);
+        }
+        free(n->u.obj.kv);
+        break;
+    default:
+        break;
+    }
+    free(n);
+}
+
+/* ---- main ---- */
+
+#ifndef KJSON_LIB   /* the simulation includes this file for the parser only */
+
 /* ---- path lookup ---- */
 
 static Node *path_lookup(Node *root, const char *path)
@@ -464,34 +493,6 @@ static void print_value(Node *n)
         break;
     }
 }
-
-static void free_node(Node *n)
-{
-    if (!n) return;
-    switch (n->type) {
-    case N_STR:
-        free(n->u.str.s);
-        break;
-    case N_ARR:
-        for (size_t i = 0; i < n->u.arr.n; i++)
-            free_node(n->u.arr.v[i]);
-        free(n->u.arr.v);
-        break;
-    case N_OBJ:
-        for (size_t i = 0; i < n->u.obj.n; i++) {
-            free(n->u.obj.kv[i].k);
-            free_node(n->u.obj.kv[i].val);
-        }
-        free(n->u.obj.kv);
-        break;
-    default:
-        break;
-    }
-    free(n);
-}
-
-/* ---- main ---- */
-
 int main(int argc, char **argv)
 {
     if (argc != 4) {
@@ -548,3 +549,4 @@ int main(int argc, char **argv)
     free(buf);
     return 0;
 }
+#endif
