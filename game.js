@@ -308,7 +308,7 @@ function camStep() {   // once per sim frame. A new row is picked only when the 
     if (--cam.trans === 0) { const t = cam.target; cam.back = t.back; cam.up = t.up; cam.ahead = t.ahead; cam.lookUp = t.lookUp; }
     return;
   }
-  const idx = KSim.cameraRow(S); if (idx < 0 || idx === cam.idx || !(S.cam[cam.idx][0] < Math.floor(S.diam))) return;
+  const idx = S.cam.length ? KSim.cameraNext(S, cam.idx) : -1; if (idx < 0 || idx === cam.idx) return;
   const t = KSim.cameraParams(S, idx), N = CAM_FRAMES;
   cam.idx = idx; cam.target = t; cam.far = t.far; cam.trans = N;
   cam.vel = { back: (t.back - cam.back) / N, up: (t.up - cam.up) / N, ahead: (t.ahead - cam.ahead) / N, lookUp: (t.lookUp - cam.lookUp) / N };
@@ -420,7 +420,7 @@ function draw(alpha) {
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, ball.vbo); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ball.ibo);
   gl.vertexAttribPointer(L.pos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(L.nrm, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(L.uv, 2, gl.FLOAT, false, 32, 24);
-  { const R0 = S.startDiam / 2, Rd = R0 + (R - R0) * 0.38;   // the core is drawn smaller than the physical ball: diameter = start + (d - start) * DispScaleRatio 0.38 (KatamariMain.cppi gYm_KatamariMakeScaleMatrix, drawn with mScaleDisp, A111)
+  { const R0 = S.startDiam / 2, Rd = EXG === 2 && MODE === 'extra' ? (S.diam + S.attached.length * 0.1) / 2 : R0 + (R - R0) * 0.38;   // Kuma (FUN_0002bca8, mini game 2): the core is drawn at the full size, scale = (d - 10) / 100 + 0.1 + objects / 1000 of a 100 cm model, so it swallows what sticks to it (A216). Elsewhere the core is drawn smaller than the physical ball: diameter = start + (d - start) * DispScaleRatio 0.38 (KatamariMain.cppi gYm_KatamariMakeScaleMatrix, drawn with mScaleDisp, A111)
     gl.uniformMatrix4fv(L.model, false, M.fromR3(S.R, bpos, Rd * (1 + 0.05 * pulse))); } gl.uniform1f(L.use, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ball.tex);
   if (OPT.ballflat) gl.uniform1f(L.flat, 1);   // E7 option: the ball is drawn without lighting, the objects keep the chosen lighting
   gl.drawElements(gl.TRIANGLES, ball.n, gl.UNSIGNED_SHORT, 0);
@@ -1007,6 +1007,7 @@ function kingTalk(idx, done) {
 }
 function galPre() {
   if (!EX.started) { EX.started = true; KSnd.se('galaga_11'); EX.banner = { n: 1, f: S.frame }; }   // stage intro, id 0x43
+  for (const o of S.objs) if (o.ppos && !o.vel && !o.path && o.state === 'map') o.ppos = null;   // a ship that has stopped is not placed again, so its old position has to go or it slides into its place again on every frame (the shaking ships, tester clip 2026-12-19, A217)
   KGal.step(GAL, { x: S.pos[0], z: KGal.PLAYER_Z, diam: S.diam });
   for (const e of GAL.events.splice(0)) {
     if (e.t === 'dive') KSnd.se('galaga_19'); else if (e.t === 'shot') KSnd.se('galaga_04'); else if (e.t === 'hit') KSnd.se('galaga_23'); else if (e.t === 'beam') KSnd.se('galaga_05'); else if (e.t === 'beamBack') KSnd.se('galaga_09'); else if (e.t === 'rescue') KSnd.se('galaga_17');   // ids 0x3d, 0x41, 0x49   // ids 0x4b, 0x3c, 0x4f

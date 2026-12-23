@@ -514,6 +514,11 @@
     let i = 0; while (i < C.length - 1 && !(x <= C[i][0])) i++;   // A208: row i serves diameters above row i-1's size up to row i's own (fits the start frames of 16 reference videos); the first rule here had it one row lower
     return i;
   }
+  // The zoom-out during play uses another rule than the start (FUN_00029948, read from the instructions at 0x299c6, A215): the last row whose size is at or below the whole-number size, taken only when the current row's size is below it. So a 7 cm row starts at 7 cm, and a start row above the ball's size is skipped over
+  function cameraNext(S, cur) {
+    const C = S.cam; if (!C.length) return cur; const x = Math.floor(S.diam); if (!(C[cur][0] < x)) return cur;
+    let i = 0; while (i < C.length - 1 && C[i + 1][0] <= x) i++; return i;
+  }
   function cameraParams(S, idx) {
     const C = S.cam; if (!C.length) return { back: S.diam * 4.5, up: S.diam * 1.4, ahead: S.diam, lookUp: 0, far: 800 };
     const r = C[idx === undefined ? cameraRow(S) : idx];
@@ -1140,6 +1145,6 @@
     }
   }
 
-  const API = { distortPoints, pathReset, crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
+  const API = { distortPoints, pathReset, crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraNext, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KSim = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
