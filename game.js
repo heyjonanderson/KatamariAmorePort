@@ -206,8 +206,9 @@ function readInput() {
   const gp = window.KPad && KPad.state;
   if (gp && gp.connected && gp.used > lastKb) {
     // both sticks pushed the same way sideways slide the ball, diagonals included, as in the console games (A202, tester 2026-12-22). Otherwise only the forward and back part of each stick counts, which keeps the tank feel
-    const lz = -gp.ly, rz = -gp.ry, side = gp.lx * gp.rx > 0 && Math.abs(gp.lx) >= 0.5 && Math.abs(gp.rx) >= 0.5 && lz * rz > -0.25, m = Math.max(Math.abs(gp.lx), Math.abs(gp.rx)) * Math.sign(gp.lx);
-    return { L: side && Math.abs(gp.lx) >= Math.abs(lz) ? m : lz, R: side && Math.abs(gp.rx) >= Math.abs(rz) ? m : rz, sticks: side ? [[gp.lx, lz], [gp.rx, rz]] : null, dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };
+    const full = (y, x) => Math.abs(y) > Math.abs(x) ? Math.sign(y) * Math.min(1, Math.hypot(x, y) / 0.85) : y;   // real sticks rarely point exactly up or reach 1 (tester on a ROG Ally, 2026-12-19)
+    const lz = full(-gp.ly, gp.lx), rz = full(-gp.ry, gp.rx), side = gp.lx * gp.rx > 0 && Math.abs(gp.lx) >= 0.5 && Math.abs(gp.rx) >= 0.5 && lz * rz > -0.25, m = Math.max(Math.abs(gp.lx), Math.abs(gp.rx)) * Math.sign(gp.lx);
+    return { L: side && Math.abs(gp.lx) >= Math.abs(lz) ? m : lz, R: side && Math.abs(gp.rx) >= Math.abs(rz) ? m : rz, sticks: side ? [[gp.lx, lz], [gp.rx, rz]] : null, P: !side && lz * rz > 0 ? Math.max(Math.abs(lz), Math.abs(rz)) : undefined, dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };
   }   // console layout: the sticks are the two sides of the ball (pad.js)
   const dash = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space || touchDash), flip = !!(keys.KeyQ || keys.KeyE || touchFlip);
   const p = pads.S;
@@ -587,7 +588,7 @@ function showResult() {
   { const sc = $('rScore'), ln = []; ln.push('Size  ' + fmtDiam(S.diam));   // the final score on the result screen, as the testers asked (2026-12-01): size, time, and the object total below it. The layout is mine
     if (MODE === 'exact') ln.push('Goal  ' + fmtDiam(S.goal)); if (MODE === 'extra') ln.push('Score  ' + EX.score); else ln.push('Time  ' + KT.fmtTime(elapsed));
     if (MODE !== 'extra') ln.push('Objects  ' + S.picked); sc.textContent = ''; for (const t of ln) { const d = document.createElement('div'); d.textContent = t; sc.appendChild(d); } sc.style.display = 'block'; }
-  const done = () => { $('rRetry').style.display = $('rMenu').style.display = 'block'; };
+  const done = () => { $('rRetry').textContent = window.KText && KText.lang === 'ja' ? 'もう1回' : 'Retry'; $('rRetry').style.display = $('rMenu').style.display = 'block'; };
   if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (S.won && i === endN) { KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, 2600); } });   // success: res_00 once the end dialog is over (A94)
   failSnd = !S.won; if (failSnd) { KSnd.se('KD_SE_over_01'); (function again() { if (!failSnd) return; setTimeout(() => { if (!failSnd) return; KSnd.se('KD_SE_over_00' + (failN++ % 2 ? '_2' : '')); again(); }, (KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS)) / KSim.FPS * 1000); })(); }   // failure: over_01, then over_00 / over_00_2 alternating every 1 to 5 s (FUN_0003342c, A94)
 }
@@ -772,7 +773,7 @@ function frame(now) {
 // The catch rule is the one open question that changes the stage 1 feel (A48), so testers can flip it here. It reloads the page with ?catch=goal or without it.
 function setPause(on) {
   if (S && (S.won || lost)) on = false;
-  paused = on; $('pStop').style.display = MODE === 'exact' ? 'block' : 'none'; $('pQuit').style.display = MODE === 'eternal' ? 'block' : 'none'; resetConfirms(); $('pause').style.display = on ? 'flex' : 'none'; $('pText').style.display = 'none'; $('pNote').textContent = '';
+  paused = on; $('sure').style.display = 'none'; $('pCatch').style.display = qs.has('catch') ? '' : 'none'; $('pStop').style.display = MODE === 'exact' ? 'block' : 'none'; $('pQuit').style.display = MODE === 'eternal' ? 'block' : 'none'; resetConfirms(); $('pause').style.display = on ? 'flex' : 'none'; $('pText').style.display = 'none'; $('pNote').textContent = '';
   if (on) { syncOpts(); const cm = qs.get('catch') === 'f0'; $('pCatch').textContent = 'Catch size: ' + (cm ? 'old guess (first monolist float)' : 'from the engine formula (default)') + ' (tap to switch)'; }
 }
 function reportText() {
@@ -783,7 +784,17 @@ function reportText() {
     'fps ~' + fps + '  window: ' + innerWidth + 'x' + innerHeight + '  touch: ' + ('ontouchstart' in window), 'ua: ' + navigator.userAgent, '', 'what happened: '].join('\n');
 }
 $('bStop').style.display = MODE === 'exact' || MODE === 'eternal' ? 'block' : 'none'; $('bStop').textContent = MODE === 'exact' ? 'Stop with this size' : 'Stop rolling';   // a visible way to end Exact Size and Eternal, under the size gauge (tester); it asks the same question as the pause menu (A93)
-$('bStop').onclick = () => { setPause(true); $(MODE === 'exact' ? 'pStop' : 'pQuit').onclick(); };
+// the on screen Stop button asks on its own card (tester 2026-12-20). The wording is mine
+const YESNO = { en: ['Are you sure?', 'Yes', 'No'], fr: ['Êtes-vous sûr ?', 'Oui', 'Non'], de: ['Bist du sicher?', 'Ja', 'Nein'], it: ['Sei sicuro?', 'Sì', 'No'], es: ['¿Seguro?', 'Sí', 'No'], ja: ['よろしいですか？', 'はい', 'いいえ'] };
+$('bStop').onclick = () => {
+  if (!S || S.won || lost) return;
+  const go = CONFIRMS[MODE === 'exact' ? 2 : 3][3], w = YESNO[(window.KText && KText.lang) || 'en'] || YESNO.en;
+  setPause(true); $('pause').style.display = 'none'; [$('sureQ').textContent, $('sureYes').textContent, $('sureNo').textContent] = w; $('sure').style.display = 'flex';
+  $('sureYes').onclick = () => { $('sure').style.display = 'none'; go(); };
+};
+$('sureNo').onclick = () => setPause(false);
+// a test-only button for the Royal Warp (game.html?...&testwarp=1): drops the ball below the map
+if (qs.get('testwarp')) { const b = document.createElement('button'); b.id = 'bWarp'; b.textContent = 'Warp (test)'; b.style.cssText = 'position:fixed;left:8px;top:50%;z-index:4'; b.onclick = () => { if (S && S.recover) S.pos[1] = -S.recover[0] - 1; }; document.body.appendChild(b); }
 $('bPause').onclick = () => setPause(true); $('pResume').onclick = () => setPause(false);
 // Restart, quit and the two ways of ending a run ask the question from the original's PAUSE_MENU strings first: 0 exit to the menu, 1 exact size, 2 eternal, 3 restart (A93). Second tap = yes. The yes/no buttons themselves are mine
 const CONFIRMS = [['pMenu', 0, 'Back to stages', () => { location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE0; }], ['pRestart', 3, 'Restart', () => { setPause(false); restartUI(); }],
@@ -1031,5 +1042,5 @@ function exactErr() { const e = exactRaw(); return OPT.perfect && e <= perfMm() 
 if (window.KPad) {
   KPad.on('start', () => { if (G.ready && !(S && (S.won || lost))) setPause(!paused); });
   KPad.on('menuback', () => { if (paused) setPause(false); });
-  KPad.navRoot(() => paused ? $('pause') : ($('res') && $('res').style.display !== 'none' && $('res').style.display ? $('res') : null));
+  KPad.navRoot(() => $('sure').style.display === 'flex' ? $('sure') : paused ? $('pause') : ($('res') && $('res').style.display !== 'none' && $('res').style.display ? $('res') : null));
 }

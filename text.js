@@ -11,7 +11,7 @@
   const groupN = (name, n) => { const ex = name[0] === '='; if (ex) name = name.slice(1); let i = ex ? -1 : T.names.findIndex(m => m[0].startsWith(pack > 1 ? name + pack : name)); if (i < 0) i = T.names.findIndex(m => m[0].startsWith(name)); if (i < 0) return []; const st = T.names[i][1]; return T.strings.slice(st, st + n).map(s => s.replace(/\0/g, '')); };
   // markers in the original text: '&' = wait for a tap, '$' = end of the block, 'F1' = a big-number line, '#word#' = highlighted word
   const clean = s => s.replace(/\n?&\n?\$?/g, '').replace(/\n?\$/g, '').replace(/\nF1\n?/g, '\n').replace(/^F1\n?/, '').replace(/#/g, '').replace(/　/g, ' ').trim();
-  const fmtTime = sec => { const m = Math.floor(sec / 60), s = Math.round(sec % 60), a = group('TIME_MIN')[0], b = group('TIME_AND')[0], c = group('TIME_SEC')[0]; return (m ? m + a : '') + (m && s ? b : '') + (s || !m ? s + c : ''); };
+  const fmtTime = sec => { const t = Math.floor(sec + 1e-6), m = Math.floor(t / 60), s = t % 60, a = group('TIME_MIN')[0], b = group('TIME_AND')[0], c = group('TIME_SEC')[0]; return (m ? m + a : '') + (m && s ? b : '') + (s || !m ? s + c : ''); };
   function fill(s, v) { v = v || {}; return s.replace(/\[GOAL\]/g, v.goal || '').replace(/\[TIME\]/g, v.time || '').replace(/\[SIZE\]/g, v.size || '').replace(/\[SCORE\]/g, v.score || ''); }
   const pages = (names, v) => [].concat(...names.map(n => Array.isArray(n) ? n : group(n))).map(s => fill(clean(s), v));
   // Dialog: types text out, tap / Enter / Space finishes the page, then advances. el = the box element, with .t (text) and .n (arrow)

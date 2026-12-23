@@ -59,7 +59,12 @@
     async json(u) { if (pack && pack.has(norm(u))) { hits++; return JSON.parse(td.decode(await pack.bytes(norm(u)))); } misses++; return (await fetchOk(u)).json(); },
     // null when there is no such file (the language files and a few optional ones)
     async jsonOr(u, dflt) { try { return await KData.json(u); } catch (e) { return dflt === undefined ? null : dflt; } },
+    // a dropped download must not end the load (tester 2026-12-19: "load failed: img ..."): two more tries, with a changed address so a bad cached answer is not reused
     img(u) {
+      const again = (n, ms) => () => new Promise(r => setTimeout(r, ms)).then(() => KData.img1(u + (u.includes('?') ? '&' : '?') + 'retry=' + n));
+      return KData.img1(u).catch(again(1, 500)).catch(again(2, 2000));
+    },
+    img1(u) {
       return new Promise((res, rej) => {
         const i = new Image(); let url = null;
         i.onload = () => { if (url) URL.revokeObjectURL(url); res(i); }; i.onerror = () => { if (url) URL.revokeObjectURL(url); rej(new Error('img ' + u)); };

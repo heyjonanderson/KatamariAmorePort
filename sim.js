@@ -688,11 +688,12 @@
     if (!count) { S.holdTime = 0; S.holdIn = false; return; }
     S.holdIn = true; S.holdTime++;
     if (S.holdTime >= HOLD.time) {
-      if (S.crumbled === crumbledBefore) crumbleVol(S, HOLD.half * CR.vol * S.volume, HOLD.half);
+      if (S.crumbled === crumbledBefore && !S.noCrumble) crumbleVol(S, HOLD.half * CR.vol * S.volume, HOLD.half);
       S.holdTime = 1;
     }
   }
   function holdCrumble(S) {                                  // sCrumbleHoldInWall
+    if (S.noCrumble) return;   // the switch also covers a squeeze (tester 2026-12-19)
     crumbleVol(S, HOLD.tiny * CR.vol * S.volume, HOLD.tiny);
     for (let i = 0; i < S.ibiList.length; i++) {            // one lump object per call: gYm_MonoCrumbleForceMono(mc, 1.0, 0.35)
       const o = S.ibiList[i]; if (S.holdSeen.has(o)) continue; S.holdSeen.add(o);

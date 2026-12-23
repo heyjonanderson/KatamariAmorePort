@@ -15,6 +15,16 @@ const MODES = [
 // Mode button labels in each language. These are MY wording (the original draws them as pictures), see A77
 const MODE_NAMES = { en: ['Story', 'Time Attack', 'Eternal', 'Exact Size'], fr: ['Histoire', 'Contre la montre', 'Éternel', 'Taille exacte'], de: ['Geschichte', 'Zeitangriff', 'Ewig', 'Exakte Größe'], it: ['Storia', 'Contro il tempo', 'Eterno', 'Misura esatta'], es: ['Historia', 'Contrarreloj', 'Eterno', 'Tamaño exacto'], ja: ['ストーリー', 'タイムアタック', 'エターナル', 'ジャストサイズ'] };
 { const n = MODE_NAMES[(window.KText && KText.lang) || 'en'] || MODE_NAMES.en; MODES.forEach((x, i) => { x.name = n[i]; }); }
+// The Trial Level is from the free version, so its name and blurb are not in the paid game's text: my wording. {0} is the stage name in the chosen language
+const TRIAL_TEXT = {
+  en: ['Trial Level', 'The short version of {0}: its own object layout, 2 minutes, grow as big as you can.'],
+  fr: ['Niveau d’essai', 'La version courte de {0} : des objets placés autrement, 2 minutes, grossissez au maximum.'],
+  de: ['Testlevel', 'Die kurze Version von {0}: andere Objekte, 2 Minuten, werde so groß wie möglich.'],
+  it: ['Livello di prova', 'La versione breve di {0}: oggetti disposti diversamente, 2 minuti, diventa più grande che puoi.'],
+  es: ['Nivel de prueba', 'La versión corta de {0}: objetos colocados de otra forma, 2 minutos, crece todo lo que puedas.'],
+  ja: ['トライアルレベル', '{0}の短縮版。アイテムの配置が違います。2分間でできるだけ大きくしよう。'],
+};
+const trialText = () => TRIAL_TEXT[(window.KText && KText.lang) || 'en'] || TRIAL_TEXT.en;
 let mode = qs.get('mode') || 'story', stageIdx = 0, plays = null, dlg = null;
 const show = id => { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('on', s.id === id); };
 const KT = window.KText;
@@ -37,11 +47,12 @@ function packScreen() {
 function modeScreen() {
   KSnd.bgm('KD_BGM_01'); show('sMode'); $('sTitle').onclick = null; KT.setPack(pack); $('mHdr').textContent = KT.group('SELECT_MODE')[0];
   const box = $('mBtns'); box.innerHTML = ''; $('mInfo').textContent = '';
-  const list = MODES.concat(stageIdx === 0 && pack === 1 ? [{ id: 'trial', name: 'Trial Level', info: -2 }] : []);   // A197: the free version's stage 1 layout
+  const list = MODES.concat(stageIdx === 0 && pack === 1 ? [{ id: 'trial', name: trialText()[0], info: -2 }] : []);   // A197: the free version's stage 1 layout
+  $('mInfo').style.top = list.length > 4 ? '264px' : '236px';   // the fifth button reaches down to 260: the blurb goes under it, not over it (testers 2026-12-19)
   list.forEach((m, i) => {
     const b = document.createElement('div'); b.className = 'btn ' + (m.off ? 'g off' : (m.id === mode ? 'y' : 'g')); b.style.left = '170px'; b.style.top = (34 + i * 46) + 'px'; b.textContent = m.name;
     if (m.off) { const s = document.createElement('small'); s.textContent = 'soon'; b.appendChild(s); }
-    const info = () => { $('mInfo').textContent = m.info === -2 ? 'The short version of John’s Room: its own object layout, 2 minutes, grow as big as you can.' : m.info >= 0 ? KT.group('SELECT_MODEINFO')[m.info] : KT.group('SELECT_TAIL')[0]; };
+    const info = () => { $('mInfo').textContent = m.info === -2 ? trialText()[1].replace('{0}', KT.group('STAGE_NAME')[0]) : m.info >= 0 ? KT.group('SELECT_MODEINFO')[m.info] : KT.group('SELECT_TAIL')[0]; };
     b.onmouseenter = info;
     b.onclick = () => { info(); if (m.off) return; KSnd.se('KD_SE_common_00'); mode = m.id; brief(stageIdx); };
     box.appendChild(b);
@@ -69,8 +80,6 @@ function stageScreen() {
       if (txt) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 62) + 'px'; f.style.color = '#8dff8d'; f.textContent = (r.cleared ? '\u2713 ' : '') + txt; box.appendChild(f); } }
     if (i >= PLAYABLE) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'not ported'; box.appendChild(f); }
     else if (locked) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'locked'; box.appendChild(f); }
-    else if (pack > 1) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'untested'; box.appendChild(f); }
-    else if (i > 0) { const f = document.createElement('div'); f.className = 'flag'; f.style.left = (x + 6) + 'px'; f.style.top = (y + 6) + 'px'; f.textContent = 'rough'; box.appendChild(f); }
     t.onclick = () => { if (i >= PLAYABLE) { $('stInfo').textContent = KT.group('COMING_SOON')[0].replace('\n', ' '); return; } if (locked) { $('stInfo').textContent = 'Clear Story mode on ' + (names[i - 1] || 'the stage before') + ' to open this stage.'; return; } KSnd.se('KD_SE_common_00'); stageIdx = i; modeScreen(); };
   });
   { const col = (() => { try { return JSON.parse(localStorage.getItem('kam_col') || '{}'); } catch (e) { return {}; } })(), found = !!(col.extra && col.extra[pack - 1]) || qs.get('unlock') === 'extra' || qs.get('unlock') === 'all' || !!readOpt().openAll, b = $('stExtra'), nm = KT.group('STAGE_NAME')[6] || 'Extra Stage'; let r = {}; try { r = (JSON.parse(localStorage.getItem('kam_rec') || '{}'))[EXTRA[pack - 1]] || {}; } catch (e) {}
@@ -93,7 +102,7 @@ function recScreen(m) {
   show('sRec'); KT.setPack(pack); const names = KT.group('STAGE_NAME'), sc = KT.group('SCORE_CONT'), order = ['story', 'timeattack', 'exact', 'eternal'], mi = Math.max(0, order.indexOf(m));
   let rec = {}; try { rec = JSON.parse(localStorage.getItem('kam_rec') || '{}'); } catch (e) {}
   $('rcHdr').textContent = sc[0]; $('rcMode').textContent = sc[1 + mi] + ' \u25B8'; $('rcMode').onclick = () => recScreen(order[(mi + 1) % 4]);
-  const mmss = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0'), fmt = (r) => m === 'story' ? (r.story ? (r.cleared ? '\u2713 ' : '') + mmss(r.story) : '-') : m === 'exact' ? (r.exactMm !== undefined ? exLabel(r) + '\u00b1' + KT.fmtSize(r.exactMm / 10) : '-') : (r[m] ? KT.fmtSize(r[m]) : '-');
+  const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), fmt = (r) => m === 'story' ? (r.story ? (r.cleared ? '\u2713 ' : '') + mmss(r.story) : '-') : m === 'exact' ? (r.exactMm !== undefined ? exLabel(r) + '\u00b1' + KT.fmtSize(r.exactMm / 10) : '-') : (r[m] ? KT.fmtSize(r[m]) : '-');
   const box = $('rcRows'); box.innerHTML = '';
   STAGES().slice(0, PLAYABLE).forEach((st, i) => { const r = rec[st] || {}, d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'), b = document.createElement('b'); a.textContent = names[i] || st; b.textContent = fmt(r); d.appendChild(a); d.appendChild(b); box.appendChild(d); });
   $('rcBack').onclick = stageScreen;
