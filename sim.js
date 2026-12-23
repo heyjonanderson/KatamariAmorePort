@@ -278,7 +278,8 @@
     }
     return pts;
   }
-  const IBI18 = (() => { try { return require('./tools/ibitsu_sph18.json').points; } catch (e) { return null; } })();
+  // the engine's 18 fixed distort points (tools/ibitsu_sph18.json). Kept inline: they used to be loaded with require(), which a browser does not have, so the live game ran without them until 2026-12-22 (A214)
+  const IBI18 = typeof process !== 'undefined' && process.env && process.env.KNOPTS ? null : [[-0.0,-35.35499954223633,34.757999420166016,1.0],[35.35499954223633,0.0,34.757999420166016,1.0],[-0.0,0.0,49.40299987792969,1.0],[-0.0,35.35499954223633,34.757999420166016,1.0],[-35.35499954223633,0.0,34.757999420166016,1.0],[-35.35499954223633,35.35499954223633,-0.597000002861023,1.0],[-50.0,0.0,-0.597000002861023,1.0],[-35.35499954223633,0.0,-35.95199966430664,1.0],[-35.35499954223633,-35.35499954223633,-0.597000002861023,1.0],[-0.0,-35.35499954223633,-35.95199966430664,1.0],[-0.0,-50.0,-0.597000002861023,1.0],[35.35499954223633,-35.35499954223633,-0.597000002861023,1.0],[35.35499954223633,35.35499954223633,-0.597000002861023,1.0],[-0.0,50.0,-0.597000002861023,1.0],[-0.0,35.35499954223633,-35.95199966430664,1.0],[-0.0,0.0,-50.59700012207031,1.0],[35.35499954223633,0.0,-35.95199966430664,1.0],[50.0,0.0,-0.597000002861023,1.0]];
   function rayContacts(S, R, old, opt) {
     opt = opt || {}; const pos = S.pos, lists = [[], []], dist = opt.dist !== false;
     const mv = [pos[0]-old[0], pos[1]-old[1], pos[2]-old[2]], mlen = Math.hypot(mv[0], mv[1], mv[2]);
@@ -1139,6 +1140,6 @@
     }
   }
 
-  const API = { pathReset, crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
+  const API = { distortPoints, pathReset, crumbleOne, attachMono, takeOff, setVvol, holdInWall, HOLD, cullStuck, waterAt, buildWater, engineHit, buildGround, splineAt, moveMonos, animMonos, FPS, CLIMB, supportAt, create, step, boxClosest, rayHit, segHit, hitFloorAt, rayContacts, hitWalls, tank, readSticks, readCtrl, padSticks, tableParams, lumpsOf, lumpMult, cameraRow, cameraParams, radius, maxSpeed, gravity, groundAt, diamFromVol, sphereVol, mmul, mvec, mtr, eulerView, interpRows, pairs, I3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KSim = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

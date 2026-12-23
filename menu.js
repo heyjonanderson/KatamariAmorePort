@@ -14,7 +14,7 @@ const MODES = [
 ];
 // Mode button labels in each language. These are MY wording (the original draws them as pictures), see A77
 const MODE_NAMES = { en: ['Story', 'Time Attack', 'Eternal', 'Exact Size'], fr: ['Histoire', 'Contre la montre', 'Éternel', 'Taille exacte'], de: ['Geschichte', 'Zeitangriff', 'Ewig', 'Exakte Größe'], it: ['Storia', 'Contro il tempo', 'Eterno', 'Misura esatta'], es: ['Historia', 'Contrarreloj', 'Eterno', 'Tamaño exacto'], ja: ['ストーリー', 'タイムアタック', 'エターナル', 'ジャストサイズ'] };
-{ const n = MODE_NAMES[(window.KText && KText.lang) || 'en'] || MODE_NAMES.en; MODES.forEach((x, i) => { x.name = n[i]; }); }
+{ const n = MODE_NAMES[(window.KText && KText.lang) || 'en'] || MODE_NAMES.en; MODES.forEach((x, i) => { x.name = n[i]; }); MODES.push(MODES.splice(2, 1)[0]); }   // shown as Story, Time Attack, Exact Size, Eternal (Nonny 2026-12-22)
 // The Trial Level is from the free version, so its name and blurb are not in the paid game's text: my wording. {0} is the stage name in the chosen language
 const TRIAL_TEXT = {
   en: ['Trial Level', 'The short version of {0}: its own object layout, 2 minutes, grow as big as you can.'],
