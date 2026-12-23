@@ -86,13 +86,27 @@
     for (const sh of [...doc.styleSheets]) { let rules; try { rules = sh.cssRules; } catch (e) { continue; } for (const r of rules) if (r.style && r.style.backgroundImage && r.style.backgroundImage.includes('url(')) { const v = await fixValue(r.style.backgroundImage); if (v !== r.style.backgroundImage) r.style.backgroundImage = v; } }
     if (!KData._mo && typeof MutationObserver !== 'undefined') { KData._mo = new MutationObserver(ms => { for (const m of ms) { if (m.type === 'attributes') fixEl(m.target); else for (const n of m.addedNodes) if (n.nodeType === 1) { fixEl(n); if (n.querySelectorAll) n.querySelectorAll('[style*="url("]').forEach(fixEl); } } }); KData._mo.observe(doc.documentElement, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true }); }
   };
+  // The player's own import (import.html): everything built from the IPA is kept in this browser's IndexedDB: 'pack' (a KPK1 Blob), 'audio/<name>.caf' (the original sound files) and 'meta'
+  const idb = (mode, fn) => new Promise((ok, no) => { const q = indexedDB.open('katamari-import', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onerror = () => no(q.error); q.onsuccess = () => { const t = q.result.transaction('f', mode), r = fn(t.objectStore('f')); t.oncomplete = () => { q.result.close(); ok(r && r.result); }; t.onerror = t.onabort = () => { q.result.close(); no(t.error || new Error('storage is full')); }; }; });
+  const KStore = { get: k => idb('readonly', s => s.get(k)), put: (k, v) => idb('readwrite', s => s.put(v, k)), clear: () => idb('readwrite', s => s.clear()), VERSION: 1 };
+  async function openStore() {
+    const meta = await KStore.get('meta'); if (!meta || meta.version !== KStore.VERSION) return null; const pk = await open(await KStore.get('pack')), au = new Set(meta.audio);
+    return { has: n => pk.has(n) || au.has(n), names: () => pk.names().concat(meta.audio), size: n => pk.size(n), bytes: async n => au.has(n) ? new Uint8Array(await KStore.get(n)) : pk.bytes(n), async read(n) { return au.has(n) ? KStore.get(n) : pk.read(n); }, meta };
+  }
+  const flag = () => { try { return localStorage.getItem('kimport') === '1'; } catch (e) { return false; } };
+  if (typeof indexedDB !== 'undefined' && typeof document !== 'undefined' && flag() && !/[?&](kpk|noimport)=/.test(root.location.search)) KData.ready = (async () => {
+    const s = await openStore(); if (!s) { localStorage.removeItem('kimport'); return; }
+    KData.imported = true; KData.mount(s); if (document.readyState === 'loading') await new Promise(ok => document.addEventListener('DOMContentLoaded', ok)); await KData.cssFix();
+  })().catch(e => { console.error('import', e); });
+  // The public release has no game files on the server (tools/make_release.js writes KNOGAME into the page): without an import, go to the import page
+  if (root.KNOGAME && typeof document !== 'undefined' && !/[?&]kpk=/.test(root.location.search)) KData.ready = KData.ready.then(() => { if (!KData.imported) { root.location.replace('import.html'); return new Promise(() => { }); } });
   // ?kpk=<url> mounts a pack before the page starts; the page awaits KData.ready
   try {
     const m = root.location && /[?&]kpk=([^&]+)/.exec(root.location.search);
     if (m) KData.ready = (async () => { const r = await fetchOk(decodeURIComponent(m[1])); KData.mount(await open(await r.arrayBuffer())); if (typeof document !== 'undefined') { if (document.readyState === 'loading') await new Promise(ok => document.addEventListener('DOMContentLoaded', ok)); await KData.cssFix(); } })().catch(e => { console.error('pack', e); });
   } catch (e) { /* node */ }
 
-  const api = { build, open, MAGIC, KData };
+  const api = { build, open, MAGIC, KData, KStore, openStore };
   root.KPack = api; root.KData = KData;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

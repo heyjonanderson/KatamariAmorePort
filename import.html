@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Katamari Amore: add your game</title>
+<style>
+  :root { color-scheme: dark; --bg: #120a26; --card: #21143f; --line: #6a4fb0; --fg: #f6f1ff; --mut: #b9abd9; --go: #ffd24a; --bad: #ff8f8f; }
+  * { box-sizing: border-box; } body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 0, #3a2170, var(--bg) 60%); color: var(--fg); font: 16px/1.5 "Trebuchet MS", system-ui, sans-serif; padding: 24px max(16px, env(safe-area-inset-left)); }
+  main { width: 100%; max-width: 560px; } h1 { font-size: 26px; line-height: 1.2; margin: 0 0 8px; text-wrap: balance; } p { margin: 0 0 14px; color: var(--mut); }
+  #drop { display: block; border: 2px dashed var(--line); border-radius: 18px; background: var(--card); padding: 40px 20px; text-align: center; cursor: pointer; } #drop.over, #drop:focus-within { border-color: var(--go); }
+  #drop b { display: block; font-size: 19px; } #drop span { color: var(--mut); font-size: 14px; } #file { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .box { background: var(--card); border-radius: 18px; padding: 22px 20px; } #bar { height: 12px; border-radius: 6px; background: #0006; overflow: hidden; margin: 12px 0 8px; } #fill { height: 100%; width: 0; background: linear-gradient(90deg, #ff4d4d, #ffa53d, #ffe94d, #4de06a, #4d9bff, #b45dff); }
+  button, .btn { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 12px 22px; background: var(--go); color: #2b1b00; cursor: pointer; text-decoration: none; display: inline-block; } button.q { background: transparent; color: var(--mut); font-weight: 400; text-decoration: underline; padding: 12px 8px; }
+  #err { color: var(--bad); } ul { margin: 14px 0 0; padding-left: 20px; color: var(--mut); font-size: 14px; } [hidden] { display: none !important; }
+</style></head><body><main>
+  <h1>Add your copy of Katamari Amore</h1>
+  <div id="sPick"><p>This page builds the game from your own copy of the iOS app, version 1.3.2. It happens on this device. The file is not uploaded.</p>
+    <label id="drop"><b>Drop your decrypted IPA here</b><span>or tap to choose the file</span><input type="file" id="file" accept=".ipa,.zip,application/octet-stream,application/zip"></label>
+    <p id="err" role="alert" hidden style="margin-top:14px"></p>
+    <ul><li>The IPA must be decrypted. A file straight from the App Store does not work.</li><li>It needs about 250 MB of space in this browser, and takes under a minute.</li><li>You do this once per browser. Clearing the site data removes it.</li></ul></div>
+  <div id="sWork" class="box" hidden><b id="step">Reading the file</b><div id="bar"><div id="fill"></div></div><p style="margin:0">Keep this page open.</p></div>
+  <div id="sDone" class="box" hidden><p id="sum" style="color:var(--fg)"></p><a class="btn" href="menu.html">Play</a> <button class="q" id="wipe">Remove the game from this browser</button></div>
+</main>
+<script src="pack.js?v=3"></script>
+<script>
+const $ = id => document.getElementById(id), show = id => { for (const s of ['sPick', 'sWork', 'sDone']) $(s).hidden = s !== id; };
+function fail(t) { show('sPick'); $('err').textContent = t; $('err').hidden = false; }
+function take(f) {
+  if (!f) return; $('err').hidden = true; if (typeof DecompressionStream === 'undefined' || typeof indexedDB === 'undefined') { fail('This browser is too old for the import. Please update it.'); return; }
+  show('sWork'); $('fill').style.width = '0'; $('step').textContent = 'Reading the file'; try { localStorage.removeItem('kimport'); } catch (e) {} if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  const w = new Worker('import_worker.js?v=1');
+  w.onerror = e => { w.terminate(); fail('The import stopped: ' + (e.message || 'unknown error')); };
+  w.onmessage = e => { const m = e.data; if (m.error) { w.terminate(); fail(m.error === 'not a zip' || /no Payload/.test(m.error) ? 'That file is not an IPA.' : m.error); return; }
+    if (m.ok) { w.terminate(); try { localStorage.setItem('kimport', '1'); } catch (q) {} done(m); return; } $('step').textContent = m.step; $('fill').style.width = (100 * m.done / m.total) + '%'; };
+  w.postMessage(f);
+}
+function done(m) { $('sum').textContent = 'Ready. ' + m.files.toLocaleString() + ' files and ' + m.audio + ' sounds, ' + m.mb + ' MB, saved in this browser.'; show('sDone'); }
+$('file').onchange = e => { take(e.target.files[0]); e.target.value = ''; };
+for (const ev of ['dragover', 'dragenter']) addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('over'); }); for (const ev of ['dragleave', 'drop']) addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('over'); }); addEventListener('drop', e => { if (!$('sPick').hidden) take(e.dataTransfer.files[0]); });
+$('wipe').onclick = async () => { try { localStorage.removeItem('kimport'); await KPack.KStore.clear(); } catch (e) {} show('sPick'); };
+KPack.KStore.get('meta').then(m => { if (m && m.version === KPack.KStore.VERSION && localStorage.getItem('kimport') === '1') done({ files: m.files, audio: m.audio.length, mb: Math.round(m.bytes / 1e6) }); }).catch(() => {});
+</script></body></html>

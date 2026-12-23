@@ -22,8 +22,8 @@
     }
     return { dv, base, segs, crypt, u8 };
   }
-  function build(app) {
-    return (async () => {
+  // the first file without an extension that is a Mach-O file, with its segments; throws for an encrypted one
+  async function executable(app) {
       let M = null;
       for (const n of app.list().filter(n => !n.includes('/') && !/\./.test(n))) {   // the executable has no extension: the first one that is a Mach-O file
         const u8 = await app.read(n), m = u8.length > 8 ? new DataView(u8.buffer, u8.byteOffset, 4).getUint32(0, false) : 0;
@@ -31,6 +31,11 @@
       }
       if (!M) throw new Error('executable not found in the app folder');
       if (M.crypt) throw new Error('the executable is encrypted (App Store build). Use a decrypted IPA.');
+      return M;
+  }
+  function build(app) {
+    return (async () => {
+      const M = await executable(app);
       const at = vm => { for (const s of M.segs) if (vm >= s.vm && vm < s.vm + s.fs) return M.base + s.fo + (vm - s.vm); throw new Error('address 0x' + vm.toString(16) + ' is outside the file'); };
       const W = vm => M.dv.getUint32(at(vm), true), F = vm => M.dv.getFloat32(at(vm), true), S = vm => M.dv.getInt32(at(vm), true);
       // Python round(): half to even on exact ties
@@ -53,6 +58,6 @@
       return { 'data/intro.json': JSON.stringify(out) };
     })();
   }
-  const api = { build };
+  const api = { build, executable };
   root.KImp_intro = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

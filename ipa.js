@@ -72,6 +72,24 @@
     const z = zipOpen(u8), pre = z.names().map(n => /^(Payload\/[^/]+\.app\/)/.exec(n)).find(Boolean); if (!pre) throw new Error('no Payload/*.app in the zip');
     return { list: () => z.names().filter(n => n.startsWith(pre[1]) && !n.endsWith('/')).map(n => n.slice(pre[1].length)), read: n => z.read(pre[1] + n) };
   }
+  // The same from a File or Blob, reading only the parts that are needed (an IPA is 200 MB: a phone should not hold it all)
+  async function appFromBlob(blob) {
+    const rd = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer()), n = blob.size, tail = await rd(Math.max(0, n - 65600), n), tv = new DataView(tail.buffer); let e = tail.length - 22;
+    while (e >= 0 && tv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('not a zip');
+    const count = tv.getUint16(e + 10, true), dlen = tv.getUint32(e + 12, true), doff = tv.getUint32(e + 16, true), dir = await rd(doff, doff + dlen), dv = new DataView(dir.buffer), td = new TextDecoder(), ents = new Map(); let p = 0;
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('bad zip directory');
+      const nl = dv.getUint16(p + 28, true); ents.set(td.decode(dir.subarray(p + 46, p + 46 + nl)), { method: dv.getUint16(p + 10, true), csize: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) }); p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+    }
+    const pre = [...ents.keys()].map(k => /^(Payload\/[^/]+\.app\/)/.exec(k)).find(Boolean); if (!pre) throw new Error('no Payload/*.app in the zip');
+    return {
+      list: () => [...ents.keys()].filter(k => k.startsWith(pre[1]) && !k.endsWith('/')).map(k => k.slice(pre[1].length)),
+      async read(k) {
+        const z = ents.get(pre[1] + k); if (!z) throw new Error('not in zip: ' + k); const h = await rd(z.off, z.off + 30), hv = new DataView(h.buffer), s = z.off + 30 + hv.getUint16(26, true) + hv.getUint16(28, true), raw = await rd(s, s + z.csize);
+        if (z.method === 0) return raw; if (z.method !== 8) throw new Error('zip method ' + z.method); return inflateRaw(raw);
+      },
+    };
+  }
   // Every type 1 chunk of the given .dat files (default: all) as { 'tex/<dat stem>/<chunk>.png': bytes }, like tools/dump_tex.py. onFile(name) for progress
   async function decodeImages(app, only, onFile) {
     const out = {}, files = app.list().filter(n => /\.dat$/.test(n) && !n.includes('/') && (!only || only.includes(n.slice(0, -4))));
@@ -79,6 +97,6 @@
     return out;
   }
 
-  const api = { zipOpen, datParse, imageDecode, pngEncode, appFromZip, decodeImages, crc32 };
+  const api = { zipOpen, datParse, imageDecode, pngEncode, appFromZip, appFromBlob, decodeImages, crc32 };
   root.KIpa = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

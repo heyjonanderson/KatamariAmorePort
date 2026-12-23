@@ -53,3 +53,11 @@ The importer is now JavaScript modules in `imp/`, one per Python exporter, run b
 - Not done: `play.json` (`export_play.py`, split into five pieces for the local model), the two tables read from the binary (`kparam.json`, `intro.json`), music and sound encoding to a browser format.
 - Known difference: `tools/export.py` drops the models that MAP_LOC does not list (S004 three, S009 one); `data/` keeps them and so does `imp_models`. The game never places them, so play is identical.
 - Most of these modules were written by the local model on the 5090 and then fixed here where its output failed the check (the stage module, the IMA4 step table, the models filter).
+
+## Status (2026-12-22): the importer is complete and runs in the browser
+- `imp_play` (21 `play.json`), `imp_extra` (Pac-Man maze and Galaga tables from the executable, plus `intro.json`) finish the set. The IPA gives 2,132 files. Every one of the 1,725 images has the same pixels as the repo, and the only files the repo has beyond that are Nonny's two sprites and two unused sheets.
+- `import.html` and `import_worker.js`: the player picks a decrypted IPA, a worker builds the pack and stores it with the 170 original CAF files in IndexedDB. 243 MB, about 12 s here. The IPA is read in slices, never whole. An encrypted IPA, a wrong file, and too little space each give a plain message.
+- `pack.js` mounts that data on every page (`localStorage` `kimport` = 1; `?noimport=1` skips it). `audio.js` decodes the CAF files itself, so imported sound is lossless and does not need the browser's AAC decoder.
+- `tools/make_release.js <folder>`: the public release, 35 files, 0.5 MB, no game files. The menu goes to the import page when nothing is imported.
+- `tests/import_page.js <decrypted.ipa>` runs all of it with every game file on the server blocked (`BASE=` tests a release folder).
+- Left: try it on real phones (iOS Safari and Android), a dump made by other tools than Clutch, and the switch of the public page to the release folder.

@@ -81,6 +81,6 @@ async function build(app, K, ctx) {
   }
   return files;
 }
-const api = { build };
+const api = { build, parseMonolist };
 (typeof window !== 'undefined' ? window : globalThis).KImp_stage = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -19,10 +19,15 @@
   function load(name) {
     const E1 = WAVS.has(name) ? '.wav' : '.m4a', E2 = WAVS.has(name) ? '.m4a' : '.wav';
     if (buf.has(name)) return Promise.resolve(buf.get(name)); if (pending.has(name)) return pending.get(name);
-    const D = root.KData, p = (D ? D.ready.then(() => D.buf(BASE + name + E1).catch(() => D.buf(BASE + name + E2))) : fetch(BASE + name + E1).then(r => r.ok ? r : fetch(BASE + name + E2)).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }))   // everything is AAC now (A68); the .wav is only a fallback
+    // imported from the player's IPA: the original CAF file, decoded here (imp/audio_caf.js), no browser codec needed
+    const caf = () => cafLib().then(() => root.KData.buf(BASE + name + '.caf')).then(a => { const c = root.KImp_caf.decodeCaf(new Uint8Array(a)), b = ctx.createBuffer(c.channels, c.frames, c.sampleRate); for (let k = 0; k < c.channels; k++) b.copyToChannel(c.data[k], k); buf.set(name, b); return b; }).catch(() => null);
+    const D = root.KData, web = () => (D ? D.ready.then(() => D.buf(BASE + name + E1).catch(() => D.buf(BASE + name + E2))) : fetch(BASE + name + E1).then(r => r.ok ? r : fetch(BASE + name + E2)).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }))   // everything is AAC now (A68); the .wav is only a fallback
       .then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => { buf.set(name, b); return b; }).catch(() => null);
+    const p = D ? D.ready.then(() => D.has(BASE + name + '.caf') ? caf() : D.imported ? null : web()) : web();
     pending.set(name, p); return p;
   }
+  let cafP = null;
+  function cafLib() { return root.KImp_caf ? Promise.resolve() : cafP || (cafP = new Promise((ok, no) => { const s = root.document.createElement('script'); s.src = 'imp/audio_caf.js?v=1'; s.onload = ok; s.onerror = no; root.document.head.appendChild(s); })); }
   // Cutting a source in the middle of a sample made a short odd tone (tester 2026-12-09, A173): the track gain ramps to zero over 0.15 s and the sources stop after that
   function dropBgm() { const ns = bgmNodes, tg = bgmTg; bgmNodes = []; bgmTg = null; if (!ns.length) return; if (tg && ctx) { try { const t = ctx.currentTime; tg.gain.cancelScheduledValues(t); tg.gain.setValueAtTime(tg.gain.value, t); tg.gain.linearRampToValueAtTime(0, t + 0.15); } catch (e) { } setTimeout(() => { for (const n of ns) { try { n.stop(); } catch (e) { } } }, 200); } else for (const n of ns) { try { n.stop(); } catch (e) { } } }
   function stopBgm() { dropBgm(); wantBgm = null; }
