@@ -31,6 +31,10 @@ All 18 stages and the three extra stages are in, with Story, Time Attack, Exact 
 
 To run it on your own computer: `python3 serve.py`, or `serve.bat` on Windows.
 
+## License
+
+The code is under the MIT license, see `LICENSE`. That does not cover Nonny's pictures (`art/`, `ui/`, and the pictures in `native/res/`), the fonts and libraries, which have their own licenses (`native/res/LICENSES.txt`, `native/third_party/`), or anything that belongs to Bandai Namco.
+
 ## Thanks
 
 Nonny for the artwork, the testing, and a lot of knowledge about the series. Tomgoof for the testing.
