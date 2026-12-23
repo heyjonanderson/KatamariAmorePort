@@ -1,5 +1,5 @@
 // Builds the game's data from the player's decrypted IPA, inside this browser (import.html). Nothing is sent anywhere. Messages out: { step, done, total } while working, then { ok, files, audio, mb } or { error }.
-importScripts('ipa.js?v=2', 'pack.js?v=3');
+importScripts('ipa.js?v=2', 'pack.js?v=4');
 const MODS = ['stage', 'models', 'strings', 'names', 'info', 'core', 'ui', 'play', 'extra'], NEEDS_TEX = new Set(['models', 'core']);
 const NOSPACE = 'There is not enough free space for this site. About 250 MB is needed. Private windows often have less.';
 const say = m => postMessage(m), K = self.KIpa, { build, KStore } = self.KPack;
@@ -20,9 +20,9 @@ async function run(file) {
   const tex = await K.decodeImages(app), all = {}; step('Building the game');
   for (const m of MODS) { const f = await (await mod('imp/imp_' + m + '.js')).build(app, K, NEEDS_TEX.has(m) ? { tex } : {}); for (const k in f) all[k] = f[k]; step('Building the game'); }
   const te = new TextEncoder(), pack = build(Object.keys(all).map(k => ({ name: k, data: typeof all[k] === 'string' ? te.encode(all[k]) : all[k] }))); let mb = pack.length;
-  await KStore.clear(); await KStore.put('pack', new Blob([pack]));
+  await KStore.clear(); await KStore.put('pack', pack.byteLength === pack.buffer.byteLength ? pack.buffer : pack.slice().buffer);
   for (const n of cafs) { const u = await app.read(n); mb += u.length; await KStore.put('audio/' + n, u.byteLength === u.buffer.byteLength ? u.buffer : u.slice().buffer); step('Music and sounds'); }
   await KStore.put('meta', { version: KStore.VERSION, audio: cafs.map(n => 'audio/' + n), files: Object.keys(all).length, bytes: mb, at: Date.now() });
   say({ ok: true, files: Object.keys(all).length, audio: cafs.length, mb: Math.round(mb / 1e6) });
 }
-onmessage = e => run(e.data).catch(err => { const t = String((err && err.message) || err); say({ error: err && err.name === 'QuotaExceededError' || /storage is full|quota/i.test(t) ? NOSPACE : /encrypted/.test(t) ? 'This IPA is still encrypted. It has to be decrypted first.' : /not a zip|no Payload|bad zip/.test(t) ? 'That file is not an IPA.' : t }); });
+onmessage = e => run(e.data).catch(err => { const t = String((err && err.message) || err); say({ error: err && err.name === 'QuotaExceededError' || /quota/i.test(t) ? NOSPACE : /encrypted/.test(t) ? 'This IPA is still encrypted. It has to be decrypted first.' : /not a zip|no Payload|bad zip/.test(t) ? 'That file is not an IPA.' : /did not save/.test(t) ? 'The import stopped. Please try again.' : t }); });

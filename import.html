@@ -21,7 +21,7 @@
   <div id="sDone" class="box" hidden><p id="sum" style="color:var(--fg)"></p><a class="btn" href="menu.html">Play</a> <button class="q" id="wipe">Remove the game from this browser</button></div>
 </main>
 <script src="lang.js?v=2"></script>
-<script src="pack.js?v=3"></script>
+<script src="pack.js?v=4"></script>
 <script>
 const $ = id => document.getElementById(id), tr = KLang.tr, NAMES = [['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano'], ['es', 'Español'], ['ja', '日本語']], show = id => { for (const s of ['sPick', 'sWork', 'sDone']) $(s).hidden = s !== id; };
 for (const [c, n] of NAMES) { const o = document.createElement('option'); o.value = c; o.textContent = n; $('lang').appendChild(o); }
@@ -32,7 +32,7 @@ function fail(t) { lastErr = t; show('sPick'); $('err').textContent = tr(t); $('
 function take(f) {
   if (!f) return; $('err').hidden = true; if (typeof DecompressionStream === 'undefined' || typeof indexedDB === 'undefined') { fail('This browser is too old for the import. Please update it.'); return; }
   show('sWork'); $('fill').style.width = '0'; $('step').textContent = tr('Reading the file'); try { localStorage.removeItem('kimport'); } catch (e) {} if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  const w = new Worker('import_worker.js?v=1');
+  const w = new Worker('import_worker.js?v=2');
   w.onerror = e => { w.terminate(); console.error(e.message); fail('The import stopped. Please try again.'); };
   w.onmessage = e => { const m = e.data; if (m.error) { w.terminate(); fail(m.error); return; }
     if (m.ok) { w.terminate(); try { localStorage.setItem('kimport', '1'); } catch (q) {} done(m); return; } $('step').textContent = tr(m.step); $('fill').style.width = (100 * m.done / m.total) + '%'; };

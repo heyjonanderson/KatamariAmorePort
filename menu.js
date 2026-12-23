@@ -211,7 +211,7 @@ async function briefExtra() {
 
 (async function () {
   KLang.dom(document.body); document.documentElement.lang = KT.lang; KT.fit($('box')); await KT.load();
-  if (KT.lang === 'ja') { $('tLogo').style.display = 'none'; $('tLogoJa').style.display = 'block'; $('tPort').src = 'art/nonny/PORT_J.png'; Object.assign($('tPort').style, { left: '180px', top: '76px', width: '121px', height: '52px' }); }
+  if (KT.lang === 'ja') { $('tLogo').style.display = 'none'; $('tLogoJa').style.display = 'block'; $('tPort').style.display = 'block'; }
   $('tLang').textContent = KT.LANGS.find(x => x[0] === KT.lang)[1] + ' \u25B8'; $('tLang').onclick = e => { e.stopPropagation(); KT.nextLang(); location.reload(); };
   if (qs.get('screen')) KSnd.bgm('KD_BGM_00'); if (qs.get('screen') === 'pack') packScreen(); else if (qs.get('screen') === 'stage') stageScreen(); else if (qs.get('screen') === 'mode') modeScreen(); else if (qs.get('screen') === 'demo') demo(stageScreen); else logo();
 })();
