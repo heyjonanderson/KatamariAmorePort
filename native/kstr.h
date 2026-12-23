@@ -16,5 +16,6 @@ int  kstr_count(KStr *K, const char *group);
 const char *kstr_tr(const KStr *K, const char *english);
 void kstr_time(KStr *K, double seconds, char *out, size_t n);                  /* 3 minutes and 20 seconds */
 void kpages_add(KPages *P, KStr *K, const char *group, int from, int to, const KFill *v);   /* cleans the markers out and fills in goal, time, size. to -1: the whole group */
+void kpages_text(KPages *P, const char *text);                                 /* a page as it is */
 void kpages_clear(KPages *P);
 #endif

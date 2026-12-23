@@ -19,7 +19,7 @@ typedef struct { GLF(DECL) } GLT;
 typedef struct { GLuint tex; size_t off; int n; } Sub;
 typedef struct { char *name; size_t voff; int nv, nsub; Sub *sub; } Model;
 typedef struct { GLuint vbo, ibo; Model *m; int n; GLuint *tex; int ntex; unsigned char *blob; } Group;
-struct KDraw { GLT gl; GLuint prog; GLint vp, model, tex, use, tint, light, alpha, flat; Group map, obj, core, ouji, alb; GLuint ballV, ballI, ripV, ripI, ripTex, uiV, uiI, quadI; Sub ball; int *kindModel, **kindFrames; const KSim *S; float clear[3]; double far; char err[600]; };
+struct KDraw { GLT gl; GLuint prog; GLint vp, model, tex, use, tint, light, alpha, flat; Group map, obj, core, ouji, alb; GLuint ballV, ballI, ripV, ripI, ripTex, uiV, uiI, quadI; Sub ball; int *kindModel, **kindFrames; const KSim *S; float clear[3]; double far, vpm[16]; char err[600]; };
 static const char *VS = "attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aUv; uniform mat4 uVP; uniform mat4 uModel; varying vec3 vN; varying vec2 vUv;\n"
   "void main() { gl_Position = uVP * (uModel * vec4(aPos, 1.0)); vN = mat3(uModel) * aNrm; vUv = aUv; }\n";
 static const char *FS = "varying vec3 vN; varying vec2 vUv; uniform sampler2D uTex; uniform float uUseTex; uniform vec3 uTint; uniform vec3 uLight; uniform float uAlpha; uniform float uFlat;\n"
@@ -101,7 +101,7 @@ void kdraw_frame(KDraw *D, KPlay *P, int w, int h, double alpha) {
   for (i = 0; i < 3; i++) { rb[i] = full[i] - pos[i]; d0[i] = full[i] - tgt[i]; } lb = sqrt(rb[0]*rb[0] + rb[1]*rb[1] + rb[2]*rb[2]); if (lb == 0) lb = 1; len0 = sqrt(d0[0]*d0[0] + d0[1]*d0[1] + d0[2]*d0[2]); if (len0 == 0) len0 = 1; hz = sqrt(d0[0]*d0[0] + d0[2]*d0[2]); if (hz == 0) hz = 1; e = e0 = atan2(d0[1], hz);
   for (i = 0; i < 3; i++) rb[i] /= lb; if (kx != KX_GALAGA && kx != KX_PAC && !(kx == KX_KUMA && S->hitWater) && ksim_ray(S, pos, rb, lb, 1, &t)) { double sw = fmin(10 + 75 * fmin(1, fmax(0, 1 - t / lb)), 85 - e0 * 180 / PI); e = e0 + fmax(0, sw) * PI / 180; } if (C[5] > 0.001) e = fmax(e, e + (82 * PI / 180 - e) * C[5]);
   eye[0] = tgt[0] + d0[0] / hz * cos(e) * len0; eye[1] = fmax(pos[1] - R + 0.1, tgt[1] + sin(e) * len0); eye[2] = tgt[2] + d0[2] / hz * cos(e) * len0; if (gal) { eye[0] = tgt[0] = tgt[1] = tgt[2] = 0; eye[1] = 100; eye[2] = -200; }   /* Galaga looks at fixed points (A186) */
-  tn = tan(24 * PI / 180); fy = 2 * atan(tn * h / w); if (P->wide) fy = fmax(fy, 2 * atan(tn / 1.5)); nr = fmax(R * 0.03, 0.05); nf = 1 / (nr - D->far); pj[5] = 1 / tan(fy / 2); pj[0] = -pj[5] / ((double)w / h); pj[10] = (D->far + nr) * nf; pj[11] = -1; pj[14] = 2 * D->far * nr * nf; look(eye, tgt, lk); mul4(pj, lk, vp); for (i = 0; i < 16; i++) f16[i] = (float)vp[i];
+  tn = tan(24 * PI / 180); fy = 2 * atan(tn * h / w); if (P->wide) fy = fmax(fy, 2 * atan(tn / 1.5)); nr = fmax(R * 0.03, 0.05); nf = 1 / (nr - D->far); pj[5] = 1 / tan(fy / 2); pj[0] = -pj[5] / ((double)w / h); pj[10] = (D->far + nr) * nf; pj[11] = -1; pj[14] = 2 * D->far * nr * nf; look(eye, tgt, lk); mul4(pj, lk, vp); for (i = 0; i < 16; i++) f16[i] = (float)(D->vpm[i] = vp[i]);
   g->UseProgram(D->prog); g->Uniform1f(D->alpha, 1); g->Uniform1f(D->flat, 0); g->Uniform3f(D->light, 0.5f, 1, 1); g->UniformMatrix4fv(D->vp, 1, GL_FALSE, f16); g->Uniform1i(D->tex, 0); g->ActiveTexture(GL_TEXTURE0); for (i = 0; i < 3; i++) g->EnableVertexAttribArray((GLuint)i);
   bind(D, D->map.vbo, D->map.ibo); for (i = 0; i < D->map.n; i++) drawModel(D, &D->map.m[i], I, Z, 1);
   bind(D, D->obj.vbo, D->obj.ibo);
@@ -155,5 +155,7 @@ int kdraw_model(KDraw *D, int album, const char *name, int x, int y, int w, int 
   D->gl.Enable(GL_SCISSOR_TEST); D->gl.Scissor(x, y, w, h); D->gl.Viewport(x, y, w, h); D->gl.DepthMask(GL_TRUE); D->gl.Clear(GL_DEPTH_BUFFER_BIT); D->gl.Enable(GL_DEPTH_TEST); D->gl.DepthFunc(GL_LESS); D->gl.Disable(GL_CULL_FACE); D->gl.UseProgram(D->prog); D->gl.UniformMatrix4fv(D->vp, 1, GL_FALSE, f16); D->gl.Uniform1f(D->alpha, 1); D->gl.Uniform1f(D->flat, 0); D->gl.Uniform3f(D->light, 0.5f, 1, 1);
   bind(D, g->vbo, g->ibo); drawModel(D, m, I, Z, 1); D->gl.Disable(GL_SCISSOR_TEST); return 1;
 }
+int kdraw_project(const KDraw *D, const double *p, double *o) { const double *m = D->vpm; double w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; if (w < 0.05) return 0; o[0] = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * 0.5 + 0.5; o[1] = 0.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * 0.5; o[2] = w; return 1; }
+void kdraw_add(KDraw *D, int on) { D->gl.BlendFunc(GL_SRC_ALPHA, on ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA); }
 void kdraw_view(KDraw *D, int w, int h) { D->gl.Viewport(0, 0, w, h); }
 void kdraw_close(KDraw *D) { if (!D) return; if (D->prog) { groupFree(D, &D->map); groupFree(D, &D->obj); groupFree(D, &D->core); groupFree(D, &D->ouji); groupFree(D, &D->alb); } kindsFree(D); free(D); }

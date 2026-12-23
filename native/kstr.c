@@ -30,4 +30,5 @@ static char *clean(const char *s, const KFill *v, int *big, int latin) {
   while (n && (o[n-1] == ' ' || o[n-1] == '\n')) n--; o[n] = 0; for (e = o; *e == ' ' || *e == '\n'; e++) ; memmove(o, e, strlen(e) + 1); return o;
 }
 void kpages_add(KPages *P, KStr *K, const char *g, int from, int to, const KFill *v) { int i, n = kstr_count(K, g); if (to < 0 || to > n) to = n; for (i = from; i < to && P->n < 24; i++) { int big; char *s = clean(kstr_get(K, g, i), v, &big, K->lang != 5); if (!s) continue; if (!*s) { free(s); continue; } P->text[P->n] = s; P->big[P->n++] = big; } }
+void kpages_text(KPages *P, const char *t) { char *s; if (P->n >= 24 || !(s = malloc(strlen(t) + 1))) return; strcpy(s, t); P->big[P->n] = 0; P->text[P->n++] = s; }
 void kpages_clear(KPages *P) { int i; for (i = 0; i < P->n; i++) free(P->text[i]); memset(P, 0, sizeof *P); }

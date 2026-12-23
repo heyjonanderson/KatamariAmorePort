@@ -1,6 +1,7 @@
 #include "kui.h"
 #include "kalbum.h"
 #include "khud.h"
+#include "klang2.h"
 #include "kintro.h"
 #include <math.h>
 #include <stdio.h>
@@ -10,7 +11,7 @@ enum { TX_LOGO, TX_TITLE, TX_NAME, TX_BG, TX_KR, TX_ST1, TX_ST2, TX_ST3, TX_KING
 static const char *const FILES[TX_N] = { "ui/TITLE/TITLE000.png", "ui/TITLE/TITLE001.png", "ui/LOGOE/TITLE_L.png", "ui/MODE/ModMBG.png", "ui/MODE/ModK&R.png", "ui/MODE/ModSTAG1.png", "ui/MODE/ModSTAG2.png", "ui/MODE/ModSTAG3.png", "ui/KING/KinSKING.png", "ui/KING/KinSKNG2.png", "ui/GAMEDT2x/GiRes00.png", "ui/GAMEDT2x/GiRes01.png",
   "ui/EXTRA/ExtEXMNU.png", "ui/EXTRA/ExtEXMN2.png", "ui/EXTRA/ExtEXMN3.png", "ui/SCORE/ScoSPC2.png", "ui/SCORE/ScoSCORE.png", "ui/ALBUM/AlbSPC.png", "ui/ALBUM/AlbBG0.png", "ui/ALBUM/AlbBG1.png", "ui/GAMEDT2x/GiEXRSLT.png", "ui/GAMEDT2x/GiEXRSOS.png", "ui/IMAGE/SYSIMG04.png", "ui/IMAGE/SYSIMG03.png" };
 static const double TW[TX_N] = { 256, 512, 512, 512, 512, 512, 512, 512, 512, 256, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 128, 128 }, TH[TX_N] = { 256, 512, 512, 512, 512, 512, 512, 512, 512, 64, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 128, 128 };   /* size on the 480 x 320 page */
-struct KUi { KDraw *D; KText *T; KFiles *F; KSound *A; KSave *V; KStr *K; unsigned tx[TX_N], re, portJ; int scr, pack, slot, mode, paused, cmd, keys, ok, back, dir, nav, focus, want, nhot; double hot[40][4], mx, my, sx, sy, ss; int click; double t, sayT; KPages pg; int page, endPage, bigSeen, said, saved, resWon; double overT, bgmAt; char note[200]; int recAt, albPack, albStage, albPage, albSel, view[4], pw, ph; KAlbum alb; KIntro *intro; unsigned char seen[128]; char toast[200]; double toastT; int kin, kinOut, intro1, storyThen, optPage, pauseOpt, minuteSaid; double kinP, kinT, rb; int kinSe; const char *kinModel; };   /* kin: 0 none, 1 in, 2 talk, 3 out, 4 rainbow, 5 done */
+struct KUi { KDraw *D; KText *T; KFiles *F; KSound *A; KSave *V; KStr *K; unsigned tx[TX_N], re, portJ; int scr, pack, slot, mode, paused, cmd, keys, ok, back, dir, nav, focus, want, nhot; double hot[40][4], mx, my, sx, sy, ss; int click; double t, sayT; KPages pg; int page, endPage, bigSeen, said, saved, resWon; double overT, bgmAt; char note[200]; int recAt, albPack, albStage, albPage, albSel, view[4], pw, ph; KAlbum alb; KIntro *intro; unsigned char seen[128]; char toast[200]; double toastT; int kin, kinOut, intro1, storyThen, optPage, pauseOpt, minuteSaid; double kinP, kinT, rb; int kinSe, fell, warp, warpNo; double warpT; const char *kinModel; };   /* kin: 0 none, 1 in, 2 talk, 3 out, 4 rainbow, 5 done */
 static const double WHITE[4] = { 1, 1, 1, 1 };
 
 static unsigned resTex(KDraw *D, const char *dir, const char *n) { char p[600]; FILE *f; long l; unsigned char *b; unsigned t = 0; snprintf(p, sizeof p, "%s%s", dir, n); f = fopen(p, "rb"); if (!f) return 0; if (!fseek(f, 0, SEEK_END) && (l = ftell(f)) > 0 && (b = malloc((size_t)l))) { rewind(f); if (fread(b, 1, (size_t)l, f) == (size_t)l) t = kdraw_texture_mem(D, b, (size_t)l); free(b); } fclose(f); return t; }
@@ -23,7 +24,7 @@ int kui_holds(const KUi *U) { return U->scr == KS_PLAY && U->kin > 0 && U->kin <
 void kui_choice(const KUi *U, int *s, int *m) { *s = (U->pack - 1) * 7 + U->slot + 1; *m = U->slot == 6 ? KM_EXTRA : U->mode; }
 static void se(KUi *U, const char *n) { ksound_se(U->A, n); }
 void kui_goto(KUi *U, int s) {
-  U->scr = s; U->t = 0; U->focus = -1; U->want = 0; U->note[0] = 0; U->paused = 0; U->click = U->ok = U->back = U->dir = 0; if (s != KS_RESULT) U->overT = 0; if (s == KS_PLAY) { memset(U->seen, 0, sizeof U->seen); U->toastT = 0; U->kin = 0; U->pauseOpt = 0; }
+  U->scr = s; U->t = 0; U->focus = -1; U->want = 0; U->note[0] = 0; U->paused = 0; U->click = U->ok = U->back = U->dir = 0; if (s != KS_RESULT) U->overT = 0; if (s == KS_PLAY) { memset(U->seen, 0, sizeof U->seen); U->toastT = 0; U->kin = 0; U->fell = U->warp = 0; U->pauseOpt = 0; }
   if (s == KS_TITLE) ksound_bgm(U->A, "KD_BGM_00"); else if (s == KS_PACK || s == KS_STAGE || s == KS_MODE || s == KS_RECORDS || s == KS_OPTIONS) ksound_bgm(U->A, "KD_BGM_01"); else if (s == KS_ALBUM) ksound_bgm(U->A, "KD_BGM_05"); else if (s == KS_STORY) ksound_bgm(U->A, NULL); else if (s == KS_KING || s == KS_EXTRA) ksound_bgm(U->A, "KD_BGM_02");
 }
 void kui_act(KUi *U, int a) { U->keys = 1; if (a == KA_OK) U->ok = 1; else if (a == KA_BACK) U->back = 1; else if (a == KA_PAUSE) { if (U->scr == KS_PLAY && U->overT == 0) { U->paused = !U->paused; U->pauseOpt = 0; U->focus = -1; U->want = 0; U->t = 0; } else U->back = 1; } else U->dir = a; }
@@ -50,6 +51,7 @@ static int button(KUi *U, const char *s, double x, double y, int yellow) {   /* 
   int hit = spot(U, x, y, 300, 38, yellow); KStyle st = ktext_style(17, 1, 1, 1, 1); int on = isFocus(U); ring(U, x + 2, y + 1, 296, 36, 16); part(U, TX_KR, 0, on ? 89 : 1, 300, 42, x, y, 300, 42, 1); if (on) { st.rgba[0] = 0.29; st.rgba[1] = 0.196; st.rgba[2] = 0; st.shadow[3] = 0; } st.lead = 38; ktext_draw(U->T, s, x, y, 300, &st, -1); return hit;
 }
 static void background(KUi *U) { part(U, TX_BG, 0, 0, 480, 320, 0, 0, 480, 320, 1); }
+static int preset(const KUi *U);
 static double best(const KUi *U, int stage, const char *what, double none) { char k[32]; snprintf(k, sizeof k, "S%03d.%s", stage, what); return ksave_get(U->V, k, none); }
 static void keep(KUi *U, int stage, const char *what, double v) { char k[32]; snprintf(k, sizeof k, "S%03d.%s", stage, what); ksave_set(U->V, k, v); }
 
@@ -76,6 +78,7 @@ static void results(KUi *U, const KPlay *P) {   /* after game.js showResult() an
   else if (P->mode == KM_EXACT) kpages_add(&U->pg, U->K, err == 0 ? "SIZE_RES03" : err > tol ? "SIZE_RES02" : "SIZE_RES01", 0, -1, &v); else if (P->mode == KM_ETERNAL) kpages_add(&U->pg, U->K, "ETER_RES", 0, -1, &v);
   else if (P->x) { static const int T[3][3] = { { 2000, 5500, 10000 }, { 2000, 5500, 10000 }, { 15000, 50000, 90000 } }; char g[16]; int i, k = 1; for (i = 0; i < 3; i++) if (score >= T[P->x->kind-1][i]) k = i + 2; snprintf(g, sizeof g, "EXTRA_RES0%d", k); kpages_add(&U->pg, U->K, g, 0, -1, &v); if (score > best(U, st, "score", 0)) keep(U, st, "score", score); }
   else { kpages_add(&U->pg, U->K, "TIME_RES01", 0, -1, &v); kpages_add(&U->pg, U->K, S->diam * 10 < ksim_mission(S, "ta_goal_mm", 0, 0) ? "TIME_RES02" : "TIME_RES03", 0, -1, &v); }
+  if (S->won && preset(U) == 2) { static int last; const char *const *e = KEASY[kstr_lang(U->K)][P->mode][last = (last + 1) % KEASYV]; int i; for (i = 0; i < KEASYP && e[i]; i++) kpages_text(&U->pg, e[i]); }   /* the King's remark after a win on Easy (A235) */
   if (S->won) { int k; double a = best(U, st, "got0", 0), b = best(U, st, "got1", 0); unsigned x = (unsigned)a, y = (unsigned)b; for (k = 0; k < 64; k++) if (P->got[k]) { if (k < 32) x |= 1u << k; else y |= 1u << (k - 32); } keep(U, st, "got0", x); keep(U, st, "got1", y); }   /* for the Collection */
   if (P->minute && P->mode != KM_STORY) return;   /* a longer run cannot be compared */
   if (P->mode == KM_STORY && S->won) { keep(U, st, "cleared", 1); if (P->minute) return; if (el < best(U, st, "story", 1e9)) keep(U, st, "story", floor(el * 100 + 1e-6) / 100); } else if (P->mode == KM_EXACT) { if (err < best(U, st, "exact", 1e9)) keep(U, st, "exact", err); } else if (P->mode == KM_TIME) { if (cm > best(U, st, "time", 0)) keep(U, st, "time", cm); } else if (P->mode == KM_ETERNAL && cm > best(U, st, "eternal", 0)) keep(U, st, "eternal", cm);
@@ -131,7 +134,7 @@ static void screenAlbum(KUi *U) {
 
 /* ---- options ---- */
 static const struct { const char *key, *label; int amore, classic, easy; } OPT[] = { { "minute", "Extra minute on timed runs (restart to apply)", 0, 0, 1 }, { "dashinf", "Dash meter never runs out", 0, 0, 1 }, { "nocrumble", "A crash does not shake objects off the ball", 0, 0, 1 }, { "refill", "Dash meter refills when you stop dashing", 1, 0, 1 },
-  { "bkclock", "Katamari Damacy clock: the digit is the minutes left minus one and the hand turns once a minute (off: the original clock)", 1, 0, 1 }, { "climb", "Straight wall climb (no sideways slide)", 1, 1, 1 }, { "far", "Long draw distance (nothing is clipped by distance)", 1, 1, 1 }, { "wide", "Wide view (keeps the 33 degree vertical angle)", 0, 0, 0 }, { "ballflat", "Flat lighting on the ball only (objects keep the chosen lighting)", 1, 1, 1 }, { "convfast", "Objects sink into the ball 4 times faster", 0, 0, 0 }, { "settle", "Start with the ball at rest (no start fall or bounce on the big stages)", 1, 0, 1 }, { "gatepass", "Space Colony: the gateways do not block the ball", 1, 0, 1 } };
+  { "bkclock", "Katamari Damacy clock: the digit is the minutes left minus one and the hand turns once a minute (off: the original clock)", 1, 0, 1 }, { "climb", "Straight wall climb (no sideways slide)", 1, 1, 1 }, { "far", "Long draw distance (nothing is clipped by distance)", 1, 1, 1 }, { "wide", "Wide view (keeps the 33 degree vertical angle)", 0, 0, 0 }, { "ballflat", "Flat lighting on the ball only (objects keep the chosen lighting)", 1, 1, 1 }, { "convfast", "Objects sink into the ball 4 times faster", 0, 0, 0 }, { "settle", "Start with the ball at rest (no start fall or bounce on the big stages)", 1, 0, 1 }, { "gatepass", "Space Colony: the gateways do not block the ball", 1, 0, 1 }, { "royalwarp", "Royal Warp: the King sends you back to the map with a message", 1, 0, 1 } };
 enum { NOPT = sizeof OPT / sizeof *OPT };
 static int opt(const KUi *U, int i) { char k[32]; snprintf(k, sizeof k, "opt.%s", OPT[i].key); return ksave_get(U->V, k, OPT[i].amore) != 0; }
 static void setOpt(KUi *U, int i, int v) { char k[32]; snprintf(k, sizeof k, "opt.%s", OPT[i].key); ksave_set(U->V, k, v); }
@@ -141,12 +144,12 @@ void kui_options(const KUi *U, KPlay *P) { P->minute = opt(U, 0); P->dashInf = o
 static const char *const OPTNAME[6] = { "Options", "Options", "Optionen", "Opzioni", "Opciones", "オプション" }, *const FULLNAME[6] = { "Full screen", "Plein écran", "Vollbild", "Schermo intero", "Pantalla completa", "全画面" };
 static void screenOptions(KUi *U, int over) {
   static const char *const PRE[3] = { "Amore (recommended)", "Classic (original)", "Easy" }; int i, r, p = preset(U), la = kstr_lang(U->K); char s[300]; if (!over) background(U); text(U, OPTNAME[la], 0, 8, 480, 17, 1);
-  for (r = 0; r < 8; r++) { int hit, on = 0, k = U->optPage ? r + 3 : r - 4; if (k >= NOPT) break; k += U->optPage ? 1 : 0; if (k >= NOPT) break;
+  for (r = 0; r < 8; r++) { int hit, on = 0, k = U->optPage * 8 + r - 4; if (k >= NOPT) break;
     if (k < 0) { if (r == 0) snprintf(s, sizeof s, "%s: %s", kstr_tr(U->K, "Difficulty"), p < 0 ? "-" : kstr_tr(U->K, PRE[p])); else if (r == 1) snprintf(s, sizeof s, "%s", kstr_tr(U->K, ksave_get(U->V, "mute", 0) != 0 ? "Sound off" : "Sound on")); else if (r == 2) snprintf(s, sizeof s, "%s", KLANG_NAME[la]); else snprintf(s, sizeof s, "%s", FULLNAME[la]); }
     else { on = opt(U, k); snprintf(s, sizeof s, "%s: %s", kstr_tr(U->K, OPT[k].label), kstr_tr(U->K, on ? "on" : "off")); }
     hit = slate(U, s, 24, 36 + r * 30, 432, 26, on, r == 0, 0); if (!hit) continue; se(U, "KD_SE_common_00");
     if (k >= 0) setOpt(U, k, !on); else if (r == 0) { p = (p + 1) % 3; for (i = 0; i < NOPT; i++) setOpt(U, i, preOf(i, p)); } else if (r == 1) ksave_set(U->V, "mute", ksave_get(U->V, "mute", 0) == 0); U->cmd = k < 0 && r == 2 ? KC_LANG : k < 0 && r == 3 ? KC_FULL : KC_OPTIONS; }
-  if (pill(U, U->optPage ? "2 / 2" : "1 / 2", 468, 289, 1, 0, 0)) { U->optPage = !U->optPage; U->focus = -1; se(U, "KD_SE_common_01"); }
+  snprintf(s, sizeof s, "%d / %d", U->optPage + 1, (NOPT + 11) / 8); if (pill(U, s, 468, 289, 1, 0, 0)) { U->optPage = (U->optPage + 1) % ((NOPT + 11) / 8); U->focus = -1; se(U, "KD_SE_common_01"); }
   if (pill(U, kstr_tr(U->K, "Back"), 12, 289, 0, 0, 0) || U->back) { se(U, "KD_SE_common_02"); U->back = 0; if (over) { U->pauseOpt = 0; U->focus = -1; } else kui_goto(U, KS_STAGE); }
 }
 
@@ -190,7 +193,14 @@ static void finds(KUi *U, const KPlay *P) {
     snprintf(k, sizeof k, "extra%d", pk + 1); if (!strncmp(n, X[pk], strlen(X[pk])) && ksave_get(U->V, k, 0) == 0) { ksave_set(U->V, k, 1); say = "UNLOCK_EX"; }
     for (j = 0; j < 13; j++) { if (strncmp(n, A[pk][j], strlen(A[pk][j])) || (!strcmp(A[pk][j], "GUARD") && st != 18)) continue; snprintf(k, sizeof k, "ach%d.%d", pk + 1, j); if (ksave_get(U->V, k, 0) != 0) continue; ksave_set(U->V, k, 1); if (!say) say = "ACHIEVEMENT"; }
     if (say) { const char *q; size_t m = 0; kstr_pack(U->K, pk + 1); for (q = kstr_get(U->K, say, 0); *q && m < sizeof U->toast - 1; q++) if (*q != '&' && *q != '$' && *q != '#') U->toast[m++] = *q; while (m && U->toast[m-1] == '\n') m--; U->toast[m] = 0; U->toastT = 4; } }
+  if (P->fell != U->fell) { U->fell = P->fell; if (opt(U, 12)) { U->warp = 1; U->warpT = 0; U->warpNo = (U->warpNo + 1 + (int)(S->frame % (KWARPS - 1))) % KWARPS; } else { snprintf(U->toast, sizeof U->toast, "%s", kstr_tr(U->K, "Back on the map")); U->toastT = 4; } }
   if (P->timeLimit > 60 && P->timeLimit < 1e9 && !S->won) { double left = P->timeLimit - (P->x ? kextra_time(P) : S->frame / 30.0); if (left <= 60 && left > 59 && !U->minuteSaid) { U->minuteSaid = 1; snprintf(U->toast, sizeof U->toast, "%s", kstr_get(U->K, "REMAIN_1MIN", 0)); U->toast[strcspn(U->toast, "&$")] = 0; U->toastT = 4; } else if (left > 61) U->minuteSaid = 0; }
+}
+/* the Royal Warp (game.js drawWarp): dark with the King's head and a title, then his words in a box; times in 1/30 s */
+static void royal(KUi *U, double dt) {
+  const char *const *w = KWARP[kstr_lang(U->K)][U->warpNo]; double t = U->warpT += dt * 30; int len = ktext_length(w[1]);
+  if (U->warp == 1) { double a = fmax(0, fmin(1, fmin(t / 12, (54 - t) / 12))); KStyle st = ktext_style(15, 1, 1, 1, 1); st.rgba[3] = a; box(U, -480, -320, 1440, 960, 0, 0.02, 0.012, 0.06, a); part(U, TX_FACE, 0, 0, 64, 118, 222.6, 90 + sin(t * 0.2) * 2.6, 34.7, 64, a); ktext_draw(U->T, w[0], 0, 164, 480, &st, (int)(t / 1.2)); if (t >= 54) { U->warp = 2; U->warpT = 0; } return; }
+  { double a = fmin(1, (len * 1.5 + 90 - t) / 20), h; KStyle st = ktext_style(13, 1, 1, 1, 0); if (a <= 0) { U->warp = 0; return; } st.lead = 16; st.rgba[3] = a; h = ktext_lines(U->T, w[1], 356, 13) * 16 + 16; part(U, TX_FACE, 0, 0, 64, 118, 228, 103, 24, 57, a); box(U, 46, 158, 388, h + 4, 14, 1, 0.824, 0.29, a); box(U, 48, 160, 384, h, 12, 0.08, 0.04, 0.16, a); ktext_draw(U->T, w[1], 62, 168, 356, &st, (int)(t / 1.5)); }
 }
 static void toast(KUi *U, double dt) { double a = fmin(1, fmin(U->toastT, 4 - U->toastT + 0.03)), bob = sin(U->toastT * 6) * 1.6; KStyle st = onSky(13, 0); if (U->toastT <= 0) return; U->toastT -= dt; st.rgba[3] = a; st.shadow[3] *= a; st.edgeRgba[3] *= a; st.lead = 16; part(U, TX_FACE, 0, 0, 64, 118, 118, 14 + bob, 24, 45, a); ktext_draw(U->T, U->toast, 150, 22, 300, &st, -1); }
 
@@ -252,7 +262,7 @@ int kui_draw(KUi *U, KPlay *P, int w, int h, double dt) {
   int over = U->scr == KS_PLAY; U->ss = fmin(w / 480.0, h / 320.0); U->sx = floor((w - 480 * U->ss) / 2); U->sy = floor((h - 320 * U->ss) / 2); U->cmd = KC_NONE; U->nhot = 0; U->t += dt; U->pw = w; U->ph = h; U->view[0] = (int)U->sx; U->view[1] = (int)(h - U->sy - 320 * U->ss); U->view[2] = (int)(480 * U->ss + 0.5); U->view[3] = (int)(320 * U->ss + 0.5);
   if (over && P && P->S && !U->paused) { if (U->intro1) { U->intro1 = 0; kinStart(U, P, 0); }
     if (P->S->won || P->lost) { U->overT += dt; if (P->S->won && U->kin == 0 && U->overT > 0.3) kinStart(U, P, 1); if (P->S->won ? U->kin == 5 : U->overT > 0.9) { results(U, P); kui_goto(U, KS_RESULT); over = 0; } } else finds(U, P);
-    if (over) { if (U->kin > 0 || U->toastT > 0) { again(U); ktext_scale(U->T, U->ss); if (U->kin > 0) kinDraw(U, P, dt); else toast(U, dt); } navigate(U); U->click = U->ok = U->back = 0; return U->cmd; } }
+    if (over) { if (U->kin > 0 || U->toastT > 0 || U->warp) { again(U); ktext_scale(U->T, U->ss); if (U->kin > 0) kinDraw(U, P, dt); else if (U->warp) royal(U, dt); else toast(U, dt); } navigate(U); U->click = U->ok = U->back = 0; return U->cmd; } }
   if (over && !U->paused) { U->click = U->ok = U->back = U->dir = 0; return KC_NONE; }
   if (!over) kdraw_clear(U->D, w, h, 0, 0, 0);
   kdraw_2d(U->D, w, h); if (over) { double p[8] = { 0, 0, 0, 0, 0, 0, 0, 0 }, c[4] = { 0, 0, 0, 0.7 }; p[2] = p[4] = w; p[5] = p[7] = h; kdraw_shape(U->D, p, 4, c); }
