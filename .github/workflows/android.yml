@@ -1,0 +1,31 @@
+name: Android
+on:
+  workflow_dispatch:
+  push:
+    paths: ['native/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+concurrency:
+  group: android
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: native
+      - name: SDL and QuickJS-ng, fixed versions
+        run: |
+          git clone -q --depth 1 -b release-3.4.8 https://github.com/libsdl-org/SDL "$RUNNER_TEMP/SDL"
+          git init -q "$RUNNER_TEMP/quickjs" && cd "$RUNNER_TEMP/quickjs" && git fetch -q --depth 1 https://github.com/quickjs-ng/quickjs 664effea99bd2d0dcb22e7359e10c724dedf10f3 && git checkout -q FETCH_HEAD
+      - name: Build
+        run: JAVA_HOME="$JAVA_HOME_17_X64" sh "$RUNNER_TEMP/SDL/android-project/gradlew" -p native/android --console=plain "-PSDL_DIR=$RUNNER_TEMP/SDL" "-PQUICKJS_DIR=$RUNNER_TEMP/quickjs" assembleDebug
+      - name: No game files in it
+        run: |
+          APK=native/android/app/build/outputs/apk/debug/app-debug.apk; ls -la "$APK"; unzip -l "$APK" | grep -vE "META-INF|classes" ; ! unzip -l "$APK" | grep -iE "\.(caf|kpk|ipa|dat)$"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: katamari-re-amore-android
+          path: native/android/app/build/outputs/apk/debug/app-debug.apk

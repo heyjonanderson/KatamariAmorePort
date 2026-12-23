@@ -13,6 +13,15 @@
 #define fseek64 fseeko
 #define ftell64 ftello
 #endif
+#ifdef __ANDROID__
+#include <SDL3/SDL.h>
+static SDL_IOStream *IPAIO;   /* the file the player picked is a content:// address: SDL opens it and hands out the FILE */
+static FILE *ipaOpen(const char *p) { FILE *f; if (!(IPAIO = SDL_IOFromFile(p, "rb"))) return NULL; f = SDL_GetPointerProperty(SDL_GetIOProperties(IPAIO), SDL_PROP_IOSTREAM_STDIO_FILE_POINTER, NULL); if (!f || fseek64(f, 0, SEEK_END)) { SDL_CloseIO(IPAIO); return NULL; } return f; }
+static void ipaClose(FILE *f) { (void)f; SDL_CloseIO(IPAIO); }
+#else
+static FILE *ipaOpen(const char *p) { return fopen(p, "rb"); }
+static void ipaClose(FILE *f) { fclose(f); }
+#endif
 typedef struct { char *name; uint32_t off, n; } Entry;
 typedef struct { FILE *in, *tmp; int64_t size, at; Entry *e; int n, cap, bad; KImport *I; } Job;
 static Job *job(JSContext *c) { return JS_GetContextOpaque(c); }
@@ -88,12 +97,12 @@ static int finish(Job *J, const char *out) {   /* the pack, its files in the ord
 int kimport_run(KImport *I, const char *ipa, const char *out) {
   static const struct { const char *n; JSCFunction *f; int a; } FN[] = { { "__read", jsRead, 2 }, { "__inflate", jsInflate, 2 }, { "__png", jsPng, 3 }, { "__image", jsImage, 1 }, { "__text", jsText, 2 }, { "__put", jsPut, 2 }, { "__step", jsStep, 3 }, { "__fail", jsFail, 1 } };
   Job J; JSRuntime *r; JSContext *c, *c2; JSValue g, v, src; char t1[1100], t2[1100]; size_t i; int ok = 0; memset(&J, 0, sizeof J); J.I = I; I->error[0] = 0; I->done = 0; I->total = 1; I->sounds = 0; snprintf(t1, sizeof t1, "%s.tmp", out); snprintf(t2, sizeof t2, "%s.new", out);
-  if (!(J.in = fopen(ipa, "rb"))) { strcpy(I->error, "That file is not an IPA."); return 0; } fseek64(J.in, 0, SEEK_END); J.size = ftell64(J.in); if (!(J.tmp = fopen(t1, "wb+"))) { fclose(J.in); strcpy(I->error, "The import stopped. Please try again."); return 0; }
+  if (!(J.in = ipaOpen(ipa))) { strcpy(I->error, "That file is not an IPA."); return 0; } fseek64(J.in, 0, SEEK_END); J.size = ftell64(J.in); if (!(J.tmp = fopen(t1, "wb+"))) { ipaClose(J.in); strcpy(I->error, "The import stopped. Please try again."); return 0; }
   r = JS_NewRuntime(); JS_SetMaxStackSize(r, 0); c = JS_NewContext(r); JS_SetContextOpaque(c, &J); g = JS_GetGlobalObject(c); for (i = 0; i < sizeof FN / sizeof *FN; i++) JS_SetPropertyStr(c, g, FN[i].n, JS_NewCFunction(c, FN[i].f, FN[i].n, FN[i].a)); JS_SetPropertyStr(c, g, "__size", JS_NewFloat64(c, (double)J.size)); JS_SetPropertyStr(c, g, "__why", JS_NewString(c, ""));
   v = JS_Eval(c, PRE, strlen(PRE), "pre", JS_EVAL_TYPE_GLOBAL); JS_FreeValue(c, v); src = JS_GetPropertyStr(c, g, "__src"); for (i = 0; i < sizeof KJS / sizeof *KJS; i++) JS_SetPropertyStr(c, src, KJS[i].name, JS_NewString(c, KJS[i].src)); JS_FreeValue(c, src);
   v = JS_Eval(c, RUN, strlen(RUN), "import", JS_EVAL_TYPE_GLOBAL); if (JS_IsException(v)) { JSValue x = JS_GetException(c); const char *s = JS_ToCString(c, x); strcpy(I->error, "The import stopped. Please try again."); if (s && getenv("KIMPORT_WHY")) fprintf(stderr, "%s\n", s); JS_FreeCString(c, s); JS_FreeValue(c, x); } JS_FreeValue(c, v); while (JS_ExecutePendingJob(r, &c2) > 0) ;
   if (I->error[0] && getenv("KIMPORT_WHY")) { v = JS_GetPropertyStr(c, g, "__why"); { const char *s = JS_ToCString(c, v); fprintf(stderr, "%s\n", s ? s : ""); JS_FreeCString(c, s); } JS_FreeValue(c, v); } JS_FreeValue(c, g); JS_FreeContext(c); JS_FreeRuntime(r);
-  if (!I->error[0]) { ok = J.n > 0 && finish(&J, t2); if (!ok) strcpy(I->error, "The import stopped. Please try again."); } fclose(J.in); fclose(J.tmp); remove(t1); if (ok) { remove(out); ok = !rename(t2, out); } else remove(t2); I->files = J.n; I->mb = (double)J.at / 1e6; for (i = 0; i < (size_t)J.n; i++) free(J.e[i].name); free(J.e); return ok;
+  if (!I->error[0]) { ok = J.n > 0 && finish(&J, t2); if (!ok) strcpy(I->error, "The import stopped. Please try again."); } ipaClose(J.in); fclose(J.tmp); remove(t1); if (ok) { remove(out); ok = !rename(t2, out); } else remove(t2); I->files = J.n; I->mb = (double)J.at / 1e6; for (i = 0; i < (size_t)J.n; i++) free(J.e[i].name); free(J.e); return ok;
 }
 #ifdef KIMPORT_MAIN
 int main(int argc, char **argv) { KImport I; int ok; memset(&I, 0, sizeof I); if (argc < 3) { fprintf(stderr, "kimport IPA out.kpk\n"); return 2; } ok = kimport_run(&I, argv[1], argv[2]); if (ok) printf("%d files, %.1f MB\n", I.files, I.mb); else printf("%s\n", I.error); return !ok; }

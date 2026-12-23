@@ -1,0 +1,30 @@
+// gradle -p native/android -PSDL_DIR=<SDL3 source> -PQUICKJS_DIR=<quickjs-ng source> assembleDebug
+apply plugin: 'com.android.application'
+
+def sdl = file(project.property('SDL_DIR')).absolutePath
+def qjs = file(project.property('QUICKJS_DIR')).absolutePath
+
+android {
+    namespace 'com.heyjonanderson.reamore'
+    compileSdk 35
+    ndkVersion '28.2.13676358'
+    defaultConfig {
+        applicationId 'com.heyjonanderson.reamore'
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+        externalNativeBuild { cmake { arguments '-DANDROID_PLATFORM=android-21', '-DANDROID_STL=c++_static', "-DSDL_DIR=${sdl}", "-DQUICKJS_DIR=${qjs}", '-DCMAKE_BUILD_TYPE=Release'; targets 'katamari', 'SDL3-shared' } }
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+    }
+    externalNativeBuild { cmake { path '../../CMakeLists.txt' } }
+    sourceSets { main {
+        java.srcDirs = ["${sdl}/android-project/app/src/main/java"]
+        assets.srcDirs = [layout.buildDirectory.dir('kassets')]
+    } }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+// our fonts and pictures, as assets/res/...; no game files
+tasks.register('packRes', Copy) { from '../../res'; into layout.buildDirectory.dir('kassets/res') }
+preBuild.dependsOn 'packRes'
