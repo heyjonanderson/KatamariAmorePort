@@ -70,4 +70,5 @@ The importer is now JavaScript modules in `imp/`, one per Python exporter, run b
 - `native/khud.c`, `main.c`: HUD pictures, window, keyboard, gamepad. Builds for Linux and, cross-compiled, for Windows. The Windows program runs on the owner's PC, with sound (2026-12-22).
 - `native/ksound.c`, `kcaf.c`: music and sounds from the original files (`tools/imp_all.js --audio` puts them in the pack).
 - `native/kui.c`, `ktext.c`: fonts and menus from the title to the results, in all six languages, with records and unlocks saved.
-- Next: Records, Collection, and opening story screens, the King inside the stage, options. The Pac-Man rules are in C (`kpac.c`, written by the local model, same results over 46,602 commands). Galaga too (`rules/galaga_prog.c`, 26,798 commands). Neither is joined to its stage yet.
+- `native/kextra.c` with `kpac.c` and `rules/galaga.inc`: Pac-Man, Kuma, and Galaga. `kintro.c`: the opening stories. `kalbum.c` and `kui.c`: Records, Collection, options, first finds, and the King inside the stage (2026-12-23). The Pac-Man, Galaga, and story rules were translated by the local model and checked against the JavaScript.
+- Next: the importer inside the program (`imphost.h` is what its pieces may use), dust and pickup effects, the Royal Warp message, the King's extra lines on Easy, then Android.

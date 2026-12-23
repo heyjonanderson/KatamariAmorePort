@@ -127,7 +127,7 @@ static void path_step(Data *D, Path *p){
     int idx = p->idx++;
     int32_t w = to_i32(pa->v[idx]);
     p->spd = (w >> 16) & 0xff;
-    p->turn = (w << 16) >> 24;
+    p->turn = (int)((unsigned)w << 16) >> 24;
     int ticks = w & 0xff;
     if (p->spd == 0xff) p->on = 0;
     else { p->rem = ticks; if (ticks != 0) move = 1; }
