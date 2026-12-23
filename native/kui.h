@@ -19,6 +19,7 @@ int  kui_paused(const KUi *U);
 int  kui_holds(const KUi *U);                                                  /* 1 while the King talks over the stage: the run waits */
 void kui_options(const KUi *U, KPlay *P);                                      /* the saved options into a run; for KC_OPTIONS and before a start */
 int  kui_covers(const KUi *U);                                                 /* 1 when the stage behind it is not visible */
+unsigned kui_picture(KDraw *D, const char *res, const char *name);             /* a picture from the folder res */
 int  kui_draw(KUi *U, KPlay *P, int w, int h, double dt);                      /* the whole screen, or what goes over a run. Returns a KC_ command */
 void kui_choice(const KUi *U, int *stage, int *mode);                          /* for KC_START */
 #endif

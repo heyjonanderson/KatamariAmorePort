@@ -32,7 +32,7 @@ typedef struct KSim {
   const KInfo *target; KObj *objs; int nobjs; KObj **attached; int nattached; KObj **ibi; int nibi; KEvent *ev; int nev, capev;
   KRipple ripples[10]; int nripples; double waterPos[3];
   /* switches, as in sim.js (all off at the start except climbKeep) */
-  int gatePass, dashInf, dashRefill, noCrumble, noWallCrumble, noClimbAll, noReflect, noBrakeCap, noPick, pickRaw, noObjGuard, noPassGuard, noCull, climbLock, climbKeep, keepMax; double convMul;
+  int gatePass, dashInf, dashRefill, noCrumble, noWallCrumble, noClimbAll, noReflect, noBrakeCap, noPick, pickRaw, noObjGuard, noPassGuard, noCull, climbLock, climbFast, climbKeep, keepMax; double convMul;
   /* the rest is the simulation's own */
   struct { int n, w, dw, dur, fw, forbid, on, spin, start; } dS; int dashLock, dashHeld, dashRep, crushCool, crumbleCool, ctrlOff, flipHeld, rampLift, rippleWait, holdTime, holdIn, noWin;
   struct { int on, top, topT, eff, forbid, gap; double startY, speed, norm[2], len, wallTop; } cw;

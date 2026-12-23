@@ -81,13 +81,14 @@ const PHONE = (() => { try { return matchMedia('(pointer: coarse)').matches && M
 const CLOCK_WEDGE = 295.2 / 360;
 function clockDigit(left, bk) { return left <= 60 ? Math.ceil(left) : Math.ceil(left / 60) - (bk ? 1 : 0); }   // the white digit: seconds in the last minute, else minutes
 function clockTurn(el, left, T, bk) { return bk ? (el % 60) / 60 : left <= 60 ? (60 - left) / 60 : Math.min(1, el / Math.max(1, T - 60)) * CLOCK_WEDGE; }   // the hand, in turns from 12 o'clock
-const AMORE = { perfect: 1, refill: 1, ballflat: 1, kbsmooth: 0, bkclock: 1, climb: 1, sizeroll: 1, pachud: 1, far: 1, wide: PHONE ? 1 : 0, combo3: 1, modetext: 1, pickleft: 1, royalwarp: 1, settle: 1, gatepass: 1 };
+const AMORE = { perfect: 1, refill: 1, ballflat: 1, kbsmooth: 0, bkclock: 1, climb: 1, sizeroll: 1, pachud: 1, far: 1, wide: PHONE ? 1 : 0, combo3: 1, modetext: 1, pickleft: 1, royalwarp: 1, settle: 1, gatepass: 1, quiet: 1, climbfast: 1 };
 const PRESETS = { amore: ['Amore (recommended)', AMORE], classic: ['Classic (original)', { far: 1, climb: 1, pachud: 1, wide: 0, ballflat: 1 }], easy: ['Easy', Object.assign({}, AMORE, { minute: 1, dashinf: 1, nocrumble: 1 })] };
-const PKEYS = ['minute', 'quiet', 'wide', 'climb', 'far', 'cutout', 'cutbig', 'ballflat', 'kbsmooth', 'sizeroll', 'convfast', 'refill', 'perfect', 'pachud', 'dashinf', 'nocrumble', 'combo3', 'modetext', 'pickleft', 'royalwarp', 'settle', 'bkclock', 'gatepass'];
+const PKEYS = ['minute', 'quiet', 'wide', 'climb', 'far', 'cutout', 'cutbig', 'ballflat', 'kbsmooth', 'sizeroll', 'convfast', 'refill', 'perfect', 'pachud', 'dashinf', 'nocrumble', 'combo3', 'modetext', 'pickleft', 'royalwarp', 'settle', 'bkclock', 'gatepass', 'climbfast'];
 function applyPreset(name, alsoLook) { const set = PRESETS[name][1]; for (const k of PKEYS) OPT[k] = !!set[k]; if (alsoLook) { SET.light = 0; SET.filter = 0; } }
 const presetNow = () => Object.keys(PRESETS).find(n => PKEYS.every(k => !!OPT[k] === !!PRESETS[n][1][k])) || null;
 try { if (localStorage.getItem('kam_opt') === null) { for (const k of PKEYS) OPT[k] = !!AMORE[k]; saveOpt(); } } catch (e) {}   // first visit: the recommended set
 if (OPT.gatepass === undefined) { const c = PKEYS.every(k => k === 'gatepass' || !!OPT[k] === !!PRESETS.classic[1][k]); OPT.gatepass = !c; saveOpt(); }   // new switch (A232): on for saved settings, except the Classic set
+if (OPT.climbfast === undefined) { const c = PKEYS.every(k => k === 'climbfast' || !!OPT[k] === !!PRESETS.classic[1][k]); OPT.climbfast = !c; if (!c) OPT.quiet = true; saveOpt(); }   // two more (A247): the faster climb, and the repeating object sounds only in Classic (Nonny 2026-12-23)
 const VIEWWIDE = new URLSearchParams(location.search).get('view') === 'wide' || !!OPT.wide;   // keeps the 3:2 vertical view angle (33 degrees) on wider windows (A135, not the original)
 const CAMSIDE = new URLSearchParams(location.search).get('camside') || '1';   // '2' brings back the two-sided camera ray (A134)
 const FARMODE = new URLSearchParams(location.search).get('far') || 'engine';
@@ -279,15 +280,23 @@ function objMat(R3, t) { return M.fromR3(R3, t, 1); }
 let pulse = 0;
 const iconCv = document.createElement('canvas'); iconCv.width = iconCv.height = 128; const iconCx = iconCv.getContext('2d');
 function drawIcon(now) { if (lastPick) modelIcon(now, lastPick.info, iconCx, [0.6, 0.6, 0.6]); if (kin && kin.target) modelIcon(now, kin.target, $('kinTg').getContext('2d'), [0.97, 0.83, 0.56]); if (kin && kin.mini) { kin.mini = false; ballIcon(); } }
+// On a ROG Ally in Firefox the frame came out with its ground colour and no object in it (Tom 2026-12-23, A247). The first pictures are read back: when nothing was drawn, or the browser does not let a page read them, thumb.js draws them in a canvas of its own
+let iconMode = qs.get('icon') === 'thumb' ? 'thumb' : '', iconBad = 0, iconBusy = Promise.resolve(), iconWait = 0, thumbCv = null;
+function iconLook(cx, bg) { try { const d = cx.getImageData(0, 0, 128, 128).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - bg[0] * 255) + Math.abs(d[k + 1] - bg[1] * 255) + Math.abs(d[k + 2] - bg[2] * 255) > 24) n++; return n; } catch (e) { return -1; } }
+function thumbIcon(now, i, cx, bg) {
+  if (!window.KThumb || iconWait > 2) return; if (!thumbCv) { thumbCv = document.createElement('canvas'); thumbCv.width = thumbCv.height = 128; } if (!KThumb.init(thumbCv)) return; iconWait++;
+  iconBusy = iconBusy.then(() => KThumb.draw(STAGE, i.model, now / 1000 * 1.4)).then(ok => { cx.fillStyle = `rgb(${bg.map(v => Math.round(v * 255)).join(',')})`; cx.fillRect(0, 0, 128, 128); if (ok) cx.drawImage(thumbCv, 0, 0); }).catch(() => {}).then(() => { iconWait--; });
+}
 function modelIcon(now, i, iconCx, bg) {   // renders a model into the bottom left 128 px of the canvas, copies it into a small canvas, and the scene is cleared and drawn over it
-  if (!og || canvas.width < 128 || canvas.height < 128) return; const m = og.mods[i.model]; if (!m) return;
+  if (!og || canvas.width < 128 || canvas.height < 128) return; const m = og.mods[i.model]; if (!m) return; if (iconMode === 'thumb') { thumbIcon(now, i, iconCx, bg); return; }
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 128, 128); gl.viewport(0, 0, 128, 128); gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); setCull();
+  if (!iconMode) { iconCx.drawImage(canvas, 0, canvas.height - 128, 128, 128, 0, 0, 128, 128); if (iconLook(iconCx, bg) !== 0) iconMode = 'thumb'; }   // only the ground colour so far: anything else means reading is not allowed here
   const c = [0, 1, 2].map(k => (i.lo[k] + i.hi[k]) / 2), r = 0.5 * Math.hypot(i.hi[0] - i.lo[0], i.hi[1] - i.lo[1], i.hi[2] - i.lo[2]) || 1, a = now / 1000 * 1.4, ca = Math.cos(a), sa = Math.sin(a);
   const Rs = [ca, 0, sa, 0, 1, 0, -sa, 0, ca], t = [-(Rs[0] * c[0] + Rs[1] * c[1] + Rs[2] * c[2]), -(Rs[3] * c[0] + Rs[4] * c[1] + Rs[5] * c[2]), -(Rs[6] * c[0] + Rs[7] * c[1] + Rs[8] * c[2])];
   const vp = M.mul(M.persp(0.5, 1, r * 0.2, r * 10), M.look([0, r * 1.3, r * 3.4], [0, 0, 0], [0, 1, 0]));
   gl.useProgram(P); gl.uniform1f(L.alpha, 1); gl.uniform1f(L.flat, 0); gl.uniform3f(L.light, LIGHTS[SET.light][1], LIGHTS[SET.light][2], LIGHTS[SET.light][3]); gl.uniformMatrix4fv(L.vp, false, vp); gl.uniform1i(L.tex, 0);
   gl.enableVertexAttribArray(L.pos); gl.enableVertexAttribArray(L.nrm); gl.enableVertexAttribArray(L.uv); bindGroup(og); drawModel(og, m, M.fromR3(Rs, t, 1));
-  iconCx.clearRect(0, 0, 128, 128); iconCx.drawImage(canvas, 0, canvas.height - 128, 128, 128, 0, 0, 128, 128);
+  iconCx.clearRect(0, 0, 128, 128); iconCx.drawImage(canvas, 0, canvas.height - 128, 128, 128, 0, 0, 128, 128); if (!iconMode) { if (iconLook(iconCx, bg) > 40) iconMode = 'gl'; else if (++iconBad > 3) iconMode = 'thumb'; }
   gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, canvas.width, canvas.height); { const c = play.mis.clear || [0.55, 0.75, 0.95]; gl.clearColor(c[0], c[1], c[2], 1); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);   // the stage's own clear colour (the old fixed sky blue painted over black stages once the target icon showed)
 }
 // the finished katamari as a small picture for the King's hand on the result screen: the core and everything on it, on a green ground that is then cut out
@@ -464,7 +473,7 @@ function drawCore(bpos) {
 
 // ---- HUD: original art (GAMEDATA / IMAGE .dat), layout is mine (PLACEHOLDER P16) ----
 const hudc = $('hud'), hx = hudc.getContext('2d');
-const IMGS = { EXTEK: 'ui/GAMEDT2x/GiEXTEKE.png', EXTEKJ: 'ui/GAMEDT2x/GiEXTEKJ.png', EXGAL1: 'ui/GAMEDT2x/GiEXGAL1.png', KFACE: 'ui/IMAGE/SYSIMG04.png', KFLOW: 'ui/IMAGE/SYSIMG03.png', SIZEB: 'ui/GAMEDT2x/GiSIZEB.png', SIZEF: 'ui/GAMEDT2x/GiSIZEF.png', NUMW: 'ui/GAMEDT2x/GiNUM_W.png', NUMO: 'ui/GAMEDT2x/GiNUM_O.png', TIMER: 'ui/GAMEDT2x/GiTIMER.png', PAD: 'ui/IMAGE/SYSPAD.png', PADC: 'ui/IMAGE/SYSPADC.png', FX1: 'ui/GAMEDT2x/GiFx01.png', FX3: 'ui/GAMEDT2x/GiFx03.png', MONO: 'ui/GAMEDT2x/GiMONO.png', TIMERH: 'ui/GAMEDT2x/GiTIMERH.png', EARTH: 'ui/GAMEDT2x/GiEARTH.png', OUJI: 'ui/GAMEDT2x/GiOUJI.png', HAND: 'ui/GAMEDT2x/GiHAND.png', FX2: 'ui/GAMEDT2x/GiFx02.png', OUJI2: 'ui/GAMEDT2x/GiOUJI2.png', OUJINS: 'ui/GAMEDT2x/GiOUJI_NS.png', OUJIPUFF: 'ui/GAMEDT2x/OUJI_TIRED_PUFF.png' };
+const IMGS = { CRASH: 'art/nonny/CRASH.png', EXTEK: 'ui/GAMEDT2x/GiEXTEKE.png', EXTEKJ: 'ui/GAMEDT2x/GiEXTEKJ.png', EXGAL1: 'ui/GAMEDT2x/GiEXGAL1.png', KFACE: 'ui/IMAGE/SYSIMG04.png', KFLOW: 'ui/IMAGE/SYSIMG03.png', SIZEB: 'ui/GAMEDT2x/GiSIZEB.png', SIZEF: 'ui/GAMEDT2x/GiSIZEF.png', NUMW: 'ui/GAMEDT2x/GiNUM_W.png', NUMO: 'ui/GAMEDT2x/GiNUM_O.png', TIMER: 'ui/GAMEDT2x/GiTIMER.png', PAD: 'ui/IMAGE/SYSPAD.png', PADC: 'ui/IMAGE/SYSPADC.png', FX1: 'ui/GAMEDT2x/GiFx01.png', FX3: 'ui/GAMEDT2x/GiFx03.png', MONO: 'ui/GAMEDT2x/GiMONO.png', TIMERH: 'ui/GAMEDT2x/GiTIMERH.png', EARTH: 'ui/GAMEDT2x/GiEARTH.png', OUJI: 'ui/GAMEDT2x/GiOUJI.png', HAND: 'ui/GAMEDT2x/GiHAND.png', FX2: 'ui/GAMEDT2x/GiFx02.png', OUJI2: 'ui/GAMEDT2x/GiOUJI2.png', OUJINS: 'ui/GAMEDT2x/GiOUJI_NS.png', OUJIPUFF: 'ui/GAMEDT2x/OUJI_TIRED_PUFF.png' };
 async function loadUI(task) { await Promise.all(Object.entries(IMGS).map(async ([k, u]) => { try { UI[k] = await loadImage(u); } catch (e) { G.err.push(String(e)); } task && task.step(1); })); }
 // glyph cells of the number sheets. big: 44x56, digits 0-4 on row 0, 5-9 on row 1. small: 32x40 on rows 2-3, row 3 also has c (cell 5) and m (cell 6)
 function glyph(ch) {
@@ -634,6 +643,7 @@ function showResult() {
   resLook(!S.won ? 'old' : MODE === 'extra' ? 'extra' : 'win');
   const done = () => { $('rRetry').textContent = tr('Retry'); $('rRetry').style.display = $('rMenu').style.display = 'block'; };
   if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (fPage[i] || !fPage.includes(true) || i === pages.length - 1) $('rScore').style.display = 'block'; if (S.won && i === endN) { if (!said) KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, 2600); } });   // success: res_00 once the end dialog is over (A94)
+  $('res').onclick = e => { if (dlgRes && !$('rDlg').contains(e.target) && !e.target.closest('button') && $('rRetry').style.display !== 'block') dlgRes.next(); };   // a tap anywhere goes on (A247)
   failSnd = !S.won; if (failSnd) { KSnd.se('KD_SE_over_01'); (function again() { if (!failSnd) return; setTimeout(() => { if (!failSnd) return; KSnd.se('KD_SE_over_00' + (failN++ % 2 ? '_2' : '')); again(); }, (KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS)) / KSim.FPS * 1000); })(); }   // failure: over_01, then over_00 / over_00_2 alternating every 1 to 5 s (FUN_0003342c, A94)
 }
 $('rRetry').onclick = () => { failSnd = false; restartUI(); }; $('rMenu').onclick = () => { failSnd = false; location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE0; };
@@ -721,7 +731,7 @@ function drawPuffs(W, H, now) {
     hx.save(); hx.globalAlpha = 0.55 * (1 - f) * Math.min(1, f * 8); hx.drawImage(UI.FX3, 0, 0, 32, 32, a.x * W - sz / 2, a.y * H - sz / 2, sz, sz); hx.restore();
   }
 }
-// a crash that shakes things off: the picture Nonny offered to draw goes here (art/nonny, IMGS.CRASH). Until then nothing is drawn: it used to be GiHAND, which is the clock's needle and not a "!" (Nonny 2026-12-22, A242)
+// a crash that shakes things off: Nonny's star (2026-12-23, A242, A247). It used to be GiHAND, which is the clock's needle
 function drawBang(W, H, now) {
   const age = now - bang, im = UI.CRASH; if (!im || age > 900) return; const sc = G.ballScr; if (!sc) return;
   const k = Math.min(1, age / 140), pop = k < 1 ? 1 + 0.4 * Math.sin(k * Math.PI) : 1, fade = age > 650 ? 1 - (age - 650) / 250 : 1, h = H * 0.14 * pop, w = h * im.width / im.height, bob = Math.sin(age / 90) * H * 0.006;
@@ -768,8 +778,8 @@ const WARPTXT = {
 };
 let warpLast = -1;   // Royal Warp picks one of the King lines at random, never the same one twice in a row
 function drawWarp() {
-  const cv = $('hud'), x = cv.getContext('2d'), W = cv.width, H = cv.height, tv = WARPTXT[(window.KText && KText.lang) || 'en'] || WARPTXT.en, tx = tv[warp.v % tv.length], k = last_dt * KSim.FPS;
-  warp.t += k; const fh = H * 0.2, fw = fh * 64 / 118, line = tx.lines.join('\n');
+  const x = hx, D = hx.getTransform().a || 1, W = $('hud').width / D, H = $('hud').height / D, tv = WARPTXT[(window.KText && KText.lang) || 'en'] || WARPTXT.en, tx = tv[warp.v % tv.length], k = last_dt * KSim.FPS;
+  warp.t += k; KSnd.talk && KSnd.talk(warp.ph === 1 ? false : warp.t / 1.5 < tx.lines.join('\n').length); const fh = H * 0.2, fw = fh * 64 / 118, line = tx.lines.join('\n');
   if (warp.ph === 1) {
     const a = Math.min(1, warp.t / 12, (54 - warp.t) / 12 + 0.0); x.save(); x.globalAlpha = Math.max(0, Math.min(1, a)); x.fillStyle = '#05030f'; x.fillRect(0, 0, W, H);
     if (UI.KFACE) x.drawImage(UI.KFACE, 0, 0, 64, 118, W / 2 - fw / 2, H * 0.28 + Math.sin(warp.t * 0.2) * fh * 0.04, fw, fh);
@@ -778,7 +788,7 @@ function drawWarp() {
     return;
   }
   const typed = Math.floor(warp.t / 1.5), total = line.length, fs = Math.round(H * 0.04), bw = Math.min(W * 0.8, 520), bx = W / 2 - bw / 2, by = H * 0.5, a = Math.min(1, (total * 1.5 + 90 - warp.t) / 20);
-  if (a <= 0) { warp = null; return; }
+  if (a <= 0) { warp = null; KSnd.talk && KSnd.talk(false); return; }
   x.font = `bold ${fs}px sans-serif`; let nrows = 0; for (const para of line.split('\n')) { let cur = ''; nrows++; for (const w of para.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > bw - 28) { nrows++; cur = w; } else cur = t; } }
   const bh = fs * (0.6 + 1.25 * nrows) + fs * 0.5;
   x.save(); x.globalAlpha = a; if (UI.KFACE) x.drawImage(UI.KFACE, 0, 0, 64, 118, W / 2 - fw * 0.35, by - fh * 0.9, fw * 0.7, fh * 0.9 * 0.999 + 0);
@@ -912,8 +922,8 @@ for (const [id, q, label, go] of CONFIRMS) $(id).onclick = () => {
   go();
 };
 const syncSet = () => { $('pLight').textContent = tr('Lighting') + ': ' + tr(LIGHTS[SET.light][0]); $('pTex').textContent = tr('Textures') + ': ' + tr(FILTERS[SET.filter]); };
-const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size'], ['pOInf', 'dashinf', 'Dash meter never runs out'], ['pONoCr', 'nocrumble', 'A crash does not shake objects off the ball'], ['pOCombo', 'combo3', 'Kuma: show Combo x3 for any three tricks (score unchanged)'], ['pOModeTxt', 'modetext', 'Plain mode text under the size (no goal line in Time Attack and Eternal)'], ['pOPickL', 'pickleft', 'Last rolled-up object tag at the bottom left'], ['pOWarp', 'royalwarp', 'Royal Warp: the King sends you back to the map with a message'], ['pOSettle', 'settle', 'Start with the ball at rest (no start fall or bounce on the big stages)'], ['pOClock', 'bkclock', 'Katamari Damacy clock: the digit is the minutes left minus one and the hand turns once a minute (off: the original, whole minutes and a slow sweep to the red wedge)'], ['pOGate', 'gatepass', 'Space Colony: the gateways do not block the ball'], ['pOKeep', 'keeptouch', 'Keep the touch buttons on screen when a keyboard or pad is used'], ['pOWarpBtn', 'warpbtn', 'Warp button for testing the Royal Warp']];
-function applyOptSim() { syncWarpBtn(); if (document.body) document.body.classList.toggle('keeptouch', !!OPT.keeptouch); if (!S) return; S.climbLock = !!OPT.climb; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; S.gatePass = !!OPT.gatepass; }
+const OPTS = [['pOMin', 'minute', 'Extra minute on timed runs (restart to apply)'], ['pOQuiet', 'quiet', 'Repeating object sounds off'], ['pOWide', 'wide', 'Wide view (keeps the 33 degree vertical angle)'], ['pOClimb', 'climb', 'Straight wall climb (no sideways slide)'], ['pOClimbF', 'climbfast', 'Faster wall climb (about twice as fast)'], ['pOFar', 'far', 'Long draw distance (nothing is clipped by distance)'], ['pOCut', 'cutout', 'See-through cutout when something blocks the view'], ['pOCutBig', 'cutbig', 'Larger see-through cutout'], ['pOBallFlat', 'ballflat', 'Flat lighting on the ball only (objects keep the chosen lighting)'], ['pOKb', 'kbsmooth', 'Smoother keyboard steering (ramps up and down, turns faster)'], ['pOSize', 'sizeroll', 'Size to roll up shown in the Collection'], ['pOConv', 'convfast', 'Objects sink into the ball 4 times faster'], ['pORefill', 'refill', 'Dash meter refills when you stop dashing'], ['pOPerfect', 'perfect', 'Exact Size: within 1 percent of the goal counts as perfect, with Far-off, Close and Perfect labels'], ['pOPacHud', 'pachud', 'Pac-Man: show the dots left instead of the size'], ['pOInf', 'dashinf', 'Dash meter never runs out'], ['pONoCr', 'nocrumble', 'A crash does not shake objects off the ball'], ['pOCombo', 'combo3', 'Kuma: show Combo x3 for any three tricks (score unchanged)'], ['pOModeTxt', 'modetext', 'Plain mode text under the size (no goal line in Time Attack and Eternal)'], ['pOPickL', 'pickleft', 'Last rolled-up object tag at the bottom left'], ['pOWarp', 'royalwarp', 'Royal Warp: the King sends you back to the map with a message'], ['pOSettle', 'settle', 'Start with the ball at rest (no start fall or bounce on the big stages)'], ['pOClock', 'bkclock', 'Katamari Damacy clock: the digit is the minutes left minus one and the hand turns once a minute (off: the original, whole minutes and a slow sweep to the red wedge)'], ['pOGate', 'gatepass', 'Space Colony: the gateways do not block the ball'], ['pOKeep', 'keeptouch', 'Keep the touch buttons on screen when a keyboard or pad is used'], ['pOWarpBtn', 'warpbtn', 'Warp button for testing the Royal Warp']];
+function applyOptSim() { syncWarpBtn(); if (document.body) document.body.classList.toggle('keeptouch', !!OPT.keeptouch); if (!S) return; S.climbLock = !!OPT.climb; S.climbFast = !!OPT.climbfast; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; S.gatePass = !!OPT.gatepass; }
 function syncOpts() { for (const [id, k, label] of OPTS) $(id).textContent = tr(label) + ': ' + tr(OPT[k] ? 'on' : k === 'far' ? 'off (engine value)' : k === 'ballflat' ? 'off (shaded)' : k === 'keeptouch' ? 'off (they hide)' : k === 'warpbtn' ? 'off' : 'off (original)'); if (typeof syncPresets === 'function') syncPresets(); }
 for (const [id, k] of OPTS) $(id).onclick = () => { OPT[k] = !OPT[k]; saveOpt(); syncOpts(); applyOptSim(); };
 $('pLight').onclick = () => { SET.light = (SET.light + 1) % LIGHTS.length; saveSet(); syncSet(); };

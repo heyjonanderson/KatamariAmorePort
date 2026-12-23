@@ -12,7 +12,7 @@ for (const st of stages) for (const set of sets) {
   const file = path.join(root, 'data', st, 'play.json'), play = JSON.parse(fs.readFileSync(file, 'utf8')), base = play.mis.mission_floats[8];
   let seed = (parseInt(st.slice(1)) * 7919 + set.charCodeAt(0) * 104729) >>> 0; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   [1, 2.5].forEach((mul, run) => {
-    const start = run ? base * mul : 0, noT = set !== 'S', sw = run ? Math.floor(rnd() * 64) & ~2 : 0, S = K.create(play, Object.assign({ set, noTarget: noT }, start ? { startDiam: start } : {})); if (sw & 1) S.gatePass = true; if (sw & 2) S.dashInf = true; if (sw & 4) S.climbLock = true; if (sw & 8) S.noCrumble = true; if (sw & 16) S.dashRefill = true; if (sw & 32) S.convMul = 4;
+    const start = run ? base * mul : 0, noT = set !== 'S', sw = run ? Math.floor(rnd() * 128) & ~2 : 0, S = K.create(play, Object.assign({ set, noTarget: noT }, start ? { startDiam: start } : {})); if (sw & 1) S.gatePass = true; if (sw & 2) S.dashInf = true; if (sw & 4) S.climbLock = true; if (sw & 8) S.noCrumble = true; if (sw & 16) S.dashRefill = true; if (sw & 32) S.convMul = 4; if (sw & 64) S.climbFast = true;
     const lines = [], want = []; let mode = 0, left = 0, cur = null, tgt = null, crumbled = 0, climbs = 0, lumps = 0;
     for (let f = 0; f < N; f++) {
       if (f < 60) cur = [1, 0, 0, 0, 0, -1, 0, 0, -1];

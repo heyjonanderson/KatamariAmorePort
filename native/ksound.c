@@ -8,7 +8,7 @@
 #define VOICES 24
 typedef struct { char name[32]; int16_t *s; double rate; int ch; size_t n; int music; } Wave;
 typedef struct { const Wave *w, *next; double at; float gain, fade; int loop, on; } Voice;   /* fade: taken off the gain every frame while a track is cut (0.15 s) */
-struct KSound { KFiles *f; void (*lock)(void *, int); void *arg; Wave *w[256]; int nw; Voice v[VOICES], m[4]; char stem[24]; uint64_t clock; uint64_t lastSe[256]; int mute, repSe, repEvery, repNext; unsigned rnd; };
+struct KSound { KFiles *f; void (*lock)(void *, int); void *arg; Wave *w[256]; int nw; Voice v[VOICES], m[4], king; char stem[24]; uint64_t clock; uint64_t lastSe[256]; int mute, repSe, repEvery, repNext; unsigned rnd; };
 KSound *ksound_open(KFiles *f, void (*lock)(void *, int), void *arg) { KSound *A = calloc(1, sizeof *A); if (A) { A->f = f; A->lock = lock; A->arg = arg; A->rnd = 1; A->repSe = -1; } return A; }
 static void hold(KSound *A, int on) { if (A->lock) A->lock(A->arg, on); }
 static int wave(KSound *A, const char *name, int music) {   /* number of the sound, loaded on first use; -1 if there is none */
@@ -26,7 +26,7 @@ static int mixVoice(Voice *v, float *out, int frames) {
 }
 void ksound_mix(KSound *A, float *out, int frames) {
   int i; memset(out, 0, (size_t)frames * 2 * sizeof *out); for (i = 0; i < 4; i++) if (A->m[i].on) A->m[i].on = mixVoice(&A->m[i], out, frames); for (i = 0; i < VOICES; i++) if (A->v[i].on) A->v[i].on = mixVoice(&A->v[i], out, frames);
-  A->clock += (uint64_t)frames; for (i = 0; i < frames * 2; i++) out[i] = A->mute ? 0 : out[i] > 1 ? 1 : out[i] < -1 ? -1 : out[i];
+  if (A->king.on) A->king.on = mixVoice(&A->king, out, frames); A->clock += (uint64_t)frames; for (i = 0; i < frames * 2; i++) out[i] = A->mute ? 0 : out[i] > 1 ? 1 : out[i] < -1 ? -1 : out[i];
 }
 static void cut(KSound *A) { int i; for (i = 0; i < 4; i++) if (A->m[i].on && A->m[i].fade == 0) A->m[i].fade = (float)(A->m[i].gain / (0.15 * RATE)); }
 void ksound_bgm(KSound *A, const char *stem) {
@@ -40,6 +40,7 @@ void ksound_se(KSound *A, const char *name) {
   int k, i, best = 0; if (!A || (k = wave(A, name, 0)) < 0 || !A->w[k]->s) return; hold(A, 1);
   if (!A->lastSe[k] || A->clock + 1 - A->lastSe[k] >= (uint64_t)(0.06 * RATE)) { A->lastSe[k] = A->clock + 1; for (i = 0; i < VOICES; i++) { if (!A->v[i].on) { best = i; break; } if (A->v[i].at > A->v[best].at) best = i; } memset(&A->v[best], 0, sizeof A->v[best]); A->v[best].w = A->w[k]; A->v[best].gain = 0.9f; A->v[best].on = 1; } hold(A, 0);
 }
+void ksound_talk(KSound *A, int on) { int k; if (!A || on == A->king.on) return; if (on && ((k = wave(A, "KD_SE_game_21", 0)) < 0 || !A->w[k]->s)) return; hold(A, 1); memset(&A->king, 0, sizeof A->king); if (on) { A->king.w = A->w[k]; A->king.gain = 0.9f; A->king.loop = A->king.on = 1; } hold(A, 0); }
 void ksound_mute(KSound *A, int on) { if (A) { hold(A, 1); A->mute = on; hold(A, 0); } }
 void ksound_close(KSound *A) { int i; if (!A) return; for (i = 0; i < A->nw; i++) if (A->w[i]) { free(A->w[i]->s); free(A->w[i]); } free(A); }
 
@@ -53,6 +54,6 @@ void ksound_step(KSound *A, const KPlay *P) {
   for (i = 0; i < S->nev; i++) { const KEvent *e = &S->ev[i]; switch (e->type) {
     case KE_SPIN: game(A, 9); break; case KE_DASH: game(A, 10); break; case KE_CRUSH: case KE_WALLCRUSH: game(A, 3 + big); break; case KE_CRUMBLE: game(A, 5 + big); break; case KE_FLIP: game(A, 13); break; case KE_BRAKE: if (!P->x || P->x->kind != KX_GALAGA) game(A, 12); break; case KE_SPLASH: game(A, 29); break; case KE_IBITSU: if ((e->v - 1) / 1.5 >= 0.3) game(A, 11); break; case KE_WON: ksound_bgm(A, NULL); game(A, 20); break;
     case KE_PICKUP: got = 1; if (e->o->info->catchSe >= 0) { A->repSe = catchFile(st, e->o->info->catchSe); A->repEvery = e->o->info->catchEvery; A->repNext = S->frame + A->repEvery; mono(A, A->repSe); } break; default: break; } }
-  if (got && !(P->x && P->x->kind == KX_PAC)) { A->rnd = A->rnd * 1103515245u + 12345u; if (P->x && P->x->kind == KX_KUMA) { char s[20]; snprintf(s, sizeof s, "kuma_dm_s_0%d", 1 + (int)(A->rnd >> 16) % 3); ksound_se(A, s); } else game(A, (int)(A->rnd >> 16) % 3); } if (A->repSe >= 0 && !S->won && !P->lost && S->frame >= A->repNext) { mono(A, A->repSe); A->repNext = S->frame + A->repEvery; } if (P->camStepped) game(A, 14);
+  if (got && !(P->x && P->x->kind == KX_PAC)) { A->rnd = A->rnd * 1103515245u + 12345u; if (P->x && P->x->kind == KX_KUMA) { char s[20]; snprintf(s, sizeof s, "kuma_dm_s_0%d", 1 + (int)(A->rnd >> 16) % 3); ksound_se(A, s); } else game(A, (int)(A->rnd >> 16) % 3); } if (A->repSe >= 0 && !P->quiet && !S->won && !P->lost && S->frame >= A->repNext) { mono(A, A->repSe); A->repNext = S->frame + A->repEvery; } if (P->camStepped) game(A, 14);
   if (P->timeLimit < 1e9 && !P->lost) { double left = P->timeLimit * 30 - (P->x ? kextra_time(P) * 30 : S->frame); if (left <= 0) { ksound_bgm(A, NULL); if (P->mode == KM_TIME || P->mode == KM_EXTRA) game(A, 20); } else if (left <= 900 && S->frame % 30 == 0 && !S->won) game(A, 19); } if (P->lost) ksound_bgm(A, NULL);
 }

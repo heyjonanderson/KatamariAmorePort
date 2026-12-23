@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
 #else
   (void)ipa;
 #endif
-  khud_open(&H, D, f); kfx_open(&X, D, f); if (!(K = kstr_open(f, lang)) && !(K = kstr_open(f, lang = 0))) return fail("The game's texts are missing from the data.");
+  khud_open(&H, D, f); kfx_open(&X, D, f); X.crash = kui_picture(D, res, "CRASH.png"); if (!(K = kstr_open(f, lang)) && !(K = kstr_open(f, lang = 0))) return fail("The game's texts are missing from the data.");
   if (!test && SDL_InitSubSystem(SDL_INIT_AUDIO)) { SDL_AudioSpec sp; sp.format = SDL_AUDIO_F32; sp.channels = 2; sp.freq = 44100; au = SDL_CreateAudioStream(&sp, &sp); if (au && (SND = ksound_open(f, sndLock, au))) { SDL_AudioDeviceID dev; SDL_SetAudioStreamGetCallback(au, sndFeed, NULL); dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL); if (dev) SDL_BindAudioStream(dev, au); } }   /* no sound card: the game runs silent */
   mute = ksave_get(&V, "mute", 0) != 0; ksound_mute(SND, mute); memset(&P, 0, sizeof P); U = kui_open(D, T, f, SND, &V, K, res); kui_options(U, &P); H.ja = lang == 5; if (stage) { load = 1; kui_goto(U, KS_PLAY); } last = SDL_GetTicks();
   while (run) { SDL_Event e; int pw, ph, cmd; double dt, dens = SDL_GetWindowPixelDensity(w);

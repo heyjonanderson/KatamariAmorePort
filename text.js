@@ -22,13 +22,15 @@
       if (rb && rb.page === i) for (let j = 0; j < s.length; j++) sp(s[j], { visibility: j < k ? 'visible' : 'hidden', color: j >= rb.from && j < rb.to ? RB[(j - rb.from) % RB.length] : '' });
       else { sp(s.slice(0, k)); if (k < s.length) sp(s.slice(k), { visibility: 'hidden' }); } };
     const t = el.querySelector('.t'), n = el.querySelector('.n'); let i = 0, c = 0, timer = null, fin = false;
-    const SPEED = 38;
-    function show() { onPage && onPage(i); c = 0; fin = false; n.style.visibility = 'hidden'; paint(0); clearInterval(timer); timer = setInterval(() => { c += SPEED / 60; const k = Math.floor(c); paint(k); if (k >= list[i].length) { clearInterval(timer); fin = true; n.style.visibility = 'visible'; } }, 1000 / 60); }
-    function next() { if (!fin) { clearInterval(timer); paint(list[i].length); fin = true; n.style.visibility = 'visible'; return; } i++; if (i >= list.length) { clearInterval(timer); done && done(); return; } show(); }
+    const SPEED = 15, talk = on => { if (window.KSnd && KSnd.talk) KSnd.talk(on); };   // one letter every 2 frames, with the King's voice running (FUN_0003fa9c, and 14 letters a second in the High School video, A247)
+    // a line of the original stays one line: where the device's font is wider, the text gets a little smaller instead of breaking in odd places (Tom 2026-12-23)
+    const fitText = () => { t.style.fontSize = ''; if (!el.classList.contains('kb')) return; const fs = parseFloat(getComputedStyle(t).fontSize), m = document.createElement('span'); m.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;left:0;top:0'; t.appendChild(m); let w = 0; for (const l of list[i].split('\n')) { m.textContent = l; w = Math.max(w, m.offsetWidth); } m.remove(); const st = getComputedStyle(el), max = parseFloat(st.maxWidth) - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 1; if (max > 0 && w > max) t.style.fontSize = Math.max(fs * 0.7, fs * max / w) + 'px'; };
+    function show() { onPage && onPage(i); c = 0; fin = false; n.style.visibility = 'hidden'; fitText(); paint(0); talk(true); clearInterval(timer); timer = setInterval(() => { c += SPEED / 60; const k = Math.floor(c); paint(k); if (k >= list[i].length) { clearInterval(timer); talk(false); fin = true; n.style.visibility = 'visible'; } }, 1000 / 60); }
+    function next() { if (!fin) { clearInterval(timer); talk(false); paint(list[i].length); fin = true; n.style.visibility = 'visible'; return; } i++; if (i >= list.length) { clearInterval(timer); done && done(); return; } show(); }
     const key = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); next(); } };
     el.onclick = next; document.addEventListener('keydown', key);
     show();
-    return { stop() { clearInterval(timer); document.removeEventListener('keydown', key); el.onclick = null; } };
+    return { next, stop() { clearInterval(timer); talk(false); document.removeEventListener('keydown', key); el.onclick = null; } };
   }
   // fit a 480x320 box (the art's native size) into the window
   function fit(box) { const f = () => { const s = Math.min(innerWidth / 480, innerHeight / 320); box.style.transform = `translate(${(innerWidth - 480 * s) / 2}px,${(innerHeight - 320 * s) / 2}px) scale(${s})`; }; addEventListener('resize', f); setInterval(f, 400); f(); }   // the interval covers panes that resize without telling the page
@@ -36,7 +38,9 @@
   const LANGS = [['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano'], ['es', 'Español'], ['ja', '日本語']];
   let lang = 'en'; try { const l = localStorage.getItem('kl_lang'); if (LANGS.some(x => x[0] === l)) lang = l; } catch (e) {}
   const nextLang = () => { const c = LANGS[(LANGS.findIndex(x => x[0] === lang) + 1) % LANGS.length][0]; try { localStorage.setItem('kl_lang', c); } catch (e) {} return c; };
-  async function load() { T = await (root.KData ? (await root.KData.ready, root.KData.json('data/strings_' + lang + '.json?v=14')) : (await fetch('data/strings_' + lang + '.json?v=14')).json()); return root.KText; }
+  // Slips of the original: single full-width letters in the Western texts, seen as 'High Schoo l' and ' That was' (Nonny 2026-12-23, A247)
+  function narrow(T) { if (lang !== 'ja' && T && T.strings) T.strings = T.strings.map(s => s.replace(/[\uff01-\uff5e]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))); }
+  async function load() { T = await (root.KData ? (await root.KData.ready, root.KData.json('data/strings_' + lang + '.json?v=14')) : (await fetch('data/strings_' + lang + '.json?v=14')).json()); narrow(T); return root.KText; }
   const fmtSize = cm => { const t = Math.floor(Math.fround(Math.fround(cm) * 10) + 1e-6), m = Math.floor(t / 1000), c = Math.floor((t % 1000) / 10), mm = t % 10; return m > 0 ? m + 'm' + String(c).padStart(2, '0') + 'cm' + mm + 'mm' : c > 0 ? c + 'cm' + mm + 'mm' : mm + 'mm'; };   // A72
   root.KText = { load, setPack, LANGS, nextLang, get lang() { return lang; }, group, groupN, clean, fill, pages, fmtTime, fmtSize, dialog, fit };
 })(window);

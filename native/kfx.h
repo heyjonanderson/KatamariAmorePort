@@ -3,7 +3,7 @@
 #define KFX_H
 #include "kdraw.h"
 typedef struct { double p[3], v[3], s, age, life; } KPuff;
-typedef struct { KPuff puff[90]; int n, air, nring, thud; double ring[6]; unsigned dust, circle, rnd; } KFx;   /* thud: 1 for the frame of a landing */
+typedef struct { KPuff puff[90]; int n, air, nring, thud; double ring[6]; unsigned dust, circle, crash, rnd; double bang; } KFx;   /* thud: 1 for the frame of a landing; crash: Nonny's star, set by the program; bang: seconds since a crash knocked something off, or -1 */
 void kfx_open(KFx *F, KDraw *D, KFiles *f);
 void kfx_clear(KFx *F);
 void kfx_step(KFx *F, const KPlay *P);                                         /* after every kplay_step */

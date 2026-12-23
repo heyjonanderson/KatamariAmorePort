@@ -26,6 +26,7 @@
     const p = D ? D.ready.then(() => D.has(BASE + name + '.caf') ? caf() : D.imported ? null : web()) : web();
     pending.set(name, p); return p;
   }
+  const PLAIN = new Set(['BGM_ST04', 'BGM_ST17', 'KD_BGM_00', 'KD_BGM_01', 'KD_BGM_05', 'KD_BGM_06']);   // music in one piece; the rest is an intro (_A) and a loop (_B)
   let cafP = null;
   function cafLib() { return root.KImp_caf ? Promise.resolve() : cafP || (cafP = new Promise((ok, no) => { const s = root.document.createElement('script'); s.src = 'imp/audio_caf.js?v=1'; s.onload = ok; s.onerror = no; root.document.head.appendChild(s); })); }
   // Cutting a source in the middle of a sample made a short odd tone (tester 2026-12-09, A173): the track gain ramps to zero over 0.15 s and the sources stop after that
@@ -36,7 +37,7 @@
     if (wantBgm === stem && bgmNodes.length) return;   // already playing: do not restart on every screen
     wantBgm = stem; if (!ensure()) return;   // the context can be made and can decode before the first tap (it stays suspended), so the music is ready the moment the tap unlocks it
     // The intro is short (2 to 15 s) and the loop is long: Firefox on an Android tablet takes 4 to 5 s to decode a loop, and nothing played until both were ready (tester 2026-12-19, A224). The intro now starts as soon as it is there and the loop is hung on its end; a loop that comes too late starts at once
-    const call = ++bgmCall, pb = load(stem + '_B'), a = await load(stem + '_A'), live = () => started && wantBgm === stem && call === bgmCall; let tg = null, t = 0;
+    const call = ++bgmCall, plain = PLAIN.has(stem), pb = plain ? load(stem) : load(stem + '_B'), a = plain ? null : await load(stem + '_A'), live = () => started && wantBgm === stem && call === bgmCall; let tg = null, t = 0;
     const open = () => { dropBgm(); tg = ctx.createGain(); tg.connect(bgmGain); bgmTg = tg; t = ctx.currentTime + 0.05; }, intro = () => { const s = ctx.createBufferSource(); s.buffer = a; s.connect(tg); s.start(t); bgmNodes.push(s); t += a.duration; };
     if (a && live()) { open(); intro(); }
     const b = await pb || (a ? null : await load(stem)); if (!live() || !b) return;   // a plain file loops by itself
@@ -54,6 +55,12 @@
     const b = await load(name); if (!b) return; const s = ctx.createBufferSource(); s.buffer = b;
     if (JINGLES.has(name)) { stopJingles(); jingleSrc.add(s); s.onended = () => jingleSrc.delete(s); }   // a stage jingle replaces the one still playing, so restarts and new waves never stack them (A183)
     if (vol !== undefined && vol !== 1) { const g = ctx.createGain(); g.gain.value = vol; s.connect(g); g.connect(seGain); } else s.connect(seGain); s.start();
+  }
+  // The King's voice: game_21 runs while his text is being written and stops with the last letter (the text writer FUN_0003fa9c plays and stops sound 3, A247)
+  let talkOn = false, talkSrc = null;
+  async function talk(on) {
+    on = !!on; if (on === talkOn) return; talkOn = on; if (!on) { if (talkSrc) { try { talkSrc.stop(); } catch (e) { } talkSrc = null; } return; }
+    if (!started || !ensure()) { talkOn = false; return; } const b = await load('KD_SE_game_21'); if (!b || !talkOn || talkSrc) return; talkSrc = ctx.createBufferSource(); talkSrc.buffer = b; talkSrc.loop = true; talkSrc.connect(seGain); talkSrc.start();
   }
   // iOS Safari only unlocks audio from 'touchend' or 'click' (not touchstart or pointerdown) and can re-suspend or 'interrupt' the context, so every gesture tries to resume it until it reports running,
   // and a silent buffer is played in the same gesture. Only then are the pending music and effects started (A125, tester: music and sounds started late on iPad Safari and Firefox on Android)
@@ -79,5 +86,5 @@
   root.addEventListener('pagehide', () => { for (const n of bgmNodes) { try { n.stop(); } catch (e) { } } bgmNodes = []; try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { } started = false; });
   root.addEventListener('pageshow', e => { if (e.persisted) start(); });
   if (root.document) root.document.addEventListener('visibilitychange', () => { if (!root.document.hidden && ctx && ctx.state !== 'running') { started = false; start(); } });
-  root.KSnd = { bgm, stopBgm, stopJingles, se, start, setMuted, isMuted: () => muted, preload: names => { if (ensure()) names.forEach(load); } };
+  root.KSnd = { bgm, talk, preBgm: ns => { if (ensure()) (async () => { for (const n of ns) { if (PLAIN.has(n)) await load(n); else { await load(n + '_A'); await load(n + '_B'); } } })(); }, stopBgm, stopJingles, se, start, setMuted, isMuted: () => muted, preload: names => { if (ensure()) names.forEach(load); } };
 })(typeof window !== 'undefined' ? window : globalThis);

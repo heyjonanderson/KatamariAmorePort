@@ -10,7 +10,7 @@ int main(int c, char **a) {
   FILE *f = fopen(a[1], "rb"); long n; char *b; KSim *S; KOpts o; int m, sw; double q[4], P; KInput in; if (c < 6 || !f) return 1;
   fseek(f, 0, SEEK_END); n = ftell(f); rewind(f); b = malloc((size_t)n + 1); if (fread(b, 1, (size_t)n, f) != (size_t)n) return 1; b[n] = 0; fclose(f);
   memset(&o, 0, sizeof o); o.set = a[2][0]; o.startDiam = atof(a[3]); o.noTarget = atoi(a[4]); S = ksim_create(b, (size_t)n, &o); free(b); if (!S) return 1; sw = atoi(a[5]);
-  S->gatePass = sw & 1; S->dashInf = sw >> 1 & 1; S->climbLock = sw >> 2 & 1; S->noCrumble = sw >> 3 & 1; S->dashRefill = sw >> 4 & 1; if (sw >> 5 & 1) S->convMul = 4;
+  S->gatePass = sw & 1; S->dashInf = sw >> 1 & 1; S->climbLock = sw >> 2 & 1; S->noCrumble = sw >> 3 & 1; S->dashRefill = sw >> 4 & 1; if (sw >> 5 & 1) S->convMul = 4; S->climbFast = sw >> 6 & 1;
   memset(&in, 0, sizeof in);
   while (scanf("%d %lf %lf %lf %lf %d %d %d %lf", &m, q, q + 1, q + 2, q + 3, &in.tap, &in.dash, &in.flip, &P) == 9) {
     double r[36]; int i, k = 0, j; in.hasFwd = m == 1; in.hasStick = m == 2; in.hasSticks = m == 3; in.hasPad = m == 4; in.hasP = m == 0 && P >= 0; in.P = P; in.L = in.fwd = in.sx = in.pad[0] = in.sticks[0][0] = q[0]; in.R = in.turn = in.sz = in.pad[1] = in.sticks[0][1] = q[1]; in.sticks[1][0] = q[2]; in.sticks[1][1] = q[3];

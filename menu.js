@@ -29,7 +29,13 @@ let mode = qs.get('mode') || 'story', stageIdx = 0, plays = null, dlg = null;
 const show = id => { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('on', s.id === id); };
 const KT = window.KText;
 
-function logo() { show('sLogo'); const go = () => { clearTimeout(t); $('sLogo').onclick = null; title(); }; const t = setTimeout(go, 1600); $('sLogo').onclick = go; }
+// The two logos, half a second in, two seconds, half a second out, then the title comes out of black over a second (states 3 to 10 of FUN_0002e8d8, A247). A tap goes on to the next picture, as in the original
+function logo() {
+  show('sLogo'); if (KSnd.preBgm) KSnd.preBgm(['KD_BGM_00', 'KD_BGM_01', 'KD_BGM_02']); const g = [$('lg1'), $('lg2')], IN = 0.5, HOLD = 2; let i = 0, t0 = performance.now(), on = true;
+  const next = () => { g[i].style.opacity = 0; i++; t0 = performance.now(); if (i > 1) { on = false; $('sLogo').onclick = null; document.removeEventListener('keydown', next); title(); const b = $('tBlk'); b.style.transition = 'none'; b.style.opacity = 1; void b.offsetWidth; b.style.transition = 'opacity 1s linear'; b.style.opacity = 0; } };
+  const tick = () => { if (!on) return; const t = (performance.now() - t0) / 1000; g[i].style.opacity = t < IN ? t / IN : t < IN + HOLD ? 1 : Math.max(0, 1 - (t - IN - HOLD) / IN); if (t > 2 * IN + HOLD) next(); requestAnimationFrame(tick); };
+  $('sLogo').onclick = next; document.addEventListener('keydown', next); tick();
+}
 function title() { show('sTitle'); KSnd.bgm('KD_BGM_00'); $('sTitle').onclick = () => { KSnd.se('KD_SE_common_00'); packScreen(); }; }
 
 // Pack picker: names are STAGEPACK_TYPE1, blurbs STAGEPACK_DETAIL. Layout is mine (A104)
@@ -193,7 +199,7 @@ async function brief(i) {
   else { const ei = KT.group('ETER_INFO'); pages = KT.pages([[ei[i * 2], ei[i * 2 + 1]], 'ETER_INFO_COM'], v); }
   KSnd.bgm('KD_BGM_02'); show('sKing');   // the King's stage intro plays BGM2 Fugue #7777 (tester, A173)
   const go = () => { if (dlg) dlg.stop(); location.href = `game.html?stage=${st}&mode=${mode}&king=1`; };   // king=1: the King speaks inside the stage before and after the run (A218)
-  dlg = KT.dialog($('kDlg'), pages, go); $('kSkip').onclick = go;
+  dlg = KT.dialog($('kDlg'), pages, go); $('kSkip').onclick = go; $('sKing').onclick = e => { if (dlg && e.target !== $('kSkip') && !$('kDlg').contains(e.target)) dlg.next(); };   // a tap anywhere goes on, like the original (FUN_00030600)
 }
 
 // Extra stages: the mini-game guide text (EXTRA_GUIDE1 to 3) is the briefing, then START (A158)

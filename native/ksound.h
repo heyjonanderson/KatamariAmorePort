@@ -11,6 +11,7 @@ void ksound_close(KSound *A);                                          /* stop t
 void ksound_mix(KSound *A, float *out, int frames);
 void ksound_bgm(KSound *A, const char *stem);                          /* the intro (STEM_A) once, then the loop (STEM_B), or STEM alone; NULL stops the music */
 void ksound_se(KSound *A, const char *name);
+void ksound_talk(KSound *A, int on);                                     /* the King's voice (game_21), for as long as his text is being written */
 void ksound_mute(KSound *A, int on);
 void ksound_start(KSound *A, const KPlay *P);                          /* a run begins: its music */
 void ksound_step(KSound *A, const KPlay *P);                           /* after every kplay_step: the sounds of that frame */

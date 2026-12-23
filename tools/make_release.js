@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), out = process.argv[2]; if (!out) { console.error('usage: node tools/make_release.js <output folder>'); process.exit(1); }
 const FILES = ['index.html', 'menu.html', 'game.html', 'import.html', 'ui.css', 'pack.js', 'ipa.js', 'imp_intro.js', 'import_worker.js', 'audio.js', 'game.js', 'galaga.js', 'pacman.js', 'intro.js', 'lang.js', 'load.js', 'menu.js', 'pad.js', 'sim.js', 'text.js', 'thumb.js', 'serve.py', 'serve.bat', '.nojekyll'];
-const FANART = ['ui/GAMEDT2x/GiOUJI_NS.png', 'ui/GAMEDT2x/OUJI_TIRED_PUFF.png', 'art/nonny/RE.png', 'art/nonny/PORT_J.png'];   // drawn by Nonny for this port, not in the IPA
+const FANART = ['ui/GAMEDT2x/GiOUJI_NS.png', 'ui/GAMEDT2x/OUJI_TIRED_PUFF.png', 'art/nonny/RE.png', 'art/nonny/PORT_J.png', 'art/nonny/CRASH.png'];   // drawn by Nonny for this port, not in the IPA
 const imp = fs.readdirSync(path.join(root, 'imp')).filter(f => f.endsWith('.js')).map(f => 'imp/' + f); let n = 0, size = 0;
 const ICONS = ['icon180.png', 'icon192.png', 'icon512.png', 'icon512m.png'], put = (f, b) => { const to = path.join(out, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b); n++; size += b.length; };
 const HEAD = '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon192.png"><link rel="apple-touch-icon" href="icon180.png"><meta name="theme-color" content="#120a26"><meta name="apple-mobile-web-app-capable" content="yes"><script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>';

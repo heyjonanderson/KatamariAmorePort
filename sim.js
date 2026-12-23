@@ -1087,7 +1087,8 @@
         else {
           const reach = CW.distRatio * S.diam; let now = Math.max(0, S.pos[1] - cw.startY);
           if (now < reach) {
-            cw.speed = Math.min(cw.speed + CW.accel, S.diam * CW.speedPerDiam);
+            const cf = !S.climbFast ? 1 : S.pos[1] > cw.wallTop ? 5 : 2;                 // option (Amore and Easy, not the original): twice as fast, and once the ball's centre is above the edge it goes over like up a slope (Tom 2026-12-23, A247). The height it can reach stays
+            cw.speed = Math.min(cw.speed + CW.accel * cf, S.diam * CW.speedPerDiam * cf);
             let up = cw.speed; now += cw.speed;
             if (now > reach) { up -= now - reach; cw.top = true; cw.topT = 0; }
             S.pos[1] += up;

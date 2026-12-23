@@ -10,10 +10,12 @@
 <div class="kbox" id="box">
   <!-- logo -->
   <div class="scr" id="sLogo" style="background:#fff">
-    <div class="img" style="left:112px;top:32px;width:256px;height:256px;background-image:url(ui/TITLE/TITLE000.png)"></div>
+    <!-- TITLE000 holds two pictures: BANDAI NAMCO Games at 164,94 and the old namco logo at 173,151 (FUN_0002ed94) -->
+    <div class="img" id="lg1" style="left:164px;top:94px;width:152px;height:132px;background-image:url(ui/TITLE/TITLE000.png);opacity:0"></div>
+    <div class="img" id="lg2" style="left:173px;top:151px;width:136px;height:22px;background-image:url(ui/TITLE/TITLE000.png);background-position:0 -133px;opacity:0"></div>
   </div>
   <!-- title -->
-  <div class="scr" id="sTitle">
+  <div class="scr" id="sTitle"><div id="tBlk" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9"></div>
     <div class="img" style="left:0;top:0;width:480px;height:320px;background-image:url(ui/TITLE/TITLE001.png);background-position:-1px 0"></div>
     <!-- Katamari Re-Amore, laid out after Nonny's TITLE_L3: the game's own logo in two parts with his "re-" between them, 26 px closer than in his picture so it fits the 480 wide screen (A237) -->
     <div id="tLogo"><div class="img" style="left:2px;top:2px;width:229px;height:98px;background-image:url(ui/LOGOE/TITLE_L.png);background-position:-45px 0"></div><img src="art/nonny/RE.png" alt="" style="position:absolute;left:235px;top:43px;width:85px;height:48px"><div class="img" style="left:317px;top:2px;width:161px;height:98px;background-image:url(ui/LOGOE/TITLE_L.png);background-position:-288px 0;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 51px,8px 51px)"></div></div>
@@ -93,13 +95,13 @@
   </div>
 </div>
 <script src="pack.js?v=4"></script>
-<script src="lang.js?v=3"></script>
+<script src="lang.js?v=4"></script>
 <script src="load.js?v=50"></script>
-<script src="audio.js?v=57"></script>
-<script src="text.js?v=52"></script>
+<script src="audio.js?v=58"></script>
+<script src="text.js?v=53"></script>
 <script src="intro.js?v=49"></script>
 <script src="pad.js?v=1"></script>
 <script src="thumb.js?v=2"></script>
-<script src="menu.js?v=71"></script>
+<script src="menu.js?v=72"></script>
 </body>
 </html>

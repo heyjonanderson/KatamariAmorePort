@@ -5,10 +5,12 @@
 #include <math.h>
 const char *const KLANG_ID[KLANGS] = { "en", "fr", "de", "it", "es", "ja" }, *const KLANG_NAME[KLANGS] = { "English", "Français", "Deutsch", "Italiano", "Español", "日本語" };
 struct KStr { Node *root, *names, *strings; int lang, pack; };
+/* slips of the original: single full-width letters in the Western texts, as in "High Schoo l" (A247) */
+static void narrow(char *s) { char *o = s; while (*s) { const unsigned char *u = (const unsigned char *)s; if (u[0] == 0xef && (u[1] == 0xbc || u[1] == 0xbd) && u[2]) { int c = (u[1] & 63) << 6 | (u[2] & 63); if (c >= 0xf01 - 0 && c <= 0xf5e) { *o++ = (char)(c - 0xf00 + 0x20); s += 3; continue; } } *o++ = *s++; } *o = 0; }
 KStr *kstr_open(KFiles *f, int lang) {
   char n[40]; size_t len, i; unsigned char *b; Parser ps; KStr *K; snprintf(n, sizeof n, "data/strings_%s.json", KLANG_ID[lang]); if (!(b = kfiles_read(f, n, &len))) return NULL; K = calloc(1, sizeof *K); if (!K) { free(b); return NULL; } ps.p = (const char *)b; ps.end = ps.p + len; ps.depth = 0; K->root = parse_value(&ps); free(b); K->lang = lang; K->pack = 1;
   if (K->root->type == N_OBJ) for (i = 0; i < K->root->u.obj.n; i++) { if (!strcmp(K->root->u.obj.kv[i].k, "names")) K->names = K->root->u.obj.kv[i].val; if (!strcmp(K->root->u.obj.kv[i].k, "strings")) K->strings = K->root->u.obj.kv[i].val; }
-  if (!K->names || !K->strings || K->names->type != N_ARR || K->strings->type != N_ARR) { kstr_close(K); return NULL; } return K;
+  if (!K->names || !K->strings || K->names->type != N_ARR || K->strings->type != N_ARR) { kstr_close(K); return NULL; } if (lang != 5) for (i = 0; i < K->strings->u.arr.n; i++) if (K->strings->u.arr.v[i]->type == N_STR) narrow(K->strings->u.arr.v[i]->u.str.s); return K;
 }
 void kstr_close(KStr *K) { if (K) { free_node(K->root); free(K); } }
 int kstr_lang(const KStr *K) { return K->lang; }

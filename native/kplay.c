@@ -11,7 +11,7 @@ static void camStep(KPlay *P) {   /* a new row only when no move is running; the
   r = P->camRow < 0 ? -1 : ksim_cam_next(P->S, P->camRow); if (r < 0 || r == P->camRow) return; P->camTo = ksim_cam(P->S, r); P->camRow = r; P->cam.far = P->camTo.far; P->camLeft = 32; P->camStepped = 1;
   P->camVel[0] = (P->camTo.back - P->cam.back) / 32; P->camVel[1] = (P->camTo.up - P->cam.up) / 32; P->camVel[2] = (P->camTo.ahead - P->cam.ahead) / 32; P->camVel[3] = (P->camTo.lookUp - P->cam.lookUp) / 32;
 }
-void kplay_options(KPlay *P) { KSim *S = P->S; if (!S) return; S->climbLock = P->climb; S->convMul = P->convFast ? 4 : 1; S->dashRefill = P->refill; S->dashInf = P->dashInf; S->noCrumble = P->noCrumble; S->gatePass = P->gatePass; }
+void kplay_options(KPlay *P) { KSim *S = P->S; if (!S) return; S->climbLock = P->climb; S->climbFast = P->climbFast; S->convMul = P->convFast ? 4 : 1; S->dashRefill = P->refill; S->dashInf = P->dashInf; S->noCrumble = P->noCrumble; S->gatePass = P->gatePass; }
 int kplay_start(KPlay *P, KFiles *f, const char *stage, int mode) {
   char n[64]; size_t len; unsigned char *js; KOpts o; KInput no; int i, still; static const char SET[] = "STJET"; static const int TL[5] = { 2, 3, 4, 5, 1 };
   snprintf(n, sizeof n, "data/%.7s/play.json", stage); if (!(js = kfiles_read(f, n, &len))) return 0; memset(&o, 0, sizeof o); o.set = SET[mode]; o.noTarget = mode != KM_STORY; if (P->S) ksim_free(P->S);
