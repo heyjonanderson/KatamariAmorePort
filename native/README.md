@@ -4,6 +4,7 @@ The native version (Windows, Linux, macOS, Android later), in C with SDL3 and Op
 - `khud.c`: the HUD pictures. `kdraw.c`: the scene. `kplay.c`: one run of a stage around the simulation (start, camera, clock). `sim/`: the simulation.
 - `ksound.c`: music and sounds, which one when, and the mixer. `kcaf.c`: the game's sound files.
 - `kfiles.c`: pack or folder, and PNG. `kjson.c`: JSON.
+- `kpac.c`: the rules of the Pac-Man stage, not joined yet.
 - Importer pieces, checked against the JavaScript with `check.js`, not joined yet: `kdat.c`, `kimg.c`, `kmdl.c`, `kpack.c`.
 
 Build: `cmake -S native -B build -DCMAKE_PREFIX_PATH=<SDL3>`, then `cmake --build build`. Start: `katamari <pack or folder> S001 1` (mode 0 Story, 1 Time Attack, 2 Exact Size, 3 Eternal).

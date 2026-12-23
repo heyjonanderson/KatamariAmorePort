@@ -67,6 +67,6 @@ The importer is now JavaScript modules in `imp/`, one per Python exporter, run b
 ## Status (2026-12-22, evening): the native game has a window
 - `native/sim/ksim.c`: the whole simulation in C, bit for bit the same as `sim.js` over 336,000 frames on all 21 stages (step 2 of route B is done).
 - `native/kdraw.c`, `kplay.c`: the renderer and the run around it, compared with the web picture on 19 stages (step 3 is done, apart from the extra stages' own drawing).
-- `native/khud.c`, `main.c`: HUD pictures, window, keyboard, gamepad. Builds for Linux and, cross-compiled, for Windows. The Windows program has not run on a real PC yet.
+- `native/khud.c`, `main.c`: HUD pictures, window, keyboard, gamepad. Builds for Linux and, cross-compiled, for Windows. The Windows program runs on the owner's PC, with sound (2026-12-22).
 - `native/ksound.c`, `kcaf.c`: music and sounds from the original files (`tools/imp_all.js --audio` puts them in the pack).
-- Next: text, menus. The rules of Pac-Man and Galaga in C are tasks for the local model (llm/native/mkgame.js, outside the repo).
+- Next: text, menus. The Pac-Man rules are in C (`kpac.c`, written by the local model, same results over 46,602 commands). Galaga is next (llm/native/mkgame.js, outside the repo).
