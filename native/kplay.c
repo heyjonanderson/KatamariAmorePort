@@ -17,17 +17,17 @@ int kplay_start(KPlay *P, KFiles *f, const char *stage, int mode) {
   snprintf(n, sizeof n, "data/%.7s/play.json", stage); if (!(js = kfiles_read(f, n, &len))) return 0; memset(&o, 0, sizeof o); o.set = SET[mode]; o.noTarget = mode != KM_STORY; if (P->S) ksim_free(P->S);
   P->S = ksim_create((const char *)js, len, &o); free(js); if (!P->S) return 0; snprintf(P->stage, sizeof P->stage, "%s", stage); P->mode = mode; if (mode == KM_EXACT) P->S->goal = ksim_mission(P->S, "exact_mm", 0, 0) / 10;
   memset(&no, 0, sizeof no); no.tap = -1; for (i = 0; i < 60; i++) ksim_step(P->S, &no); if (P->settle) for (i = 0, still = 0; i < 180 && still < 6; i++) { ksim_step(P->S, &no); still = P->S->grounded && fabs(P->S->vy) < 1e-3 ? still + 1 : 0; }
-  ksim_path_reset(P->S); P->S->frame = 0; P->S->nev = 0; memcpy(P->prevPos, P->S->pos, sizeof P->prevPos); P->prevYaw = P->S->yaw; camInit(P); P->timeLimit = ksim_mission(P->S, "time_limit_n", TL[mode], 10000); if (!(P->timeLimit < 10000)) P->timeLimit = 1e9; else if (P->minute) P->timeLimit += 60;
+  ksim_path_reset(P->S); P->S->frame = 0; P->S->nev = 0; memcpy(P->prevPos, P->S->pos, sizeof P->prevPos); P->prevYaw = P->S->yaw; memcpy(P->prevR, P->S->R, sizeof P->prevR); camInit(P); P->timeLimit = ksim_mission(P->S, "time_limit_n", TL[mode], 10000); if (!(P->timeLimit < 10000)) P->timeLimit = 1e9; else if (P->minute) P->timeLimit += 60;
   memset(P->got, 0, sizeof P->got); P->gone = 0; kplay_options(P);
   P->lost = P->over = P->walk = P->walkT = 0; P->pulse = 0; kextra_end(P); if (mode == KM_EXTRA && !kextra_start(P, f)) return 0; return 1;
 }
 void kplay_step(KPlay *P, const KInput *in) {
-  KSim *S = P->S; double L, R; int i; memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; P->camPrev = P->cam; if (S->won || P->lost) { P->over = 1; return; } if (P->x) { KInput q = *in; kextra_pre(P, &q); ksim_step(S, &q); kextra_mid(P); } else ksim_step(S, in); camStep(P);
-  for (i = 0; i < S->nev; i++) if (S->ev[i].type == KE_PICKUP) { int k = (int)(S->ev[i].o->info - S->infos); P->pulse = fmin(1, P->pulse + 0.6); if (k < 128) P->got[k] = 1; } else if (S->ev[i].type == KE_RECOVER) { memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; camInit(P); }
+  KSim *S = P->S; double L, R; int i; memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; memcpy(P->prevR, S->R, sizeof P->prevR); P->camPrev = P->cam; P->pulse *= 0.7396; if (S->won || P->lost) { P->over = 1; return; } if (P->x) { KInput q = *in; kextra_pre(P, &q); ksim_step(S, &q); kextra_mid(P); } else ksim_step(S, in); camStep(P);
+  for (i = 0; i < S->nev; i++) if (S->ev[i].type == KE_PICKUP) { int k = (int)(S->ev[i].o->info - S->infos); P->pulse = fmin(1, P->pulse + 0.6); if (k < 128) P->got[k] = 1; } else if (S->ev[i].type == KE_RECOVER) { memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; memcpy(P->prevR, S->R, sizeof P->prevR); camInit(P); }
   if (P->x) kextra_post(P);
   if (!S->won && (P->x ? kextra_time(P) : S->frame / 30.0) >= P->timeLimit) { if (P->mode == KM_TIME || P->mode == KM_EXTRA) S->won = 1; else P->lost = 1; }
   L = in->hasFwd ? fmax(-1, fmin(1, in->fwd - in->turn)) : in->L; R = in->hasFwd ? fmax(-1, fmin(1, in->fwd + in->turn)) : in->R;   /* walk cycle: 4 frames a pose, 2 in a dash */
   if (fabs(L) > 0.2 || fabs(R) > 0.2) { P->walkT += S->dash ? 2 : 1; if (P->walkT >= 4) { P->walkT = 0; P->walk = (P->walk + 1) % 4; } } else if (P->walkT == 0) P->walk = 0;
 }
-void kplay_cam_cut(KPlay *P) { memcpy(P->prevPos, P->S->pos, sizeof P->prevPos); P->prevYaw = P->S->yaw; camInit(P); }
+void kplay_cam_cut(KPlay *P) { memcpy(P->prevPos, P->S->pos, sizeof P->prevPos); P->prevYaw = P->S->yaw; memcpy(P->prevR, P->S->R, sizeof P->prevR); camInit(P); }
 void kplay_end(KPlay *P) { kextra_end(P); ksim_free(P->S); P->S = NULL; }

@@ -194,7 +194,7 @@ function restart() {
   if (OPT.settle) for (let i = 0, still = 0; i < 180 && still < 6; i++) { KSim.step(S, { fwd: 0, turn: 0 }); still = S.grounded && Math.abs(S.vy) < 1e-3 ? still + 1 : 0; }
   KSim.pathReset(S);   // the settle steps above also moved the path followers: they start at the beginning of their curve, on the first run and on every restart (A205)
   S.frame = 0; S.events.length = 0;
-  prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; overN = 0; toast = null; warp = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
+  prevPos = S.pos.slice(); prevYaw = S.yaw; prevR = null; cam.yaw = S.yaw; cam.ready = false; echo.on = echo.want = false; lost = false; overN = 0; toast = null; warp = null; for (const k in runItems) delete runItems[k]; if (MODE === 'extra' && (EXG === 1 || EXG === 3)) KSnd.stopBgm(); else KSnd.bgm(MODE === 'extra' && EXG === 2 ? 'BGM_ST14' : MODE === 'timeattack' || MODE === 'extra' ? 'BGM_ST00' : 'BGM_ST' + String(parseInt(STAGE.slice(1), 10)).padStart(2, '0'));   // time attack plays BGM id 3 (BGM_ST00) on every stage; the other modes use the stage's own track (FUN_0002d244, mode field == 1, A125) ouji = { pat: 0, t: 0 };
   { const tl = play.mis.time_limit_n || [240, 120, 300, 240, 10000, 10000]; S.timeLimit = { story: tl[2], timeattack: TRIAL ? tl[1] : tl[3], exact: tl[4], eternal: tl[5], extra: tl[1] }[MODE]; if (!(S.timeLimit < 10000)) S.timeLimit = Infinity; else if (OPT.minute && (MODE === 'story' || MODE === 'timeattack')) S.timeLimit += 60; }   // TIME_LIMIT_1: [par, ?, story, time attack, exact, eternal]; 10000 s means no limit (A90)
   if (MODE === 'extra' && EXG === 3) S.timeLimit = Infinity;   // Galaga has no time limit; it ends after stage 3 (tester, A173)
   if (MODE === 'exact') S.goal = play.mis.exact_mm / 10;   // MISSION_DATA_EXT: the exact-size target, in mm (A91)
@@ -315,7 +315,13 @@ let galMirror = false;   // Galaga new camera: the picture is mirrored in x to k
 const GALROLL = () => !OPT.galliteral;   // see A164: rolled 180 degrees about the view axis so the player is at the bottom and the formation at the top (`galliteral` in kam_opt keeps the code's (0,1,0) up vector)
 const GALCAM_EYE = [0, -100, -200], GALCAM_EYE2 = [0, 100, -200];   // GALCAM_EYE2 (A186): the same spot mirrored above the floor, up vector (0,1,0), x flipped: the same layout on screen, and gravity pulls down the screen   // FUN_0000c578(eye, 0, -100, -200) and FUN_0000c578(target, 0, 0, 0) in FUN_0002918c when selectedMiniGame is 3
 // the camera's own numbers change once a sim step (30 a second); the picture is drawn in between, so the last step's numbers are kept and blended in draw(). Without this the quick turn moved up to 21 degrees at once and then stood still (stutter, Nonny 2026-12-22, A242)
-function camMark() { cam.pv = { hop: cam.hop || 0, back: cam.back, up: cam.up, ahead: cam.ahead, lookUp: cam.lookUp }; }
+let prevR = null, ballR = null;   // the ball's rotation before the last step, and the one to draw now
+// The ball turns about 19 degrees a step at normal speed. Drawn as it is, it spins in 30 jumps a second on any screen, so the picture gets the last step's turn only as far as alpha says (A245)
+function spinAt(alpha) {
+  const R = S.R, P = prevR; if (!P || alpha >= 1) return R; const D = KSim.mmul(R, [P[0], P[3], P[6], P[1], P[4], P[7], P[2], P[5], P[8]]), x = D[7] - D[5], y = D[2] - D[6], z = D[3] - D[1], n = Math.hypot(x, y, z), th = Math.atan2(n, D[0] + D[4] + D[8] - 1); if (n < 1e-7) return R;
+  const a = -(1 - alpha) * th, c = Math.cos(a), s = Math.sin(a), t = 1 - c, X = x / n, Y = y / n, Z = z / n; return KSim.mmul([t * X * X + c, t * X * Y - s * Z, t * X * Z + s * Y, t * X * Y + s * Z, t * Y * Y + c, t * Y * Z - s * X, t * X * Z - s * Y, t * Y * Z + s * X, t * Z * Z + c], R);
+}
+function camMark() { prevR = S.R.slice ? S.R.slice() : Array.from(S.R); cam.pv = { hop: cam.hop || 0, back: cam.back, up: cam.up, ahead: cam.ahead, lookUp: cam.lookUp }; }
 function camInit() {   // gYm_CameraInit: the row for the current size, no transition
   const idx = KSim.cameraRow(S), cp = KSim.cameraParams(S, idx);
   cam.hop = 0; cam.idx = idx; cam.back = cp.back; cam.up = cp.up; cam.ahead = cp.ahead; cam.lookUp = cp.lookUp; cam.far = cp.far; cam.trans = 0; cam.ready = true; camMark();
@@ -408,14 +414,14 @@ function draw(alpha) {
     }
   }
   gl.uniform4f(L.cut, 0, 0, 0, 0);   // the ball, its attached objects and the prince are never cut
-  const bpos = pos; pulse *= 0.86;
+  const bpos = pos; ballR = spinAt(alpha); pulse *= Math.pow(0.86, Math.min(0.1, last_dt || 0.017) * 60);   // the same fade on every screen
   G.vp = vp.slice ? vp.slice() : vp;
   { const cw = vp[3] * bpos[0] + vp[7] * bpos[1] + vp[11] * bpos[2] + vp[15]; if (cw > 0.01) G.ballScr = { x: (vp[0] * bpos[0] + vp[4] * bpos[1] + vp[8] * bpos[2] + vp[12]) / cw * 0.5 + 0.5, y: 0.5 - (vp[1] * bpos[0] + vp[5] * bpos[1] + vp[9] * bpos[2] + vp[13]) / cw * 0.5, r: R / cw * 0.5 * h / Math.tan(0.45) / h }; }   // screen position and radius (as a fraction of screen height) for the 2D effects
   // attached objects: world = T(ball) * R * [lrot | lpos]
   const blink = (kin && kin.gone) || (MODE === 'extra' && EXG === 1 && PAC && PAC.blinkOff);   // Pac-Man stunned: ball, prince and models flash, 10 frames on and 10 off (FUN_00050a4c)
   for (const o of (blink || (MODE === 'extra' && EXG === 1) ? [] : S.attached)) {   // Pac-Man eats what it picks up: nothing is drawn on its model (tester, P11)
     const an = S.info[o.n].anim, m = og.mods[an ? an.frames[Math.floor((o.aph || 0) + alpha * an.speed * 3) % an.frames.length] : o.model] || og.mods[o.model]; if (!m) continue;   // stuck monos animate at three times the speed (A59)
-    const wr = KSim.mmul(S.R, o.lrot), wp = KSim.mvec(S.R, o.lpos);
+    const wr = KSim.mmul(ballR, o.lrot), wp = KSim.mvec(ballR, o.lpos);
     drawModel(og, m, objMat(wr, [bpos[0] + wp[0], bpos[1] + wp[1], bpos[2] + wp[2]]));
   }
   // prince, behind the ball (PLACEHOLDER P15: placement, scale, walk cycle order and which way the model faces are guesses)
@@ -448,7 +454,7 @@ function drawCore(bpos) {
   gl.bindBuffer(gl.ARRAY_BUFFER, ball.vbo); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ball.ibo);
   gl.vertexAttribPointer(L.pos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(L.nrm, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(L.uv, 2, gl.FLOAT, false, 32, 24);
   { const R0 = S.startDiam / 2, Rd = EXG === 2 && MODE === 'extra' ? (S.diam + S.attached.length * 0.1) / 2 : R0 + (R - R0) * 0.38;   // Kuma (FUN_0002bca8, mini game 2): the core is drawn at the full size, scale = (d - 10) / 100 + 0.1 + objects / 1000 of a 100 cm model, so it swallows what sticks to it (A216). Elsewhere the core is drawn smaller than the physical ball: diameter = start + (d - start) * DispScaleRatio 0.38 (KatamariMain.cppi gYm_KatamariMakeScaleMatrix, drawn with mScaleDisp, A111)
-    gl.uniformMatrix4fv(L.model, false, M.fromR3(S.R, bpos, Rd * (1 + 0.05 * pulse))); } gl.uniform1f(L.use, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ball.tex);
+    gl.uniformMatrix4fv(L.model, false, M.fromR3(ballR, bpos, Rd * (1 + 0.05 * pulse))); } gl.uniform1f(L.use, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ball.tex);
   if (OPT.ballflat) gl.uniform1f(L.flat, 1);   // E7 option: the ball is drawn without lighting, the objects keep the chosen lighting
   gl.drawElements(gl.TRIANGLES, ball.n, gl.UNSIGNED_SHORT, 0);
   gl.uniform1f(L.flat, 0);
@@ -707,7 +713,7 @@ function drawPuffs(W, H, now) {
   if (!UI.FX3 || OFF('puffs')) return;
   for (let i = puffs.length - 1; i >= 0; i--) {
     const q = puffs[i], age = now - q.t0; if (age >= q.life) { puffs.splice(i, 1); continue; }
-    const dt = last_dt || 0.016; q.v[1] -= 0.5 * dt * KSim.radius(S) * 4; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; q.v[0] *= 0.96; q.v[2] *= 0.96;
+    const dt = last_dt || 0.016; q.v[1] -= 0.5 * dt * KSim.radius(S) * 4; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; { const f = Math.pow(0.96, dt * 60); q.v[0] *= f; q.v[2] *= f; }
     const f = age / q.life, a = projPt(q.p[0], q.p[1], q.p[2]), b = projPt(q.p[0], q.p[1] + q.s * (1 + f), q.p[2]); if (!a || !b) continue;
     const sz = Math.abs(b.y - a.y) * H * 1.3; if (sz < 1) continue;
     hx.save(); hx.globalAlpha = 0.55 * (1 - f) * Math.min(1, f * 8); hx.drawImage(UI.FX3, 0, 0, 32, 32, a.x * W - sz / 2, a.y * H - sz / 2, sz, sz); hx.restore();
@@ -832,7 +838,7 @@ function frame(now) {
     }
     if (gotPick && !(MODE === 'extra' && EXG === 1)) KSnd.se(MODE === 'extra' && EXG === 2 ? 'kuma_dm_s_0' + (1 + Math.floor(Math.random() * 3)) : 'KD_SE_game_0' + Math.floor(Math.random() * 3));   // Pac-Man has its own pick-up sounds (FUN_0001446c); Tekken picks one of ids 53 to 55 (MonoHit.cppi SND_SE_TEKKEN07 to 09)   // MonoHit: when anything was picked up this frame, one of SND_SE_CATCH0..2 (ids 6 to 8 = game_00 to game_02) at random (A99)
     if (activeCatch && !over && S.frame >= activeCatch.next) { if (activeCatch.se) KSnd.se('KD2_SE_mono_' + String(activeCatch.se).padStart(2, '0')); activeCatch.next = S.frame + activeCatch.every; }   // the original repeats the object's own sound every N frames while it sits on the ball (MonoMain catchSE)
-    if (S.events.some(e => e.type === 'recover')) { prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false; if (OPT.royalwarp) { let v; do v = Math.floor(Math.random() * WARPTXT.en.length); while (v === warpLast); warpLast = v; warp = { ph: 1, t: 0, v }; } else toast = { t: 2 * KSim.FPS, text: tr('Back on the map') }; }   // fell out of the map: respawn at the recover point (A56)
+    if (S.events.some(e => e.type === 'recover')) { prevPos = S.pos.slice(); prevYaw = S.yaw; prevR = null; cam.yaw = S.yaw; cam.ready = false; if (OPT.royalwarp) { let v; do v = Math.floor(Math.random() * WARPTXT.en.length); while (v === warpLast); warpLast = v; warp = { ph: 1, t: 0, v }; } else toast = { t: 2 * KSim.FPS, text: tr('Back on the map') }; }   // fell out of the map: respawn at the recover point (A56)
     if (!over && isFinite(S.timeLimit) && S.timeLimit * KSim.FPS - S.frame <= 30 * KSim.FPS && S.frame % KSim.FPS === 0) KSnd.se('KD_SE_game_19');   // last 30 seconds: a 1 s sound (id 0x19, game_19) is restarted whenever it is not playing (A94)
     if (isFinite(S.timeLimit) && S.timeLimit > 60 && S.frame === Math.round((S.timeLimit - 60) * KSim.FPS) && window.KText) toast = bannerToast(KText.clean(KText.group('REMAIN_1MIN')[0]));   // "1 minute remaining", from FUN_00024xxx: shown when the remaining-frames counter hits 60 s (A93)
     if (MODE === 'extra' && !over) exTick();
@@ -1006,7 +1012,7 @@ function pacDrop() {   // FUN_00050790: 20% of the attached pac-dots come off, 1
 function pacPre() {
   const O = S.objs, P = PAC;
   if (Math.abs(Math.trunc(S.pos[2])) <= 16 && (S.pos[0] < -KPac.TUNNEL || S.pos[0] >= KPac.TUNNEL)) {   // the side tunnel: out of one end, in at the other, turned to face the maze (FUN_000509fc)
-    const left = S.pos[0] < 0; S.pos[0] = left ? 140 : -140; S.yaw = left ? -1.57 : 1.57; prevPos = S.pos.slice(); prevYaw = S.yaw; cam.yaw = S.yaw; cam.ready = false;
+    const left = S.pos[0] < 0; S.pos[0] = left ? 140 : -140; S.yaw = left ? -1.57 : 1.57; prevPos = S.pos.slice(); prevYaw = S.yaw; prevR = null; cam.yaw = S.yaw; cam.ready = false;
   }
   if (P.stun === 0) {
     P.blinkOff = false; let hit = false;

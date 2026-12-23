@@ -6,7 +6,7 @@
 enum { KM_STORY, KM_TIME, KM_EXACT, KM_ETERNAL, KM_EXTRA };   /* KM_EXTRA: Pac-Man (S007), Kuma (S014), Galaga (S021) */
 typedef struct {
   KSim *S; char stage[8]; int mode, lost, over; double timeLimit;              /* seconds; 1e9 for no limit */
-  double prevPos[3], prevYaw; struct { double back, up, ahead, lookUp, far, hop; } cam, camPrev;   /* camPrev: one step earlier, for the pictures in between */ KCam camTo; double camVel[4]; int camRow, camLeft, camStepped;
+  double prevPos[3], prevYaw, prevR[9]; struct { double back, up, ahead, lookUp, far, hop; } cam, camPrev;   /* camPrev: one step earlier, for the pictures in between */ KCam camTo; double camVel[4]; int camRow, camLeft, camStepped;
   unsigned char got[128]; int gone;                                                 /* got: the kinds rolled up in this run, by number in the stage's list; gone: the King has taken the ball */
   int minute, climb, refill, dashInf, noCrumble, gatePass, convFast;                /* options that change the run, read at the start */
   struct KExtra *x; double steer, swing;                                           /* the extra stage; steer: only left (-1) and right (1), for Galaga; swing: how far the prince walks round the ball there */
