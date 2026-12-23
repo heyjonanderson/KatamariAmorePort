@@ -890,6 +890,8 @@
       acc = [tp.accF, tp.accB, tp.accS][st.mdir] * power;
       ratio = (st.mdir === 0 ? tp.rS + (tp.rF - tp.rS) * st.msr : tp.rS + (tp.rB - tp.rS) * st.msr) * tiltFactor(power);
     }
+    const fly = !S.grounded && !cw.on && !S.airPush; if (fly) { acc = 0; ratio = 1; }   // sControl (0x1d2ec in the binary): in the air (Fly) there is no push at all, facc = 0 and fratio = 1; the ball keeps the speed it left the ground with (A253). S.airPush brings the old steering in the air back
+    if (fly || !(S.dash || st.dir)) S.brake = false;   // sCheckBreakInput (0x1ee7c): in the air or with the stick at rest there is no brake, and the next one has to start over (A253)
     const fmax = tp.speed * ratio * (cw.on ? CW.maxSpd : 1);   // sControl: fmax *= MaxSpdRatio while climbing
     let vx = S.v[0], vz = S.v[1]; const oldMag = Math.hypot(vx, vz);
     if (S.reflV) { vx = S.reflV[0]; vz = S.reflV[1]; S.reflV = null; S.dy = 0; if (S.reflVy !== undefined) { S.vy = S.reflVy; S.reflVy = undefined; } }   // last frame's wall bounce replaces the new move (sControl copies vReflection into fvDelta, A103)
@@ -903,7 +905,7 @@
       // sCheckBreakInput: the input has to point within BrakeAngle (30 degrees) of straight against the motion. A brake starts only above BrakeSpeedRatio (45%)
       // of the max speed for the direction the ball is travelling relative to the prince (front, back or side), and then holds until the input stops opposing
       let braking = false;
-      if (oldMag > 1e-4 && (ix * -vx + iz * -vz) / oldMag >= BRAKE_COS) {
+      if (!fly && oldMag > 1e-4 && (ix * -vx + iz * -vz) / oldMag >= BRAKE_COS) {
         const along = (fx * vx + fz * vz) / oldMag, grp = along > 0.7 ? (S.dash ? 'D' : 'F') : along < -0.7 ? 'B' : 'S', mspd = tp.speed * tp['r' + grp];
         braking = S.brake || oldMag >= KP.brakeSpeedRatio * mspd;
         if (braking && !S.brake) { S.brakeEffect = tp['brake' + grp]; if (S.diam >= BRAKE_CAP_DIAM && !S.noBrakeCap) S.brakeEffect = Math.max(S.brakeEffect, mspd / BRAKE_CAP_FRAMES); }   // chosen when the brake starts, by which way the ball travels (sCheckBreakInput). A186: from 200 m up the table's last rows brake over hundreds of frames (S006 at 1 km: 373); testers say the original stops a huge ball about as fast as a small one, so the stop from full speed is capped at 30 frames (a guess from their words, not from the binary)

@@ -31,7 +31,7 @@
   }
   function poll(now) {
     requestAnimationFrame(poll);
-    const p = pick(); st.connected = !!p; if (!p) { prev = []; st.lx = st.ly = st.rx = st.ry = 0; st.dash = false; return; }
+    const p = pick(); st.connected = !!p; if (!p) { prev = []; st.lx = st.ly = st.rx = st.ry = st.lt = st.rt = 0; st.dash = st.flip = false; st.b = []; return; }
     const a = p.axes, bt = p.buttons.map(x => (typeof x === 'object' ? x.pressed : x === 1)), val = i => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
     st.lx = dz(a[0] || 0); st.ly = dz(a[1] || 0); st.rx = dz(a[2] || 0); st.ry = dz(a[3] || 0); st.lt = val(6); st.rt = val(7); st.b = bt;
     const edge = i => bt[i] && !prev[i]; let any = false;

@@ -383,7 +383,7 @@ static void rollBall(KSim *S, double ax, double ay, double az, double ang) { dou
 
 /* ---- one frame ---- */
 void ksim_step(KSim *S, const KInput *in0) {
-  double p0[3], R = radius(S), vx, vz, oldMag, fx, fz, acc = 0, ratio = 0, power, fmax, vx0, vz0, vIn, vmax, hitPow = 0, bottom, oldP[3], moved = 0, mx = 0, mz = 0, meshTop = -1e9; int i, k, dir, cwWasOn, moveTurn, rocking, noClimb = 0, nw = 0, crumbled0, wasHold; Wall w[64]; Ctrl st; KTab tp; KInput in = *in0;
+  double p0[3], R = radius(S), vx, vz, oldMag, fx, fz, acc = 0, ratio = 0, power, fmax, vx0, vz0, vIn, vmax, hitPow = 0, bottom, oldP[3], moved = 0, mx = 0, mz = 0, meshTop = -1e9; int i, k, dir, fly, cwWasOn, moveTurn, rocking, noClimb = 0, nw = 0, crumbled0, wasHold; Wall w[64]; Ctrl st; KTab tp; KInput in = *in0;
   const double BRAKE_COS = jcos(0.334 * PI / 2), ANGLE_COS = jcos(0.4 * PI / 2), CAM_COS = jcos(PI / 3);
   CP3(p0, S->pos); S->frame++; S->nev = 0; moveMonos(S); flyMonos(S);
   for (i = 0; i < S->nobjs; i++) { KObj *o = &S->objs[i]; if ((o->state == KO_MAP || o->state == KO_FLY || o->state == KO_BALL) && o->info->hasAnim) o->aph += o->info->animSpeed * (o->state == KO_BALL ? 3 : 1); }
@@ -413,13 +413,14 @@ void ksim_step(KSim *S, const KInput *in0) {
   fx = jsin(S->yaw); fz = jcos(S->yaw); dir = S->flipT > 0 ? 0 : S->dash ? 1 : st.dir; power = st.power;
   if (S->dash) { power = 1; acc = S->wheelSpin ? 0 : tp.acc[3]; ratio = tp.r[3]; }
   else if (dir != 0 && st.mdir >= 0) { acc = tp.acc[st.mdir] * power; ratio = (st.mdir == 0 ? tp.r[2] + (tp.r[0] - tp.r[2]) * st.msr : tp.r[2] + (tp.r[1] - tp.r[2]) * st.msr) * tiltFactor(power); }
+  fly = !S->grounded && !S->cw.on; if (fly) { acc = 0; ratio = 1; } if (fly || !(S->dash || st.dir)) S->brake = 0;   /* no push and no brake in the air, no brake with the stick at rest (A253) */
   fmax = tp.speed * ratio * (S->cw.on ? 0.95 : 1); vx = S->v[0]; vz = S->v[1]; oldMag = jhypot2(vx, vz);
   if (S->hasReflV) { vx = S->reflV[0]; vz = S->reflV[1]; S->hasReflV = 0; S->dy = 0; if (S->hasReflVy) { S->vy = S->reflVy; S->hasReflVy = 0; } }
   else if (dir != 0) {
     double pa = S->yaw + (st.mdir >= 0 ? st.phi : 0), ix = jsin(pa), iz = jcos(pa), iy = 0; int braking = 0;
     if (S->cw.on) { ix = -S->cw.norm[0]; iz = -S->cw.norm[1]; }
     else if (S->grounded && S->gNorm[1] < 0.9999 && S->gNorm[1] > 0.01) { const double *n = S->gNorm; double d = ix * n[0] + iz * n[2], hx = ix - n[0] * d, hy = -n[1] * d, hz = iz - n[2] * d, hl = jhypot3(hx, hy, hz); if (hl > 1e-5) { ix = hx / hl; iy = hy / hl; iz = hz / hl; } }
-    if (oldMag > 1e-4 && (ix * -vx + iz * -vz) / oldMag >= BRAKE_COS) { double along = (fx * vx + fz * vz) / oldMag, mspd; int g = along > 0.7 ? (S->dash ? 3 : 0) : along < -0.7 ? 1 : 2; mspd = tp.speed * tp.r[g]; braking = S->brake || oldMag >= 0.45 * mspd;
+    if (!fly && oldMag > 1e-4 && (ix * -vx + iz * -vz) / oldMag >= BRAKE_COS) { double along = (fx * vx + fz * vz) / oldMag, mspd; int g = along > 0.7 ? (S->dash ? 3 : 0) : along < -0.7 ? 1 : 2; mspd = tp.speed * tp.r[g]; braking = S->brake || oldMag >= 0.45 * mspd;
       if (braking && !S->brake) { S->brakeEffect = tp.brake[g]; if (S->diam >= 20000 && !S->noBrakeCap) S->brakeEffect = dmax(S->brakeEffect, mspd / 30); } }
     if (braking && !S->brake && S->flipT == 0) event(S, KE_BRAKE); S->brake = braking;
     if (braking) { double b = S->brakeEffect * power; vx -= vx / oldMag * b; vz -= vz / oldMag * b; }

@@ -48,16 +48,16 @@ for (const e of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) doc
 let lastTE = 0; document.addEventListener('touchend', ev => { const n = Date.now(); if (n - lastTE < 350 && !(ev.target.closest && ev.target.closest('#pause, #res, #kin'))) ev.preventDefault(); lastTE = n; }, { passive: false });
 </script>
 <script src="pack.js?v=4"></script>
-<script src="lang.js?v=7"></script>
+<script src="lang.js?v=8"></script>
 <script src="load.js?v=50"></script>
 <script src="audio.js?v=59"></script>
 <script src="text.js?v=54"></script>
-<script src="sim.js?v=70"></script>
+<script src="sim.js?v=71"></script>
 <script src="pacman.js?v=52"></script>
 <script src="galaga.js?v=53"></script>
-<script src="pad.js?v=2"></script>
+<script src="pad.js?v=3"></script>
 <script src="thumb.js?v=2"></script>
-<script src="game.js?v=111"></script>
+<script src="game.js?v=112"></script>
 <script src="pause.js?v=2"></script>
 </body>
 </html>
