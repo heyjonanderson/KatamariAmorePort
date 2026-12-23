@@ -1,10 +1,9 @@
+/* Apple CAF sound (the game's own files): PCM 8 and 16 bit, and IMA4. The library is kcaf_decode; the program at the end is for check.js */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#include <stdarg.h>
-#include <math.h>
-#include <errno.h>
+#include "ksound.h"
 
 static const int32_t IMA_STEP[89] = {
      7,   8,   9,  10,  11,  12,  13,  14,  16,  17,  19,
@@ -19,213 +18,39 @@ static const int32_t IMA_STEP[89] = {
 };
 static const int32_t IMA_INDEX[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
 
-static void fail(const char *fmt, ...)
-{
-    va_list ap;
-    va_start(ap, fmt);
-    printf("ERR ");
-    vprintf(fmt, ap);
-    printf("\n");
-    va_end(ap);
-    exit(1);
-}
+static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 
-static uint32_t be32(const uint8_t *p)
-{
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
-           ((uint32_t)p[2] << 8)  | (uint32_t)p[3];
-}
-
-static void *xmalloc(size_t n)
-{
-    void *p = malloc(n ? n : 1);
-    if (!p) fail("decodeCaf: out of memory");
-    return p;
-}
-
-int main(int argc, char **argv)
-{
-    if (argc < 2) fail("decodeCaf: missing file argument");
-    FILE *f = fopen(argv[1], "rb");
-    if (!f) fail("decodeCaf: cannot open %s: %s", argv[1], strerror(errno));
-    if (fseek(f, 0, SEEK_END) != 0) fail("decodeCaf: seek error");
-    long long fsz = ftell(f);
-    if (fsz < 0) fail("decodeCaf: size error");
-    rewind(f);
-    uint8_t *buf = (uint8_t *)xmalloc((size_t)fsz);
-    size_t rd = fread(buf, 1, (size_t)fsz, f);
-    fclose(f);
-    if (rd != (size_t)fsz) fail("decodeCaf: read error");
-
-    size_t len = rd;
-    if (len < 8) fail("decodeCaf: file too small");
-
-    int haveDesc = 0;
-    double sampleRate = 0.0;
-    uint8_t fmtTag[4] = { 0, 0, 0, 0 };
-    uint32_t formatFlags = 0, bytesPerPacket = 0, framesPerPacket = 0;
-    uint32_t channels = 0, bits = 0;
-    long long audioOff = -1;
-    size_t audioLen = 0;
-    (void)bytesPerPacket; (void)framesPerPacket;
-
-    size_t pos = 8;
-    while (pos + 12 <= len) {
-        uint32_t type = be32(buf + pos);
-        int32_t hi = (int32_t)be32(buf + pos + 4);
-        uint32_t lo = be32(buf + pos + 8);
-        int64_t size = (int64_t)hi * (int64_t)4294967296LL + (int64_t)lo;
-        size_t body = pos + 12;
-        size_t bodyLen;
-        if (size < 0) {
-            if (type == 0x64617461u) bodyLen = len - body;
-            else bodyLen = 0;
-        } else {
-            bodyLen = (size_t)size;
-        }
-        if (bodyLen > len - body) bodyLen = len - body;
-
-        if (type == 0x64657363u) { /* 'desc' */
-            if (!haveDesc) {
-                if (bodyLen < 32) fail("decodeCaf: truncated desc chunk");
-                uint64_t fb = 0;
-                for (int i = 0; i < 8; i++) fb = (fb << 8) | (uint64_t)buf[body + i];
-                double sr;
-                memcpy(&sr, &fb, sizeof(sr));
-                sampleRate = sr;
-                memcpy(fmtTag, buf + body + 8, 4);
-                formatFlags = be32(buf + body + 12);
-                bytesPerPacket = be32(buf + body + 16);
-                framesPerPacket = be32(buf + body + 20);
-                channels = be32(buf + body + 24);
-                bits = be32(buf + body + 28);
-                haveDesc = 1;
-            }
-        } else if (type == 0x64617461u) { /* 'data' */
-            if (audioOff < 0) {
-                if (bodyLen < 4) fail("decodeCaf: truncated data chunk");
-                audioOff = (long long)(body + 4);
-                audioLen = bodyLen - 4;
-            }
-        }
-        if (size < 0 && type != 0x64617461u) break;
-        pos = body + bodyLen;
+/* 16 bit samples, channels side by side, malloc'd; NULL when the file is not one of the three kinds */
+int16_t *kcaf_decode(const unsigned char *buf, size_t len, double *rate, int *channels, size_t *frames) {
+  size_t pos = 8, audio = 0, alen = 0, n, i, c, g, ch = 0; uint32_t fmt = 0, flags = 0, bits = 0; double sr = 0; int16_t *o; int have = 0;
+  while (pos + 12 <= len) {
+    uint32_t type = be32(buf + pos); int64_t size = (int64_t)((uint64_t)be32(buf + pos + 4) << 32 | be32(buf + pos + 8)); size_t body = pos + 12, bl;
+    if (size < 0 && type != 0x64617461u) break; bl = size < 0 || (uint64_t)size > len - body ? len - body : (size_t)size;
+    if (type == 0x64657363u && bl >= 32 && !fmt) { uint64_t b = (uint64_t)be32(buf + body) << 32 | be32(buf + body + 4); memcpy(&sr, &b, 8); fmt = be32(buf + body + 8); flags = be32(buf + body + 12); ch = be32(buf + body + 24); bits = be32(buf + body + 28); }
+    else if (type == 0x64617461u && bl >= 4 && !have) { audio = body + 4; alen = bl - 4; have = 1; }
+    pos = body + bl;
+  }
+  if (!have || !(sr > 0) || ch < 1 || ch > 8) return NULL;
+  if (fmt == 0x6c70636du && (bits == 16 || bits == 8)) {   /* lpcm */
+    n = alen / (ch * bits / 8); if (!(o = malloc(n * ch * 2 + 2))) return NULL;
+    for (i = 0; i < n * ch; i++) { const uint8_t *q = buf + audio + i * (bits / 8); o[i] = bits == 8 ? (int16_t)((int8_t)q[0] * 256) : (flags & 2) ? (int16_t)(q[0] | q[1] << 8) : (int16_t)(q[0] << 8 | q[1]); }
+  } else if (fmt == 0x696d6134u) {   /* ima4: 34 bytes hold 64 samples of one channel */
+    int32_t pred[8] = { 0 }, idx[8] = { 0 }; size_t groups = alen / (ch * 34); n = groups * 64; if (!(o = malloc(n * ch * 2 + 2))) return NULL;
+    for (g = 0; g < groups; g++) for (c = 0; c < ch; c++) {
+      const uint8_t *q = buf + audio + (g * ch + c) * 34; int h = q[0] << 8 | q[1], p9 = h >> 7, ix = h & 0x7f, k; int32_t pr; if (p9 > 255) p9 -= 512; pr = p9 * 128; if (ix > 88) ix = 88;
+      if (ix == idx[c] && abs((int)(pr - pred[c])) <= 0x7f) pr = pred[c];
+      for (k = 0; k < 64; k++) { int nib = k & 1 ? q[2 + (k >> 1)] >> 4 : q[2 + (k >> 1)] & 15; int32_t step = IMA_STEP[ix], d = step >> 3; if (nib & 4) d += step; if (nib & 2) d += step >> 1; if (nib & 1) d += step >> 2; pr = nib & 8 ? pr - d : pr + d; if (pr > 32767) pr = 32767; if (pr < -32768) pr = -32768; ix += IMA_INDEX[nib & 7]; if (ix < 0) ix = 0; if (ix > 88) ix = 88; o[(g * 64 + (size_t)k) * ch + c] = (int16_t)pr; }
+      pred[c] = pr; idx[c] = ix;
     }
-
-    if (!haveDesc) fail("decodeCaf: missing desc chunk");
-    if (audioOff < 0) fail("decodeCaf: missing data chunk");
-    if (!(sampleRate > 0.0)) fail("decodeCaf: invalid sample rate");
-    if (!(channels > 0)) fail("decodeCaf: invalid channel count");
-
-    uint32_t formatID = be32(fmtTag);
-    size_t frames = 0;
-    int32_t **data = NULL;
-
-    if (formatID == 0x6c70636du) { /* 'lpcm' */
-        if (bits == 16) {
-            frames = audioLen / ((size_t)channels * 2u);
-            int little = (formatFlags & 2u) != 0;
-            data = (int32_t **)xmalloc((size_t)channels * sizeof(int32_t *));
-            for (size_t c = 0; c < channels; c++)
-                data[c] = (int32_t *)xmalloc(frames * sizeof(int32_t));
-            for (size_t i = 0; i < frames; i++) {
-                const uint8_t *off = buf + (size_t)audioOff + i * (size_t)channels * 2u;
-                for (size_t c = 0; c < channels; c++) {
-                    int v;
-                    if (little)
-                        v = (int)(int16_t)((unsigned)off[c * 2] | ((unsigned)off[c * 2 + 1] << 8));
-                    else
-                        v = (int)(int16_t)(((unsigned)off[c * 2] << 8) | (unsigned)off[c * 2 + 1]);
-                    data[c][i] = v;
-                }
-            }
-        } else if (bits == 8) {
-            frames = audioLen / (size_t)channels;
-            data = (int32_t **)xmalloc((size_t)channels * sizeof(int32_t *));
-            for (size_t c = 0; c < channels; c++)
-                data[c] = (int32_t *)xmalloc(frames * sizeof(int32_t));
-            for (size_t i = 0; i < frames; i++) {
-                const uint8_t *off = buf + (size_t)audioOff + i * (size_t)channels;
-                for (size_t c = 0; c < channels; c++) {
-                    int v = (int)(int8_t)off[c];
-                    data[c][i] = v * 256;
-                }
-            }
-        } else {
-            fail("decodeCaf: unsupported lpcm bit depth %u", bits);
-        }
-    } else if (formatID == 0x696d6134u) { /* 'ima4' */
-        size_t groups = audioLen / ((size_t)channels * 34u);
-        frames = groups * 64u;
-        data = (int32_t **)xmalloc((size_t)channels * sizeof(int32_t *));
-        int32_t *pred = (int32_t *)xmalloc((size_t)channels * sizeof(int32_t));
-        int32_t *idx = (int32_t *)xmalloc((size_t)channels * sizeof(int32_t));
-        memset(pred, 0, (size_t)channels * sizeof(int32_t));
-        memset(idx, 0, (size_t)channels * sizeof(int32_t));
-        for (size_t c = 0; c < channels; c++)
-            data[c] = (int32_t *)xmalloc(frames * sizeof(int32_t));
-        for (size_t g = 0; g < groups; g++) {
-            for (size_t c = 0; c < channels; c++) {
-                const uint8_t *src = buf + (size_t)audioOff + (g * channels + c) * 34u;
-                int32_t *dst = data[c] + g * 64u;
-                int header = ((int)src[0] << 8) | (int)src[1];
-                int p9 = header >> 7;
-                if (p9 > 255) p9 -= 512;
-                int32_t pr = (int32_t)p9 << 7;
-                int32_t ix = header & 0x7f;
-                if (ix > 88) ix = 88;
-                if (!(ix == idx[c] && abs((int)(pr - pred[c])) <= 0x7f)) {
-                    idx[c] = ix;
-                    pred[c] = pr;
-                }
-                pr = pred[c];
-                ix = idx[c];
-                for (int fr = 0; fr < 64; fr++) {
-                    uint8_t b = src[2 + (fr >> 1)];
-                    int nib = (fr & 1) ? (b >> 4) : (b & 0x0f);
-                    int32_t step = IMA_STEP[ix];
-                    int32_t diff = step >> 3;
-                    if (nib & 4) diff += step;
-                    if (nib & 2) diff += step >> 1;
-                    if (nib & 1) diff += step >> 2;
-                    if (nib & 8) pr -= diff; else pr += diff;
-                    if (pr > 32767) pr = 32767;
-                    else if (pr < -32768) pr = -32768;
-                    ix += IMA_INDEX[nib & 7];
-                    if (ix < 0) ix = 0;
-                    else if (ix > 88) ix = 88;
-                    dst[fr] = pr;
-                }
-                pred[c] = pr;
-                idx[c] = ix;
-            }
-        }
-    } else {
-        printf("ERR decodeCaf: unsupported formatID \"");
-        fwrite(fmtTag, 1, 4, stdout);
-        printf("\"\n");
-        return 1;
-    }
-
-    uint64_t h = 14695981039346656037ULL;
-    for (size_t c = 0; c < channels; c++) {
-        for (size_t i = 0; i < frames; i++) {
-            int32_t v = data[c][i];
-            if (v > 32767) v = 32767;
-            else if (v < -32768) v = -32768;
-            uint32_t u = (uint32_t)v & 0xffffu;
-            h ^= (uint64_t)(u & 0xffu);
-            h *= 1099511628211ULL;
-            h ^= (uint64_t)((u >> 8) & 0xffu);
-            h *= 1099511628211ULL;
-        }
-    }
-
-    if (sampleRate == floor(sampleRate) && fabs(sampleRate) < 9.0e18)
-        printf("%lld", (long long)sampleRate);
-    else
-        printf("%.17g", sampleRate);
-    printf(" %u %llu %016llx\n", channels, (unsigned long long)frames,
-           (unsigned long long)h);
-    return 0;
+  } else return NULL;
+  *rate = sr; *channels = (int)ch; *frames = n; return o;
 }
+
+#ifdef KCAF_MAIN
+int main(int argc, char **argv) {
+  FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL; long n; unsigned char *b; double r; int ch, c; size_t fr, i; int16_t *o; uint64_t h = 14695981039346656037ull; if (!f) return 1;
+  fseek(f, 0, SEEK_END); n = ftell(f); rewind(f); b = malloc((size_t)n + 1); if (!b || fread(b, 1, (size_t)n, f) != (size_t)n) return 1; fclose(f); o = kcaf_decode(b, (size_t)n, &r, &ch, &fr); if (!o) { printf("ERR\n"); return 1; }
+  for (c = 0; c < ch; c++) for (i = 0; i < fr; i++) { unsigned u = (uint16_t)o[i * (size_t)ch + (size_t)c]; h = (h ^ (u & 255)) * 1099511628211ull; h = (h ^ (u >> 8)) * 1099511628211ull; }
+  printf("%.17g %d %lu %016llx\n", r, ch, (unsigned long)fr, (unsigned long long)h); free(o); free(b); return 0;
+}
+#endif

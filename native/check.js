@@ -2,7 +2,7 @@
 // kdat: .dat container, kimg: images, kmdl: models, kcaf: sound (IMA4 and PCM). kpack (the KPK1 pack) and kjson are readers for the finished pack.
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), root = path.join(__dirname, '..');
 const K = require(path.join(root, 'ipa.js')), D = require(path.join(root, 'imp/audio_caf.js')), M = require(path.join(root, 'imp/imp_models.js')), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'knat'));
-const bin = {}; for (const n of ['kdat', 'kimg', 'kmdl', 'kcaf', 'kpack', 'kjson']) { bin[n] = path.join(tmp, n); const g = cp.spawnSync('gcc', ['-O2', '-std=c99', '-Wall', '-o', bin[n], path.join(__dirname, n + '.c'), '-lm'], { encoding: 'utf8' }); if (g.status) { console.log('gcc ' + n + ': ' + g.stderr); process.exit(1); } }
+const bin = {}; for (const n of ['kdat', 'kimg', 'kmdl', 'kcaf', 'kpack', 'kjson']) { bin[n] = path.join(tmp, n); const g = cp.spawnSync('gcc', ['-O2', '-std=c99', '-Wall', '-DKCAF_MAIN', '-o', bin[n], path.join(__dirname, n + '.c'), '-lm'], { encoding: 'utf8' }); if (g.status) { console.log('gcc ' + n + ': ' + g.stderr); process.exit(1); } }
 const fnv = u8 => { let h = 0xcbf29ce484222325n; for (let i = 0; i < u8.length; i++) { h ^= BigInt(u8[i]); h = (h * 0x100000001b3n) & 0xffffffffffffffffn; } return h.toString(16).padStart(16, '0'); };
 const run = (n, a) => { const q = cp.spawnSync(bin[n], a, { encoding: 'utf8', maxBuffer: 1 << 26 }); return q.status === 0 ? q.stdout.trim() : 'EXIT ' + q.status + ' ' + q.stdout; };
 (async () => {

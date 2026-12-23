@@ -115,7 +115,7 @@ static int segHit(const KSim *S, const double *p0, const double *p1, Seg *best) 
   for (i = 0; i < H->nbig; i++) TESTTRI(H->big[i]);
   return have;
 }
-int ksim_ray(const KSim *S, const double *o0, const double *d, double maxT, int oneSided, double *out) {
+int ksim_ray(const KSim *S, const double o0[3], const double d[3], double maxT, int oneSided, double *out) {
   const KGrid *H = S->hit; int n, t, k, have = 0; double best = 0; if (!S->camhit && !H) return 0; n = S->camhit ? S->ncamhit : H->n;
   for (t = 0; t < n; t++) {
     double T[9], e1x, e1y, e1z, e2x, e2y, e2z, px, py, pz, det, inv, tx, ty, tz, u, qx, qy, qz, v, tt; if (!S->camhit && H->kind && S->erased[H->kind[t]]) continue;
@@ -520,6 +520,7 @@ KSim *ksim_create(const char *js, size_t len, const KOpts *op) {
   q = key(root, "info"); S->ninfos = q ? (int)q->u.obj.n : 0; S->infos = xmalloc((size_t)(S->ninfos + 1) * sizeof(KInfo)); memset(S->infos, 0, (size_t)(S->ninfos + 1) * sizeof(KInfo));
   for (i = 0; i < S->ninfos; i++) { KInfo *f = &S->infos[i]; const Node *v = q->u.obj.kv[i].val, *p; f->name = q->u.obj.kv[i].k; f->model = str(key(v, "model")); f->label = str(key(v, "label")); for (k = 0; k < 3; k++) { f->lo[k] = at(key(v, "lo"), k, 0); f->hi[k] = at(key(v, "hi"), k, 0); } f->boxvol = num(key(v, "boxvol"), 0); f->volRatio = num(key(v, "vol_ratio"), 0); f->addRatio = num(key(v, "add_ratio"), 0);
     if ((p = key(v, "anim"))) { f->hasAnim = 1; f->animSpeed = num(key(p, "speed"), 0); p = key(p, "frames"); f->nframes = alen(p); if (f->nframes) { f->frames = xmalloc((size_t)f->nframes * sizeof *f->frames); for (j = 0; j < f->nframes; j++) f->frames[j] = str(p->u.arr.v[j]); } } f->pathNo = -1; if ((p = key(v, "path"))) { k = (int)num(key(p, "no"), -1); if (k >= 0 && k < S->nsplines && S->nspl[k]) { f->pathNo = k; f->pathSpeed = num(key(p, "speed"), 0); } }
+    p = key(v, "catch_se"); f->catchSe = p ? (int)at(p, 2, 0) : -1; f->catchEvery = p ? (int)at(p, 4, 0) : 0; if (!f->catchEvery) f->catchEvery = 300;
     p = key(v, "ibi"); f->nibi = alen(p); if (f->nibi) { f->ibi = xmalloc((size_t)f->nibi * sizeof *f->ibi); for (j = 0; j < f->nibi; j++) for (k = 0; k < 3; k++) f->ibi[j][k] = at(p->u.arr.v[j], k, 0); } }
 #define CATCH(i_) (op->catchMode && !strcmp(op->catchMode, "goal") && key(key(q, (i_)->name), "catch_goal_mm") ? num(key(key(q, (i_)->name), "catch_goal_mm"), 0) : engineCatchMm(i_))
   { const char *t = str(key(mis, "target")); if (!op->noTarget && *t) for (i = 0; i < S->ninfos; i++) if (!strcmp(S->infos[i].name, t)) S->target = &S->infos[i]; } S->goal = op->goal ? op->goal : S->target ? CATCH(S->target) / 10 : mf[9]; S->noWin = op->noTarget;

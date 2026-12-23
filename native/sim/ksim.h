@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 typedef struct KInfo {               /* one kind of object (play.json info) */
-  const char *name, *model, *label; double lo[3], hi[3], boxvol, volRatio, addRatio, animSpeed, pathSpeed; int hasAnim, pathNo, nibi, nframes; double (*ibi)[3]; const char **frames;   /* frames: models of a flip-book object */
+  const char *name, *model, *label; double lo[3], hi[3], boxvol, volRatio, addRatio, animSpeed, pathSpeed; int hasAnim, pathNo, nibi, nframes; double (*ibi)[3]; const char **frames; int catchSe, catchEvery;   /* catchSe: the sound of this kind when caught, -1 for none. frames: models of a flip-book object */
 } KInfo;
 enum { KO_MAP, KO_HIDDEN, KO_FLY, KO_BALL, KO_BURIED, KO_GONE };
 typedef struct KObj {                /* one object of the stage */
