@@ -20,5 +20,8 @@ const { chromium } = require('playwright');
   for (const q of ['stage=S001', 'stage=S007&mode=extra', 'stage=S021&mode=extra']) {
     await p.goto(U + 'game.html?' + q); await p.waitForTimeout(9000); await p.screenshot({ path: '/tmp/w/imp_' + q.slice(6, 10) + '.png' }); quiet(q);
   }
+  if (process.env.BASE) { await c.unroute(/\/(data|models|ui|audio|tex|fonts)\//); await p.goto(U + 'menu.html'); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1500); await c.setOffline(true);
+    await p.goto(U + 'menu.html?screen=stage'); await p.waitForTimeout(2500); ok('offline: the menu', await p.evaluate(() => document.querySelectorAll('#stTiles .tile, #stTiles > *').length > 5));
+    await p.goto(U + 'game.html?stage=S002&mode=timeattack'); await p.waitForTimeout(8000); ok('offline: a stage runs', await p.evaluate(() => __kg.ready && __kg.frames > 5)); await p.screenshot({ path: '/tmp/w/imp_off.png' }); await c.setOffline(false); }
   ok('no page errors', !errs.length, errs.slice(0, 6).join(' | ')); await b.close(); process.exit(bad);
 })();

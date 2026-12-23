@@ -61,3 +61,5 @@ The importer is now JavaScript modules in `imp/`, one per Python exporter, run b
 - `tools/make_release.js <folder>`: the public release, 35 files, 0.5 MB, no game files. The menu goes to the import page when nothing is imported.
 - `tests/import_page.js <decrypted.ipa>` runs all of it with every game file on the server blocked (`BASE=` tests a release folder).
 - Left: try it on real phones (iOS Safari and Android), a dump made by other tools than Clutch, and the switch of the public page to the release folder.
+- The release folder is also an installable web app: `release/manifest.webmanifest`, icons of our own, and `release/sw.js`, which keeps the program for offline play (the server wins when online). After the import the whole game runs without a connection. This covers phones and desktops until a native shell exists. On iOS an app on the home screen has its own storage, so the import has to be done inside it.
+- `native/`: the C pieces of the importer that pass the comparison with the JavaScript: `.dat` container, images, models, CAF sound, the pack reader, and the JSON reader.
