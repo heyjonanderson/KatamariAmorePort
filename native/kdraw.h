@@ -17,8 +17,14 @@ void kdraw_clear(KDraw *D, int w, int h, double r, double g, double b);
 unsigned kdraw_texture_mem(KDraw *D, const unsigned char *png, size_t len);
 unsigned kdraw_mask(KDraw *D, int w, int h);                                    /* an empty texture that holds only coverage, for text */
 void kdraw_mask_put(KDraw *D, unsigned tex, int x, int y, int w, int h, const unsigned char *px);
+void kdraw_forget(KDraw *D, unsigned tex);
+unsigned kdraw_grab(KDraw *D, int x, int y, int w, int h);                      /* what has been drawn there, as a picture (upside down) */
+int  kdraw_album(KDraw *D, KFiles *f, const char *stage);                      /* loads a stage's objects for the Collection; NULL lets them go */
+int  kdraw_model(KDraw *D, int album, const char *name, int x, int y, int w, int h, double yaw);   /* one object in a frame of pixels, from the Collection's stage or the run's. Then kdraw_view and kdraw_2d again */
+void kdraw_view(KDraw *D, int w, int h);
 void kdraw_glyphs(KDraw *D, unsigned mask, const float *q, int n, const double rgba[4]);   /* n rectangles of x y w h and u v uw vh; at most 256 */
 void kdraw_shape(KDraw *D, const double *xy, int n, const double rgba[4]);     /* a filled convex shape */
+void kdraw_shape_tex(KDraw *D, unsigned tex, const double *xy, const double *uv, int n, double alpha);   /* the same with a picture on it; the first point sees all the others */
 const char *kdraw_error(const KDraw *D);
 void kdraw_close(KDraw *D);
 #endif

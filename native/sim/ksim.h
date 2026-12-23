@@ -9,11 +9,11 @@ extern "C" {
 typedef struct KInfo {               /* one kind of object (play.json info) */
   const char *name, *model, *label; double lo[3], hi[3], boxvol, volRatio, addRatio, animSpeed, pathSpeed; int hasAnim, pathNo, nibi, nframes; double (*ibi)[3]; const char **frames; int catchSe, catchEvery;   /* catchSe: the sound of this kind when caught, -1 for none. frames: models of a flip-book object */
 } KInfo;
-enum { KO_MAP, KO_HIDDEN, KO_FLY, KO_BALL, KO_BURIED, KO_GONE };
+enum { KO_MAP, KO_HIDDEN, KO_FLY, KO_BALL, KO_BURIED, KO_GONE, KO_XHID };   /* KO_XHID: an extra stage has hidden it */
 typedef struct KObj {                /* one object of the stage */
   const KInfo *info; int state, layer, near, flyT, hitOff, bnc, born, hasPath, hasPpos, hasHome;
   int noPick, stopLand, stopped, keep, holdSeen;            /* noPick, stopLand, keep: set by the extra stages */
-  double pos[3], rot[9], ppos[3], rotHome[9], lo[3], hi[3], catchMm, top, maxlen, pathT, aph, lpos[3], lrot[9], addVol, crumbleVol, vel[3], spinAx[3], spinW;
+  double pos[3], rot[9], ppos[3], rotHome[9], lo[3], hi[3], catchMm, top, maxlen, pathT, aph, sc, lpos[3], lrot[9], addVol, crumbleVol, vel[3], spinAx[3], spinW;
 } KObj;
 enum { KE_FLIP, KE_DASH, KE_SPIN, KE_BRAKE, KE_CRUSH, KE_WALLCRUSH, KE_BOUNCE, KE_CRUMBLE, KE_PICKUP, KE_WON, KE_IBITSU, KE_RECOVER, KE_LAYER, KE_AREA, KE_SPLASH };
 typedef struct { int type, n; double v; const KObj *o; } KEvent;
@@ -60,9 +60,11 @@ int  ksim_ray(const KSim *S, const double o[3], const double d[3], double maxT, 
 int  ksim_floor(const KSim *S, double x, double z, double yMax, double *y);     /* height of the drawn ground */
 int  ksim_hit_floor(KSim *S, double x, double z, double yMax, double *y);       /* height of the collision floor */
 void ksim_attach(KSim *S, KObj *o);                           /* force a pickup */
+void ksim_unstick(KSim *S, KObj *o);                           /* off the ball's lists, nothing else changes */
 KObj *ksim_take_off(KSim *S, int i);                          /* Galaga beam: object i leaves the ball */
 void ksim_crumble_one(KSim *S, int i, double power);
 void ksim_set_vvol(KSim *S, double v);
+double ksim_add_ratio(const KSim *S);                         /* the size table's factor for added volume at this size */
 double ksim_mission(const KSim *S, const char *name, int i, double none);   /* a number from the stage's mission data (play.json mis): name, or name and index */
 #ifdef __cplusplus
 }

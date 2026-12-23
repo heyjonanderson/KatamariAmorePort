@@ -3,7 +3,7 @@
 #define KSTR_H
 #include "kfiles.h"
 typedef struct KStr KStr;
-typedef struct { const char *goal, *time, *size; } KFill;
+typedef struct { const char *goal, *time, *size, *score; } KFill;
 typedef struct { char *text[24]; int big[24], n; } KPages;                     /* big: the page with the big number line (F1) */
 enum { KLANGS = 6 };
 extern const char *const KLANG_ID[KLANGS], *const KLANG_NAME[KLANGS];

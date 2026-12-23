@@ -245,6 +245,7 @@ static void attachMono(KSim *S, KObj *o, const double *v) {
 }
 void ksim_attach(KSim *S, KObj *o) { double v[3]; SET3(v, o->pos[0] - S->pos[0], o->pos[1] - S->pos[1], o->pos[2] - S->pos[2]); attachMono(S, o, v); }
 static KObj *offBall(KSim *S, int i) { KObj *o = S->attached[i]; int k; dropFrom(S->attached, &S->nattached, i); k = indexIn(S->ibi, S->nibi, o); if (k >= 0) dropFrom(S->ibi, &S->nibi, k); return o; }
+void ksim_unstick(KSim *S, KObj *o) { int i = indexIn(S->attached, S->nattached, o); if (i >= 0) offBall(S, i); }
 KObj *ksim_take_off(KSim *S, int i) { KObj *o = offBall(S, i); grow(S, -dmin(o->addVol, S->volume * 0.5)); S->picked--; o->hasPpos = 0; o->hasPath = 0; return o; }
 void ksim_crumble_one(KSim *S, int i, double power) {
   KObj *o = offBall(S, i); double wp[3], h, spd, a75 = 75 * PI / 180, ca = jcos(a75), sa = jsin(a75); KTab tp; mvec(S->R, o->lpos, wp); mmul(S->R, o->lrot, o->rot); SET3(o->pos, S->pos[0] + wp[0], S->pos[1] + wp[1], S->pos[2] + wp[2]); o->hasPpos = 0;
@@ -533,6 +534,7 @@ KSim *ksim_create(const char *js, size_t len, const KOpts *op) {
   S->dS.dur = 240; S->flipN = 14; S->ib.no = -1; CP9(S->ib.rot, ID9); S->rippleWait = 8; S->climbKeep = 1; S->keepMax = 4; S->noCull = op->noCull; S->noClimbKind[2] = 1; if (!op->stopperClimb) for (i = 0; i < S->nstop; i++) S->noClimbKind[(int)S->stop[i*2+1] & 255] = 1;
   free(mf); return S;
 }
+double ksim_add_ratio(const KSim *S) { return S->naddv ? interpRows(S->addv, S->naddv, S->diam) : 1; }
 double ksim_mission(const KSim *S, const char *name, int i, double none) { const Node *q = key(key(S->json, "mis"), name); return q && q->type == N_ARR ? at(q, i, none) : num(q, none); }
 void ksim_free(KSim *S) {
   int i; if (!S) return; freeGrid(S->G); freeGrid(S->hit); free(S->camhit); free(S->water); free(S->waterBB); free(S->tab); free(S->grav); free(S->addv); free(S->cam); free(S->stop); free(S->until); for (i = 0; i < S->nsplines; i++) free(S->spl[i]); free(S->spl); free(S->nspl);

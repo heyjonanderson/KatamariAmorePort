@@ -1,13 +1,16 @@
 #include "kui.h"
+#include "kalbum.h"
 #include "khud.h"
+#include "kintro.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-enum { TX_LOGO, TX_TITLE, TX_NAME, TX_BG, TX_KR, TX_ST1, TX_ST2, TX_ST3, TX_KING, TX_KING2, TX_RES0, TX_RES1, TX_N };
-static const char *const FILES[TX_N] = { "ui/TITLE/TITLE000.png", "ui/TITLE/TITLE001.png", "ui/LOGOE/TITLE_L.png", "ui/MODE/ModMBG.png", "ui/MODE/ModK&R.png", "ui/MODE/ModSTAG1.png", "ui/MODE/ModSTAG2.png", "ui/MODE/ModSTAG3.png", "ui/KING/KinSKING.png", "ui/KING/KinSKNG2.png", "ui/GAMEDT2x/GiRes00.png", "ui/GAMEDT2x/GiRes01.png" };
-static const double TW[TX_N] = { 256, 512, 512, 512, 512, 512, 512, 512, 512, 256, 512, 512 }, TH[TX_N] = { 256, 512, 512, 512, 512, 512, 512, 512, 512, 64, 512, 512 };   /* size on the 480 x 320 page */
-struct KUi { KDraw *D; KText *T; KFiles *F; KSound *A; KSave *V; KStr *K; unsigned tx[TX_N], re, portJ; int scr, pack, slot, mode, paused, cmd, keys, ok, back, dir, nav, focus, want, nhot; double hot[40][4], mx, my, sx, sy, ss; int click, ph; double t, sayT; KPages pg; int page, endPage, bigSeen, said, saved, resWon; double overT, bgmAt; char note[200]; };
+enum { TX_LOGO, TX_TITLE, TX_NAME, TX_BG, TX_KR, TX_ST1, TX_ST2, TX_ST3, TX_KING, TX_KING2, TX_RES0, TX_RES1, TX_EX1, TX_EX2, TX_EX3, TX_SPC, TX_CLIP, TX_ALB, TX_ALB0, TX_ALB1, TX_XR0, TX_XR1, TX_FACE, TX_FLOW, TX_N };
+static const char *const FILES[TX_N] = { "ui/TITLE/TITLE000.png", "ui/TITLE/TITLE001.png", "ui/LOGOE/TITLE_L.png", "ui/MODE/ModMBG.png", "ui/MODE/ModK&R.png", "ui/MODE/ModSTAG1.png", "ui/MODE/ModSTAG2.png", "ui/MODE/ModSTAG3.png", "ui/KING/KinSKING.png", "ui/KING/KinSKNG2.png", "ui/GAMEDT2x/GiRes00.png", "ui/GAMEDT2x/GiRes01.png",
+  "ui/EXTRA/ExtEXMNU.png", "ui/EXTRA/ExtEXMN2.png", "ui/EXTRA/ExtEXMN3.png", "ui/SCORE/ScoSPC2.png", "ui/SCORE/ScoSCORE.png", "ui/ALBUM/AlbSPC.png", "ui/ALBUM/AlbBG0.png", "ui/ALBUM/AlbBG1.png", "ui/GAMEDT2x/GiEXRSLT.png", "ui/GAMEDT2x/GiEXRSOS.png", "ui/IMAGE/SYSIMG04.png", "ui/IMAGE/SYSIMG03.png" };
+static const double TW[TX_N] = { 256, 512, 512, 512, 512, 512, 512, 512, 512, 256, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 128, 128 }, TH[TX_N] = { 256, 512, 512, 512, 512, 512, 512, 512, 512, 64, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 128, 128 };   /* size on the 480 x 320 page */
+struct KUi { KDraw *D; KText *T; KFiles *F; KSound *A; KSave *V; KStr *K; unsigned tx[TX_N], re, portJ; int scr, pack, slot, mode, paused, cmd, keys, ok, back, dir, nav, focus, want, nhot; double hot[40][4], mx, my, sx, sy, ss; int click; double t, sayT; KPages pg; int page, endPage, bigSeen, said, saved, resWon; double overT, bgmAt; char note[200]; int recAt, albPack, albStage, albPage, albSel, view[4], pw, ph; KAlbum alb; KIntro *intro; unsigned char seen[128]; char toast[200]; double toastT; int kin, kinOut, intro1, storyThen, optPage, pauseOpt, minuteSaid; double kinP, kinT, rb; int kinSe; const char *kinModel; };   /* kin: 0 none, 1 in, 2 talk, 3 out, 4 rainbow, 5 done */
 static const double WHITE[4] = { 1, 1, 1, 1 };
 
 static unsigned resTex(KDraw *D, const char *dir, const char *n) { char p[600]; FILE *f; long l; unsigned char *b; unsigned t = 0; snprintf(p, sizeof p, "%s%s", dir, n); f = fopen(p, "rb"); if (!f) return 0; if (!fseek(f, 0, SEEK_END) && (l = ftell(f)) > 0 && (b = malloc((size_t)l))) { rewind(f); if (fread(b, 1, (size_t)l, f) == (size_t)l) t = kdraw_texture_mem(D, b, (size_t)l); free(b); } fclose(f); return t; }
@@ -16,13 +19,14 @@ void kui_strings(KUi *U, KStr *K) { U->K = K; }
 int kui_screen(const KUi *U) { return U->scr; }
 int kui_paused(const KUi *U) { return U->paused; }
 int kui_covers(const KUi *U) { return U->scr != KS_PLAY; }
-void kui_choice(const KUi *U, int *s, int *m) { *s = (U->pack - 1) * 7 + U->slot + 1; *m = U->mode; }
+int kui_holds(const KUi *U) { return U->scr == KS_PLAY && U->kin > 0 && U->kin < 5; }
+void kui_choice(const KUi *U, int *s, int *m) { *s = (U->pack - 1) * 7 + U->slot + 1; *m = U->slot == 6 ? KM_EXTRA : U->mode; }
 static void se(KUi *U, const char *n) { ksound_se(U->A, n); }
 void kui_goto(KUi *U, int s) {
-  U->scr = s; U->t = 0; U->focus = -1; U->want = 0; U->note[0] = 0; U->paused = 0; U->click = U->ok = U->back = U->dir = 0; if (s != KS_RESULT) U->overT = 0;
-  if (s == KS_TITLE) ksound_bgm(U->A, "KD_BGM_00"); else if (s == KS_PACK || s == KS_STAGE || s == KS_MODE) ksound_bgm(U->A, "KD_BGM_01"); else if (s == KS_KING) ksound_bgm(U->A, "KD_BGM_02");
+  U->scr = s; U->t = 0; U->focus = -1; U->want = 0; U->note[0] = 0; U->paused = 0; U->click = U->ok = U->back = U->dir = 0; if (s != KS_RESULT) U->overT = 0; if (s == KS_PLAY) { memset(U->seen, 0, sizeof U->seen); U->toastT = 0; U->kin = 0; U->pauseOpt = 0; }
+  if (s == KS_TITLE) ksound_bgm(U->A, "KD_BGM_00"); else if (s == KS_PACK || s == KS_STAGE || s == KS_MODE || s == KS_RECORDS || s == KS_OPTIONS) ksound_bgm(U->A, "KD_BGM_01"); else if (s == KS_ALBUM) ksound_bgm(U->A, "KD_BGM_05"); else if (s == KS_STORY) ksound_bgm(U->A, NULL); else if (s == KS_KING || s == KS_EXTRA) ksound_bgm(U->A, "KD_BGM_02");
 }
-void kui_act(KUi *U, int a) { U->keys = 1; if (a == KA_OK) U->ok = 1; else if (a == KA_BACK) U->back = 1; else if (a == KA_PAUSE) { if (U->scr == KS_PLAY && U->overT == 0) { U->paused = !U->paused; U->focus = -1; U->want = 0; U->t = 0; } else U->back = 1; } else U->dir = a; }
+void kui_act(KUi *U, int a) { U->keys = 1; if (a == KA_OK) U->ok = 1; else if (a == KA_BACK) U->back = 1; else if (a == KA_PAUSE) { if (U->scr == KS_PLAY && U->overT == 0) { U->paused = !U->paused; U->pauseOpt = 0; U->focus = -1; U->want = 0; U->t = 0; } else U->back = 1; } else U->dir = a; }
 void kui_mouse(KUi *U, double x, double y, int down) { U->mx = (x - U->sx) / U->ss; U->my = (y - U->sy) / U->ss; if (down) U->click = 1; U->keys = 0; }
 
 /* ---- drawing ---- */
@@ -60,20 +64,135 @@ static void kingArt(KUi *U) { part(U, TX_KING, 0, 0, 480, 320, 0, 0, 480, 320, 1
 static void briefing(KUi *U) {   /* after menu.js brief() */
   char n[16], t[60], z[40]; int i = U->slot, stage, mode; size_t len; unsigned char *b; KFill v; const char *lim; double sec = 0, mm = 0; static const int TL[4] = { 2, 3, 4, 5 }; kui_choice(U, &stage, &mode); kpages_clear(&U->pg); U->page = 0; U->sayT = -0.5; kstr_pack(U->K, U->pack); snprintf(n, sizeof n, "S%03d", stage);
   { char p[40]; snprintf(p, sizeof p, "data/%s/play.json", n); b = kfiles_read(U->F, p, &len); if (b) { const char *q = strstr((char *)b, "\"time_limit_n\""); int k; if (q && (q = strchr(q, '['))) for (k = 0, lim = q + 1; k <= TL[mode] && lim; k++) { sec = strtod(lim, NULL); lim = strchr(lim, ','); if (lim) lim++; } q = strstr((char *)b, "\"exact_mm\""); if (q && (q = strchr(q, ':'))) mm = strtod(q + 1, NULL); free(b); } }
-  kstr_time(U->K, sec, t, sizeof t); khud_size(mm / 10, z, sizeof z); v.goal = kstr_get(U->K, "TARGET_ID", i); v.time = t; v.size = z;
+  memset(&v, 0, sizeof v); kstr_time(U->K, sec, t, sizeof t); khud_size(mm / 10, z, sizeof z); v.goal = kstr_get(U->K, "TARGET_ID", i); v.time = t; v.size = z;
   if (mode == KM_STORY) { kpages_add(&U->pg, U->K, "STORY_INFO", i, i + 1, &v); kpages_add(&U->pg, U->K, "STORY_INFO_COM", 0, -1, &v); } else if (mode == KM_TIME) { kpages_add(&U->pg, U->K, "TIME_INFO", i * 2, i * 2 + 2, &v); kpages_add(&U->pg, U->K, "TIME_INFO_COM", 0, -1, &v); }
   else if (mode == KM_EXACT) { kpages_add(&U->pg, U->K, "SIZE_INFO", i, i + 1, &v); kpages_add(&U->pg, U->K, "SIZE_INFO_COM", 0, -1, &v); } else { kpages_add(&U->pg, U->K, "ETER_INFO", i * 2, i * 2 + 2, &v); kpages_add(&U->pg, U->K, "ETER_INFO_COM", 0, -1, &v); }
 }
 static void results(KUi *U, const KPlay *P) {   /* after game.js showResult() and saveRecord() */
   const KSim *S = P->S; char t[60], z[40]; int st = atoi(P->stage + 1); double el = S->frame / 30.0, cm = floor(S->diam * 10 + 1e-6) / 10, err = fabs(floor(S->diam * 10 + 1e-6) - ksim_mission(S, "exact_mm", 0, 0)); KFill v; int tol = (int)ksim_mission(S, "exact_tol_mm", 0, 0);
-  U->resWon = S->won; kpages_clear(&U->pg); U->page = 0; U->sayT = -0.4; U->bigSeen = 0; U->said = 0; U->bgmAt = 0; kstr_pack(U->K, U->pack); kstr_time(U->K, el, t, sizeof t); khud_size(P->mode == KM_EXACT && err > tol ? S->goal : S->diam, z, sizeof z); v.goal = kstr_get(U->K, "TARGET_ID", (st - 1) % 7); v.time = t; v.size = z;
-  if (S->won) { static const char *const E[4] = { "STORY_END", "TIME_END", "SIZE_END", "ETER_END" }; kpages_add(&U->pg, U->K, E[P->mode], 0, -1, &v); kpages_add(&U->pg, U->K, "END_COM", 0, -1, &v); } U->endPage = U->pg.n;
+  char sc[16]; int score = P->x ? P->x->score : 0; memset(&v, 0, sizeof v); snprintf(sc, sizeof sc, "%d", score); v.score = sc; U->resWon = S->won; kpages_clear(&U->pg); U->page = 0; U->sayT = -0.4; U->bigSeen = 0; U->said = 0; U->bgmAt = 0; kstr_pack(U->K, U->pack); kstr_time(U->K, el, t, sizeof t); khud_size(P->mode == KM_EXACT && err > tol ? S->goal : S->diam, z, sizeof z); v.goal = kstr_get(U->K, "TARGET_ID", (st - 1) % 7); v.time = t; v.size = z;
+  if (S->won && U->kin != 5) { static const char *const E[5] = { "STORY_END", "TIME_END", "SIZE_END", "ETER_END", "TIME_END" }; kpages_add(&U->pg, U->K, E[P->mode], 0, -1, &v); kpages_add(&U->pg, U->K, "END_COM", 0, -1, &v); } U->endPage = U->pg.n;
   if (P->mode == KM_STORY) { if (S->won) { kpages_add(&U->pg, U->K, U->pack == 2 && st == 8 ? "=STORY_RES002" : "STORY_RES01", 0, -1, &v); kpages_add(&U->pg, U->K, el > ksim_mission(S, "time_limit_n", 0, 0) ? "STORY_RES02" : "STORY_RES03", 0, -1, &v); } else kpages_add(&U->pg, U->K, "STORY_FAIL", 0, -1, &v); }
   else if (P->mode == KM_EXACT) kpages_add(&U->pg, U->K, err == 0 ? "SIZE_RES03" : err > tol ? "SIZE_RES02" : "SIZE_RES01", 0, -1, &v); else if (P->mode == KM_ETERNAL) kpages_add(&U->pg, U->K, "ETER_RES", 0, -1, &v);
+  else if (P->x) { static const int T[3][3] = { { 2000, 5500, 10000 }, { 2000, 5500, 10000 }, { 15000, 50000, 90000 } }; char g[16]; int i, k = 1; for (i = 0; i < 3; i++) if (score >= T[P->x->kind-1][i]) k = i + 2; snprintf(g, sizeof g, "EXTRA_RES0%d", k); kpages_add(&U->pg, U->K, g, 0, -1, &v); if (score > best(U, st, "score", 0)) keep(U, st, "score", score); }
   else { kpages_add(&U->pg, U->K, "TIME_RES01", 0, -1, &v); kpages_add(&U->pg, U->K, S->diam * 10 < ksim_mission(S, "ta_goal_mm", 0, 0) ? "TIME_RES02" : "TIME_RES03", 0, -1, &v); }
-  if (P->mode == KM_STORY && S->won) { keep(U, st, "cleared", 1); if (el < best(U, st, "story", 1e9)) keep(U, st, "story", floor(el * 100 + 1e-6) / 100); } else if (P->mode == KM_EXACT) { if (err < best(U, st, "exact", 1e9)) keep(U, st, "exact", err); } else if (P->mode == KM_TIME) { if (cm > best(U, st, "time", 0)) keep(U, st, "time", cm); } else if (P->mode == KM_ETERNAL && cm > best(U, st, "eternal", 0)) keep(U, st, "eternal", cm);
+  if (S->won) { int k; double a = best(U, st, "got0", 0), b = best(U, st, "got1", 0); unsigned x = (unsigned)a, y = (unsigned)b; for (k = 0; k < 64; k++) if (P->got[k]) { if (k < 32) x |= 1u << k; else y |= 1u << (k - 32); } keep(U, st, "got0", x); keep(U, st, "got1", y); }   /* for the Collection */
+  if (P->minute && P->mode != KM_STORY) return;   /* a longer run cannot be compared */
+  if (P->mode == KM_STORY && S->won) { keep(U, st, "cleared", 1); if (P->minute) return; if (el < best(U, st, "story", 1e9)) keep(U, st, "story", floor(el * 100 + 1e-6) / 100); } else if (P->mode == KM_EXACT) { if (err < best(U, st, "exact", 1e9)) keep(U, st, "exact", err); } else if (P->mode == KM_TIME) { if (cm > best(U, st, "time", 0)) keep(U, st, "time", cm); } else if (P->mode == KM_ETERNAL && cm > best(U, st, "eternal", 0)) keep(U, st, "eternal", cm);
   if (!S->won) { ksound_bgm(U->A, NULL); se(U, "KD_SE_over_01"); }
 }
+
+static void navigate(KUi *U);
+/* ---- blue buttons and green circles of the records, the Collection, and the options (ui.css .abbtn, .abcir) ---- */
+static int slate(KUi *U, const char *s, double x, double y, double w, double h, int sel, int first, int dim) {
+  int hit = spot(U, x, y, w, h, first); KStyle st = ktext_style(10.5, 1, 1, 1, 1); double tw = ktext_width(U->T, s, 10.5); ring(U, x, y, w, h, 9); if (sel) { box(U, x, y, w, h, 9, 1, 0.94, 0.66, 1); box(U, x + 1, y + 1, w - 2, h - 2, 8, 0.863, 0.604, 0, 1); box(U, x + 1, y + 1, w - 2, h * 0.52, 8, 0.98, 0.8, 0.25, 1); } else { box(U, x, y, w, h, 9, 0.784, 0.95, 1, 1); box(U, x + 1, y + 1, w - 2, h - 2, 8, 0.08, 0.59, 0.86, 1); box(U, x + 1, y + 1, w - 2, h * 0.52, 8, 0.27, 0.77, 0.97, 1); }
+  if (dim) st.rgba[3] = 0.6; if (tw > w - 10) { st.size = 10.5 * (w - 10) / tw; if (st.size < 8) st.size = 8; } { int n = ktext_lines(U->T, s, w - 8, st.size); st.lead = n > 1 ? st.size * 1.12 : h - 2; ktext_draw(U->T, s, x + 4, n > 1 ? y + (h - n * st.lead) / 2 : y, w - 8, &st, -1); } return hit;
+}
+static int circle(KUi *U, double x, double y, int kind, int off) {   /* kind: -1 and 1 for the pages, 0 to go back */
+  int hit = spot(U, x, y, 40, 40, 0) && !off; double c = x + 20, m = y + 20, k = off ? 0.55 : 1, p[6]; ring(U, x, y, 40, 40, 20); box(U, x, y, 40, 40, 20, 0.85, 0.97, 0.77, 1); box(U, x + 2, y + 2, 36, 36, 18, 0.2 * k, 0.62 * k, 0.1 * k, 1); box(U, x + 6, y + 4, 28, 20, 10, 0.5 * k, 0.83 * k, 0.32 * k, 0.8);
+  if (kind) { p[0] = c + kind * 8; p[1] = m; p[2] = c - kind * 6; p[3] = m - 9; p[4] = c - kind * 6; p[5] = m + 9; } else { box(U, c - 4, m - 7, 12, 4, 2, 1, 1, 1, 1); box(U, c + 5, m - 7, 4, 14, 2, 1, 1, 1, 1); box(U, c - 8, m + 4, 17, 4, 2, 1, 1, 1, 1); p[0] = c - 11; p[1] = m - 5; p[2] = c - 2; p[3] = m - 11; p[4] = c - 2; p[5] = m + 1; } kdraw_shape(U->D, p, 3, WHITE); return hit;
+}
+static const char *stageOf(int pack, int i) { static char s[3][16]; static int k; char *o = s[k = (k + 1) % 3]; snprintf(o, 16, "S%03d", (pack - 1) * 7 + i + 1); return o; }
+
+/* ---- records (A230): the clipboard shows every mode of the chosen stage ---- */
+static void clipLine(KUi *U, const char *s, double y, int red) { KStyle st = ktext_style(11, red ? 1 : 0, 0, 0, 1); st.shadow[3] = 0; st.lead = 12; ktext_draw(U->T, s, 200, y, 260, &st, -1); }
+static void screenRecords(KUi *U) {
+  int i, packs = U->recAt == -2, first = 1; part(U, TX_SPC, 0, 0, 480, 320, 0, 0, 480, 320, 1); part(U, TX_CLIP, 0, 0, 292, 320, 185, 0, 292, 320, 1); kstr_pack(U->K, U->pack); clipLine(U, kstr_get(U->K, "SCORE_CONT", 0), 97, 0);
+  if (circle(U, 10, 10, 0, 0) || U->back) { se(U, "KD_SE_common_02"); U->back = 0; if (packs) kui_goto(U, KS_STAGE); else { U->recAt = -2; U->focus = -1; } return; }
+  if (packs) { text(U, kstr_get(U->K, "STAGEPACK_SELECT", 0), 0, 70, 186, 11, 1); for (i = 0; i < 3; i++) if (slate(U, kstr_get(U->K, "STAGEPACK_TYPE1", i), 7, 110 + i * 48, 172, 30, 0, i == U->pack - 1, 0)) { se(U, "KD_SE_common_00"); U->pack = i + 1; U->recAt = -1; U->focus = -1; return; } return; }
+  for (i = 0; i < 7; i++) { if (slate(U, kstr_get(U->K, "STAGE_NAME", i), 7, 54 + i * 36, 172, 30, i == U->recAt, first && (U->recAt < 0 || i == U->recAt), 0)) { se(U, "KD_SE_common_00"); U->recAt = i; } if (U->keys && isFocus(U)) U->recAt = i; }
+  if (U->recAt < 0) return; clipLine(U, kstr_get(U->K, "STAGE_NAME", U->recAt), 123, 0);
+  { static const char *const W[4] = { "story", "time", "exact", "eternal" }; int st = (U->pack - 1) * 7 + U->recAt + 1; char s[90], z[40]; const char *q = kstr_get(U->K, "QUESTION", 0);
+    if (U->recAt == 6) { double v = best(U, st, "score", 0); box(U, 199, 158, 264, 30, 0, 0.98, 0.98, 0.98, 1); box(U, 199, 222, 264, 72, 0, 0.98, 0.98, 0.98, 1); snprintf(s, sizeof s, "%.0f pt", v); clipLine(U, kstr_get(U->K, "SCORE_CONT", 5), 191, 0); clipLine(U, v > 0 ? s : q, 207, 1); return; }
+    for (i = 0; i < 4; i++) { double v = best(U, st, W[i], -1); clipLine(U, kstr_get(U->K, "SCORE_CONT", 1 + i), 159 + 32 * i, 0); if (v < 0) snprintf(s, sizeof s, "%s", q); else if (i == 0) kstr_time(U->K, v, s, sizeof s); else { khud_size(i == 2 ? v / 10 : v, z, sizeof z); snprintf(s, sizeof s, "%s%s", i == 2 ? "\xc2\xb1" : "", z); } clipLine(U, s, 175 + 32 * i, 1); } }
+}
+
+/* ---- the Collection (A206) ---- */
+static void again(KUi *U) { kdraw_view(U->D, U->pw, U->ph); kdraw_2d(U->D, U->pw, U->ph); kdraw_place(U->D, U->sx, U->sy, U->ss); }
+static void model(KUi *U, int album, const char *name, double x, double y, double w, double h, double yaw) { kdraw_model(U->D, album, name, (int)(U->sx + x * U->ss), (int)(U->ph - U->sy - (y + h) * U->ss), (int)(w * U->ss), (int)(h * U->ss), yaw); again(U); if (kui_covers(U)) kdraw_clip(U->D, U->view[0], U->view[1], U->view[2], U->view[3]); }
+static void openAlbum(KUi *U, int i) {
+  unsigned char got[128] = { 0 }; int st = (U->pack - 1) * 7 + i + 1, k; unsigned a = (unsigned)best(U, st, "got0", 0), b = (unsigned)best(U, st, "got1", 0); for (k = 0; k < 64; k++) got[k] = k < 32 ? a >> k & 1 : b >> (k - 32) & 1;
+  kalbum_load(&U->alb, U->F, stageOf(U->pack, i), KLANG_ID[kstr_lang(U->K)], got); kdraw_album(U->D, U->F, stageOf(U->pack, i)); U->albStage = i; U->albPage = U->albSel = 0; U->focus = -1;
+}
+static void screenAlbum(KUi *U) {
+  static const double INK[3] = { 1, 1, 1 }; int i; KStyle st = ktext_style(11, INK[0], INK[1], INK[2], 1); part(U, TX_ALB, 0, 0, 480, 320, 0, 0, 480, 320, 1); kstr_pack(U->K, U->pack);
+  if (U->albStage < 0) { int stages = U->albStage == -1;   /* the cover: pack, then stage */
+    part(U, TX_ALB0, 0, 0, 250, 320, 231, 0, 250, 320, 1); st.shadow[3] = 0; st.size = 11.5; st.lead = 14; ktext_draw(U->T, kstr_get(U->K, "ALBUM", 1), 238, 110, 236, &st, -1); st.size = 10.5; st.lead = 12; ktext_draw(U->T, kstr_get(U->K, "ALBUM", 0), 246, 218, 228, &st, -1); if (stages) { st.size = 11; st.lead = 32; ktext_draw(U->T, kstr_get(U->K, "STAGEPACK_TYPE1", U->pack - 1), 275, 167, 176, &st, -1); }
+    text(U, stages ? kstr_get(U->K, "PACK_STAGE", 0) : kstr_get(U->K, "STAGEPACK_SELECT", 0), 40, stages ? 14 : 70, 180, 11, 1);
+    if (circle(U, 11, 9, 0, 0) || U->back) { se(U, "KD_SE_common_02"); U->back = 0; if (stages) { U->albStage = -2; U->focus = -1; } else { kdraw_album(U->D, U->F, NULL); kui_goto(U, KS_STAGE); } return; }
+    for (i = 0; i < (stages ? 7 : 3); i++) if (slate(U, kstr_get(U->K, stages ? "STAGE_NAME" : "STAGEPACK_TYPE1", i), 34, stages ? 52 + i * 36 : 110 + i * 48, 176, 30, 0, stages ? i == 0 : i == U->pack - 1, 0)) { se(U, "KD_SE_common_00"); if (stages) openAlbum(U, i); else { U->pack = i + 1; U->albStage = -1; U->focus = -1; } return; } return; }
+  { int pages = (U->alb.n + 5) / 6, t = 0; const KAlbumItem *it; char s[20]; if (pages < 1) pages = 1; part(U, TX_ALB1, 0, 0, 480, 320, 0, 0, 480, 320, 1);
+    if (circle(U, 11, 9, 0, 0) || U->back) { se(U, "KD_SE_common_02"); U->back = 0; U->albStage = -1; U->focus = -1; return; }
+    for (i = 0; i < 6 && U->albPage * 6 + i < U->alb.n; i++) { int k = U->albPage * 6 + i; it = &U->alb.item[k]; if (slate(U, it->got ? it->name : kstr_get(U->K, "QUESTION", 0), 12, 52 + i * 35.8, 214, 30, k == U->albSel, k == U->albSel, !it->got)) { se(U, "KD_SE_common_01"); U->albSel = k; } if (U->keys && isFocus(U)) U->albSel = k; }
+    if (circle(U, 11, 268, -1, U->albPage == 0)) t = -1; if (circle(U, 431, 268, 1, U->albPage >= pages - 1)) t = 1; snprintf(s, sizeof s, "%d / %d", U->albPage + 1, pages); st.lead = 32; ktext_draw(U->T, s, 92, 271, 60, &st, -1);
+    if (U->albSel < U->alb.n && (it = &U->alb.item[U->albSel])->got) { KStyle d = ktext_style(10.5, 1, 1, 1, 0); d.lead = 12; ktext_draw(U->T, it->text, 273, 197, 188, &d, -1); model(U, 1, it->model, 289, 41, 144, 145, 0.6); }
+    if (t) { se(U, "KD_SE_common_00"); U->albPage += t; U->albSel = U->albPage * 6; } }
+}
+
+/* ---- options ---- */
+static const struct { const char *key, *label; int amore, classic, easy; } OPT[] = { { "minute", "Extra minute on timed runs (restart to apply)", 0, 0, 1 }, { "dashinf", "Dash meter never runs out", 0, 0, 1 }, { "nocrumble", "A crash does not shake objects off the ball", 0, 0, 1 }, { "refill", "Dash meter refills when you stop dashing", 1, 0, 1 },
+  { "bkclock", "Katamari Damacy clock: the digit is the minutes left minus one and the hand turns once a minute (off: the original clock)", 1, 0, 1 }, { "climb", "Straight wall climb (no sideways slide)", 1, 1, 1 }, { "far", "Long draw distance (nothing is clipped by distance)", 1, 1, 1 }, { "wide", "Wide view (keeps the 33 degree vertical angle)", 0, 0, 0 }, { "ballflat", "Flat lighting on the ball only (objects keep the chosen lighting)", 1, 1, 1 }, { "convfast", "Objects sink into the ball 4 times faster", 0, 0, 0 }, { "settle", "Start with the ball at rest (no start fall or bounce on the big stages)", 1, 0, 1 }, { "gatepass", "Space Colony: the gateways do not block the ball", 1, 0, 1 } };
+enum { NOPT = sizeof OPT / sizeof *OPT };
+static int opt(const KUi *U, int i) { char k[32]; snprintf(k, sizeof k, "opt.%s", OPT[i].key); return ksave_get(U->V, k, OPT[i].amore) != 0; }
+static void setOpt(KUi *U, int i, int v) { char k[32]; snprintf(k, sizeof k, "opt.%s", OPT[i].key); ksave_set(U->V, k, v); }
+static int preOf(int i, int p) { return p == 0 ? OPT[i].amore : p == 1 ? OPT[i].classic : OPT[i].easy; }
+static int preset(const KUi *U) { int p, i; for (p = 0; p < 3; p++) { for (i = 0; i < NOPT; i++) if (opt(U, i) != preOf(i, p)) break; if (i == NOPT) return p; } return -1; }
+void kui_options(const KUi *U, KPlay *P) { P->minute = opt(U, 0); P->dashInf = opt(U, 1); P->noCrumble = opt(U, 2); P->refill = opt(U, 3); P->backClock = opt(U, 4); P->climb = opt(U, 5); P->far = opt(U, 6); P->wide = opt(U, 7); P->ballFlat = opt(U, 8); P->convFast = opt(U, 9); P->settle = opt(U, 10); P->gatePass = opt(U, 11); }
+static const char *const OPTNAME[6] = { "Options", "Options", "Optionen", "Opzioni", "Opciones", "オプション" }, *const FULLNAME[6] = { "Full screen", "Plein écran", "Vollbild", "Schermo intero", "Pantalla completa", "全画面" };
+static void screenOptions(KUi *U, int over) {
+  static const char *const PRE[3] = { "Amore (recommended)", "Classic (original)", "Easy" }; int i, r, p = preset(U), la = kstr_lang(U->K); char s[300]; if (!over) background(U); text(U, OPTNAME[la], 0, 8, 480, 17, 1);
+  for (r = 0; r < 8; r++) { int hit, on = 0, k = U->optPage ? r + 3 : r - 4; if (k >= NOPT) break; k += U->optPage ? 1 : 0; if (k >= NOPT) break;
+    if (k < 0) { if (r == 0) snprintf(s, sizeof s, "%s: %s", kstr_tr(U->K, "Difficulty"), p < 0 ? "-" : kstr_tr(U->K, PRE[p])); else if (r == 1) snprintf(s, sizeof s, "%s", kstr_tr(U->K, ksave_get(U->V, "mute", 0) != 0 ? "Sound off" : "Sound on")); else if (r == 2) snprintf(s, sizeof s, "%s", KLANG_NAME[la]); else snprintf(s, sizeof s, "%s", FULLNAME[la]); }
+    else { on = opt(U, k); snprintf(s, sizeof s, "%s: %s", kstr_tr(U->K, OPT[k].label), kstr_tr(U->K, on ? "on" : "off")); }
+    hit = slate(U, s, 24, 36 + r * 30, 432, 26, on, r == 0, 0); if (!hit) continue; se(U, "KD_SE_common_00");
+    if (k >= 0) setOpt(U, k, !on); else if (r == 0) { p = (p + 1) % 3; for (i = 0; i < NOPT; i++) setOpt(U, i, preOf(i, p)); } else if (r == 1) ksave_set(U->V, "mute", ksave_get(U->V, "mute", 0) == 0); U->cmd = k < 0 && r == 2 ? KC_LANG : k < 0 && r == 3 ? KC_FULL : KC_OPTIONS; }
+  if (pill(U, U->optPage ? "2 / 2" : "1 / 2", 468, 289, 1, 0, 0)) { U->optPage = !U->optPage; U->focus = -1; se(U, "KD_SE_common_01"); }
+  if (pill(U, kstr_tr(U->K, "Back"), 12, 289, 0, 0, 0) || U->back) { se(U, "KD_SE_common_02"); U->back = 0; if (over) { U->pauseOpt = 0; U->focus = -1; } else kui_goto(U, KS_STAGE); }
+}
+
+/* ---- the extra stages' own picture with the rules, and the opening stories ---- */
+static void screenExtra(KUi *U) {
+  char s[600], *w = s; const char *q; KStyle st = ktext_style(11.5, 1, 1, 1, 0); part(U, TX_EX1 + U->pack - 1, 0, 0, 480, 320, 0, 0, 480, 320, 1); kstr_pack(U->K, U->pack);
+  for (q = kstr_get(U->K, "EXTRA_GUIDE", 0); *q && w < s + sizeof s - 2; q++) if (!strncmp(q, "\xe3\x80\x80", 3)) q += 2; else *w++ = *q; *w = 0; st.lead = 15; ktext_draw(U->T, s, 234, 26, 220, &st, -1);
+  snprintf(s, sizeof s, "%s", kstr_get(U->K, "EXTRA_BTN", 0)); for (w = s; *w; w++) if (*w == '\n') *w = ' '; if (!s[0]) strcpy(s, "START"); if (slate(U, s, 265, 274, 156, 38, 0, 1, 0)) { se(U, "KD_SE_common_00"); U->intro1 = 1; U->cmd = KC_START; return; }
+  if (circle(U, 6, 4, 0, 0) || U->back) { se(U, "KD_SE_common_02"); kui_goto(U, KS_STAGE); }
+}
+static void story(KUi *U, int then) { kintro_close(U->intro, U->D); U->intro = kintro_open(U->D, U->F, U->pack); U->storyThen = then; kui_goto(U, KS_STORY); }
+static void screenStory(KUi *U, double dt) {
+  int over = !U->intro; if (U->intro) { kintro_draw(U->intro, U->D, U->T, U->K, U->view); if (pill(U, kstr_tr(U->K, "Skip"), 468, 10, 1, 0, 0) || U->click || U->ok || U->back) kintro_skip(U->intro); U->back = 0; over = kintro_step(U->intro, U->A, dt); }
+  if (over) { char k[16]; kintro_close(U->intro, U->D); U->intro = NULL; snprintf(k, sizeof k, "seen.%d", U->pack); ksave_set(U->V, k, 1); if (U->storyThen) { briefing(U); kui_goto(U, KS_KING); } else kui_goto(U, KS_STAGE); }
+}
+
+/* ---- the King inside the stage (A218): game.js kinOpen and kinStep ---- */
+static double unit(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+static void kinStart(KUi *U, const KPlay *P, int out) {
+  const KSim *S = P->S; int st = (atoi(P->stage + 1) - 1) % 7, a = 0, b = 0; KFill v; char t[60], z[40]; memset(&v, 0, sizeof v); kpages_clear(&U->pg); U->page = 0; U->sayT = 0; U->kin = 1; U->kinP = U->kinT = U->rb = 0; U->kinSe = 0; U->kinOut = out; U->kinModel = NULL; kstr_pack(U->K, U->pack);
+  if (out) { static const char *const E[5] = { "STORY_END", "TIME_END", "SIZE_END", "ETER_END", "TIME_END" }; kpages_add(&U->pg, U->K, E[P->mode], 0, -1, &v); kpages_add(&U->pg, U->K, "END_COM", 0, -1, &v); return; }
+  kstr_time(U->K, P->timeLimit < 1e9 ? P->timeLimit : 0, t, sizeof t); khud_size(S->goal, z, sizeof z); v.goal = kstr_get(U->K, "TARGET_ID", st); v.time = t; v.size = z; kpages_add(&U->pg, U->K, "START_GAME", P->x ? 6 : st, P->x ? 7 : st + 1, &v);
+  if (P->mode == KM_STORY) { a = 0; b = 4; if (S->target) U->kinModel = S->target->nframes ? S->target->frames[0] : S->target->model; } else if (P->mode == KM_TIME) { a = 4; b = 6; } else if (P->mode == KM_EXACT) { a = 6; b = 8; } else if (P->mode == KM_ETERNAL) { a = 8; b = 10; } else { a = 10; b = P->x && P->x->kind == KX_GALAGA ? 11 : 14; } kpages_add(&U->pg, U->K, "START_COM", a, b, &v);
+}
+static void kinDraw(KUi *U, KPlay *P, double dt) {
+  static const double BAND[7][3] = { {1,0,0},{0.97,0.58,0.114},{1,0.9,0},{0,1,0},{0,0,1},{0.4,0.176,0.569},{1,0,1} }; double flow = 1, face = 1, blk = 0, p; int i, j, skip = 0; U->kinT += dt; p = U->kinP += dt;
+  if (U->kin == 1) { blk = U->kinOut ? 0 : 1 - unit(p / 0.3); flow = unit((p - 0.15) / 0.45); face = unit((p - 0.55) / 0.5); if (p > 1.25) { U->kin = 2; U->kinP = 0; } }
+  else if (U->kin == 3) { flow = 1 - unit((p - 0.15) / 0.4); face = 1 - unit(p / 0.35); if (p > 0.6) { U->kin = 0; return; } }
+  else if (U->kin == 4) { if (!U->kinSe && p > 0.15) { U->kinSe = 1; se(U, "KD_SE_res_00"); } U->rb = p < 0.15 ? 0 : p < 1.15 ? p - 0.15 : p < 1.3 ? 1 : unit(1 - (p - 1.3)); if (p > 1.15) P->gone = 1; blk = unit((p - 2.4) / 0.6); if (p > 3.05) { U->kin = 5; return; } }
+  if (flow > 0) { double q[64], uv[64], r0 = 49 * (0.45 + 0.55 * flow); q[0] = 240; q[1] = 59; uv[0] = uv[1] = 0.5; for (i = 0; i <= 30; i++) { double a = i / 30.0 * 6.283185307, r = r0 * (1 + 0.1 * cos(7 * a + U->kinT * 1.5) + 0.035 * sin(3 * a - U->kinT * 2.6)); q[i*2+2] = 240 + cos(a) * r; q[i*2+3] = 59 + sin(a) * r; uv[i*2+2] = 0.5 + cos(a) * r / 116; uv[i*2+3] = 0.5 + sin(a) * r / 116; } kdraw_shape_tex(U->D, tex(U, TX_FLOW), q, uv, 32, 0.92 * flow); }
+  if (U->rb > 0) { double L = 262 * U->rb, y0 = 76; for (i = 0; i < 7; i++) { double u0 = (-1 + i * 2 / 7.0) * 0.96, u1 = u0 + 0.96 * 2 / 7, end = L * (1 - 0.05 * sin((i + 0.5) * 1.9)), y1 = end * 0.86, c[4], q[8]; c[0] = BAND[i][0]; c[1] = BAND[i][1]; c[2] = BAND[i][2]; c[3] = 1; q[0] = 240; q[1] = y0; q[2] = 240 + u0 * y1; q[3] = y0 + y1; q[4] = 240 + u1 * y1 + 0.4; q[5] = y0 + y1; kdraw_shape(U->D, q, 3, c); for (j = 0; j < 6; j++) { double a = y1 + (end - y1) * j / 6, b = y1 + (end - y1) * (j + 1) / 6; c[3] = 1 - (j + 0.5) / 6; q[0] = 240 + u0 * a; q[2] = 240 + u1 * a + 0.4; q[4] = 240 + u1 * b + 0.4; q[6] = 240 + u0 * b; q[1] = q[3] = y0 + a; q[5] = q[7] = y0 + b; kdraw_shape(U->D, q, 4, c); } } }
+  if (face > 0) part(U, TX_FACE, U->rb > 0 ? 64 : 0, 0, 64, 118, 221.5, 23, 37, 68, face);
+  if (U->kin == 2) { if (U->kinModel) { box(U, 180, 181, 120, 120, 8, 0.58, 0.753, 0.91, 0.7); model(U, 0, U->kinModel, 184, 185, 112, 112, 0.6 + U->kinT * 1.2); } if (talk(U, 240, 104, 340, dt)) { U->kin = U->kinOut ? 4 : 3; U->kinP = 0; } }
+  if (U->kin != 4) skip = pill(U, kstr_tr(U->K, "Skip"), 12, 289, 0, 0, 0) || U->back; if (skip) { U->kin = U->kinOut ? 5 : 0; if (U->kin == 5) P->gone = 1; }
+  if (blk > 0) box(U, -480, -320, 1440, 960, 0, 0, 0, 0, blk);
+}
+/* first finds: the item that opens the pack's extra stage, and the King's achievements (MonoHit.cppi, A114). The King says so at the top of the screen */
+static void finds(KUi *U, const KPlay *P) {
+  static const char *const A[3][13] = { { "CARD", "CHECKBOARD", "SKULL", "MANTANKEN_D", "SALE", "COFFIN", "CHINAMENU", "KIRIN", "SPACEDOG", "CHAKURIKU", "GRANGE", "SEADRA", "BERRY" }, { "MASCOT", "MONOCYCLE", "MANHOLE", "OBELISK", "BEEFBONE", "BIGMONEY", "REDBEANS", "SHERIFF", "ROSETTA", "SHIP06", "TAXFREE", "COLTOWER", "FISH04_D" }, { "GREETING", "PICTUREBOOK", "TOOTHFAIRY", "MANBALLOON_D", "WOLFMAN", "JACK02", "GUARD", "TABLESOCCER", "HOTDOGSHOP", "TURKEY", "GASBAG", "CHERRY", "BOSSGALAGA" } }, *const X[3] = { "PACMAN", "TEKKENKUMA", "GALAGA" };
+  const KSim *S = P->S; int st = atoi(P->stage + 1), pk = (st - 1) / 7, i, j; char k[32]; for (i = 0; i < S->ninfos && i < 128; i++) { const char *n = S->infos[i].name, *say = NULL; if (!P->got[i] || U->seen[i]) continue; U->seen[i] = 1;
+    snprintf(k, sizeof k, "extra%d", pk + 1); if (!strncmp(n, X[pk], strlen(X[pk])) && ksave_get(U->V, k, 0) == 0) { ksave_set(U->V, k, 1); say = "UNLOCK_EX"; }
+    for (j = 0; j < 13; j++) { if (strncmp(n, A[pk][j], strlen(A[pk][j])) || (!strcmp(A[pk][j], "GUARD") && st != 18)) continue; snprintf(k, sizeof k, "ach%d.%d", pk + 1, j); if (ksave_get(U->V, k, 0) != 0) continue; ksave_set(U->V, k, 1); if (!say) say = "ACHIEVEMENT"; }
+    if (say) { const char *q; size_t m = 0; kstr_pack(U->K, pk + 1); for (q = kstr_get(U->K, say, 0); *q && m < sizeof U->toast - 1; q++) if (*q != '&' && *q != '$' && *q != '#') U->toast[m++] = *q; while (m && U->toast[m-1] == '\n') m--; U->toast[m] = 0; U->toastT = 4; } }
+  if (P->timeLimit > 60 && P->timeLimit < 1e9 && !S->won) { double left = P->timeLimit - (P->x ? kextra_time(P) : S->frame / 30.0); if (left <= 60 && left > 59 && !U->minuteSaid) { U->minuteSaid = 1; snprintf(U->toast, sizeof U->toast, "%s", kstr_get(U->K, "REMAIN_1MIN", 0)); U->toast[strcspn(U->toast, "&$")] = 0; U->toastT = 4; } else if (left > 61) U->minuteSaid = 0; }
+}
+static void toast(KUi *U, double dt) { double a = fmin(1, fmin(U->toastT, 4 - U->toastT + 0.03)), bob = sin(U->toastT * 6) * 1.6; KStyle st = onSky(13, 0); if (U->toastT <= 0) return; U->toastT -= dt; st.rgba[3] = a; st.shadow[3] *= a; st.edgeRgba[3] *= a; st.lead = 16; part(U, TX_FACE, 0, 0, 64, 118, 118, 14 + bob, 24, 45, a); ktext_draw(U->T, U->toast, 150, 22, 300, &st, -1); }
 
 /* ---- screens ---- */
 static void screenTitle(KUi *U) {
@@ -90,48 +209,55 @@ static void screenPack(KUi *U) {
   if (pill(U, kstr_tr(U->K, "Back"), 12, 289, 0, 0, 0) || U->back) { se(U, "KD_SE_common_02"); kui_goto(U, KS_TITLE); }
 }
 static void screenStage(KUi *U) {
-  int i, all = ksave_get(U->V, "openAll", 0) != 0; background(U); kstr_pack(U->K, U->pack); text(U, kstr_get(U->K, "PACK_STAGE", 0), 0, 8, 300, 17, 1);
-  for (i = 0; i < 6; i++) { static const double AY[3] = { 1, 135, 269 }; int st = (U->pack - 1) * 7 + i + 1, lock = i > 0 && !all && best(U, st - 1, "cleared", 0) == 0, hit; double x = 22 + i % 3 * 156, y = 44 + i / 3 * 118, k = 512 / 308.0, s[4], d[4], t = best(U, st, "story", 0); hit = spot(U, x, y, 124, 82, i == U->slot);
+  int i, all = ksave_get(U->V, "openAll", 0) != 0; background(U); kstr_pack(U->K, U->pack); text(U, kstr_get(U->K, "PACK_STAGE", 0), 14, 9, 0, 15, 0);
+  for (i = 0; i < 6; i++) { static const double AY[3] = { 1, 135, 269 }; int st = (U->pack - 1) * 7 + i + 1, lock = i > 0 && !all && best(U, st - 1, "cleared", 0) == 0, hit; double x = 22 + i % 3 * 156, y = 40 + i / 3 * 113, k = 512 / 308.0, s[4], d[4], t = best(U, st, "story", 0); hit = spot(U, x, y, 124, 82, i == U->slot);
     if (isFocus(U)) box(U, x - 2, y - 2, 128, 86, 8, 1, 0.824, 0.29, 1); else box(U, x, y, 124, 82, 6, lock ? 0.6 : 1, lock ? 0.6 : 1, lock ? 0.6 : 1, 1);
     s[0] = (i % 2 * 202 + k) / 512; s[1] = (AY[i / 2] + k) / 512; s[2] = 120 * k / 512; s[3] = 78 * k / 512; d[0] = x + 2; d[1] = y + 2; d[2] = 120; d[3] = 78; if (lock) kdraw_quad_gray(U->D, tex(U, TX_ST1 + U->pack - 1), s, d, 0.6); else kdraw_quad(U->D, tex(U, TX_ST1 + U->pack - 1), s, d, 1);
     { KStyle q = onSky(11, 1); q.lead = 12; ktext_draw(U->T, kstr_get(U->K, "STAGE_NAME", i), x - 3, y + 86, 130, &q, -1); }
     if (lock || t > 0) { char f[90], tt[60]; KStyle q = ktext_style(9, lock ? 1 : 0.55, lock ? 0.824 : 1, lock ? 0.29 : 0.55, 0); double w; q.shadow[3] = 0; q.lead = 13; if (lock) snprintf(f, sizeof f, "%s", kstr_tr(U->K, "locked")); else { kstr_time(U->K, t, tt, sizeof tt); snprintf(f, sizeof f, "\xe2\x9c\x93 %s", tt); } w = ktext_width(U->T, f, 9); box(U, x + 6, lock ? y + 6 : y + 62, w + 8, 13, 4, 0, 0, 0, 0.6); ktext_draw(U->T, f, x + 10, lock ? y + 6 : y + 62, 0, &q, -1); }
     if (hit) { if (lock) { const char *a = kstr_tr(U->K, "Clear Story mode on {0} to open this stage."), *b = strstr(a, "{0}"); if (b) snprintf(U->note, sizeof U->note, "%.*s%s%s", (int)(b - a), a, kstr_get(U->K, "STAGE_NAME", i - 1), b + 3); } else { se(U, "KD_SE_common_00"); U->slot = i; kui_goto(U, KS_MODE); return; } } }
   if (pill(U, kstr_tr(U->K, all ? "All stages and extras open (tap to lock)" : "Open all stages and extras"), 470, 9, 1, 0, 0)) ksave_set(U->V, "openAll", !all);
-  if (U->note[0]) text(U, U->note, 90, 292, 380, 12, 1);
-  if (pill(U, kstr_tr(U->K, "Back"), 12, 289, 0, 0, 0) || U->back) { se(U, "KD_SE_common_02"); kui_goto(U, KS_PACK); }
+  { static const int WHERE[3] = { 2, 4, 5 }; char k[16], f[160]; int ex = U->pack * 7, open; double sc = best(U, ex, "score", 0); snprintf(k, sizeof k, "extra%d", U->pack); open = all || ksave_get(U->V, k, 0) != 0; if (!open) snprintf(f, sizeof f, "%s (%s)", kstr_get(U->K, "STAGE_NAME", 6), kstr_tr(U->K, "locked")); else if (sc > 0) snprintf(f, sizeof f, "%s  (%s %.0f)", kstr_get(U->K, "STAGE_NAME", 6), kstr_tr(U->K, "best"), sc); else snprintf(f, sizeof f, "%s", kstr_get(U->K, "STAGE_NAME", 6));
+    if (pill(U, f, 468, 265, 1, U->slot == 6, !open)) { if (open) { se(U, "KD_SE_common_00"); U->slot = 6; kui_goto(U, KS_EXTRA); return; } { const char *a = kstr_tr(U->K, "Find the mini-game item in stage {0} of this pack."), *b = strstr(a, "{0}"); if (b) snprintf(U->note, sizeof U->note, "%.*s%d%s", (int)(b - a), a, WHERE[U->pack-1], b + 3); } } }
+  if (U->note[0]) text(U, U->note, 12, 268, 330, 10.5, 0);
+  { const char *l[5]; double x = 12; l[0] = kstr_tr(U->K, "Back"); l[1] = kstr_tr(U->K, "Records"); l[2] = kstr_tr(U->K, "Collection"); l[3] = OPTNAME[kstr_lang(U->K)]; l[4] = kstr_tr(U->K, "Replay intro");
+    for (i = 0; i < 5; i++) { int hit = pill(U, l[i], x, 292, 0, 0, 0); x += ktext_width(U->T, l[i], 12) + 28; if (!hit && !(i == 0 && U->back)) continue; se(U, i ? "KD_SE_common_00" : "KD_SE_common_02"); U->back = 0; if (i == 0) kui_goto(U, KS_PACK); else if (i == 1) { U->recAt = -1; kui_goto(U, KS_RECORDS); } else if (i == 2) { U->albStage = -1; kui_goto(U, KS_ALBUM); } else if (i == 3) { U->optPage = 0; kui_goto(U, KS_OPTIONS); } else story(U, 0); return; } }
 }
 static void screenMode(KUi *U) {
   static const char *const N[6][4] = { { "Story", "Time Attack", "Exact Size", "Eternal" }, { "Histoire", "Contre la montre", "Taille exacte", "Éternel" }, { "Geschichte", "Zeitangriff", "Exakte Größe", "Ewig" }, { "Storia", "Contro il tempo", "Misura esatta", "Eterno" }, { "Historia", "Contrarreloj", "Tamaño exacto", "Eterno" }, { "ストーリー", "タイムアタック", "ジャストサイズ", "エターナル" } };
   int i, sel = U->mode; background(U); part(U, TX_KR, 0, 176, 480, 106, 0, 214, 480, 106, 1); part(U, TX_KR, 2, 284, 460, 226, -14, 206, 230, 113, 1); kstr_pack(U->K, U->pack); text(U, kstr_get(U->K, "SELECT_MODE", 0), 0, 8, 480, 17, 1);
-  for (i = 0; i < 4; i++) { int hit = button(U, N[kstr_lang(U->K)][i], 170, 34 + i * 46, i == U->mode); if (isFocus(U)) sel = i; if (hit) { se(U, "KD_SE_common_00"); U->mode = i; briefing(U); kui_goto(U, KS_KING); return; } }
+  for (i = 0; i < 4; i++) { int hit = button(U, N[kstr_lang(U->K)][i], 170, 34 + i * 46, i == U->mode); if (isFocus(U)) sel = i; if (hit) { se(U, "KD_SE_common_00"); U->mode = i; { char k[16]; snprintf(k, sizeof k, "seen.%d", U->pack); if (i == KM_STORY && U->slot == 0 && ksave_get(U->V, k, 0) == 0) { story(U, 1); return; } } briefing(U); kui_goto(U, KS_KING); return; } }
   text(U, sel < 3 ? kstr_get(U->K, "SELECT_MODEINFO", sel) : kstr_get(U->K, "SELECT_TAIL", 0), 200, 236, 270, 12, 0);
   if (pill(U, kstr_tr(U->K, "Back"), 12, 289, 0, 0, 0) || U->back) { se(U, "KD_SE_common_02"); kui_goto(U, KS_STAGE); }
 }
-static void screenKing(KUi *U, double dt) { int skip; kingArt(U); skip = pill(U, kstr_tr(U->K, "Skip"), 468, 10, 1, 0, 0); if (U->keys) U->focus = -1; if (talk(U, 240, 136, 340, dt) || skip) { U->cmd = KC_START; return; } if (U->back) { se(U, "KD_SE_common_02"); kui_goto(U, KS_MODE); } if (U->t < 0.5) box(U, 0, 0, 480, 320, 0, 0, 0, 0, 1 - U->t / 0.5); }
+static void screenKing(KUi *U, double dt) { int skip; kingArt(U); skip = pill(U, kstr_tr(U->K, "Skip"), 468, 10, 1, 0, 0); if (U->keys) U->focus = -1; if (talk(U, 240, 136, 340, dt) || skip) { U->intro1 = 1; U->cmd = KC_START; return; } if (U->back) { se(U, "KD_SE_common_02"); kui_goto(U, KS_MODE); } if (U->t < 0.5) box(U, 0, 0, 480, 320, 0, 0, 0, 0, 1 - U->t / 0.5); }
 static void screenResult(KUi *U, const KPlay *P, double dt) {
   const KSim *S = P->S; int done = U->page >= U->pg.n; char s[60];
-  if (U->resWon) { double b = 7 * sin(U->t * 2 * 3.14159265 / 5 - 1.5708); part(U, TX_RES0, 0, 0, 480, 320, 0, 0, 480, 320, 1); part(U, TX_RES1, 0, 0, 480, 320, 0, 26 + b, 480, 320, 1); } else kingArt(U);
-  if (!done) { int k; done = talk(U, U->resWon ? 310 : 240, U->resWon ? 21 : 136, 330, dt); k = U->page < U->pg.n ? U->page : U->pg.n - 1; if (U->pg.big[k] && !U->bigSeen) { U->bigSeen = 1; se(U, "KD_SE_res_01"); } if (U->resWon && U->page >= U->endPage && !U->said) { U->said = 1; se(U, "KD_SE_res_00"); U->bgmAt = U->t + 2.6; } if (done) U->focus = -1; }
+  if (U->resWon) { double b = 7 * sin(U->t * 2 * 3.14159265 / 5 - 1.5708); part(U, P->x ? TX_XR0 : TX_RES0, 0, 0, 480, 320, 0, 0, 480, 320, 1); part(U, P->x ? TX_XR1 : TX_RES1, 0, 0, 480, 320, 0, 26 + b, 480, 320, 1); } else kingArt(U);
+  if (!done) { int k; done = talk(U, U->resWon ? 310 : 240, U->resWon ? 21 : 136, 330, dt); k = U->page < U->pg.n ? U->page : U->pg.n - 1; if (U->pg.big[k] && !U->bigSeen) { U->bigSeen = 1; se(U, "KD_SE_res_01"); } if (U->resWon && U->kin == 5 && !U->said) { U->said = 1; U->bgmAt = U->t + 0.4; } if (U->resWon && U->page >= U->endPage && !U->said) { U->said = 1; se(U, "KD_SE_res_00"); U->bgmAt = U->t + 2.6; } if (done) U->focus = -1; }
   if (U->bgmAt > 0 && U->t > U->bgmAt) { U->bgmAt = 0; ksound_bgm(U->A, "KD_BGM_04"); }
-  if (U->bigSeen || done) { KStyle st = ktext_style(15, 1, 1, 1, 2); double y = 127; st.lead = 20; kstr_time(U->K, S->frame / 30.0, s, sizeof s); y += ktext_draw(U->T, s, 0, y, 470, &st, -1); khud_size(S->diam, s, sizeof s); y += ktext_draw(U->T, s, 0, y, 470, &st, -1); snprintf(s, sizeof s, "%d", S->picked); ktext_draw(U->T, s, 0, y, 470, &st, -1); }
+  if ((U->bigSeen || done) && P->x) { KStyle st = ktext_style(15, 0.478, 0.23, 0, 2); st.shadow[0] = st.shadow[1] = st.shadow[2] = 1; if (!U->resWon) st = ktext_style(15, 1, 1, 1, 2); st.lead = 20; snprintf(s, sizeof s, "%d", P->x->score); ktext_draw(U->T, s, 0, 127, 470, &st, -1); }
+  else if (U->bigSeen || done) { KStyle st = ktext_style(15, 1, 1, 1, 2); double y = 127; st.lead = 20; kstr_time(U->K, S->frame / 30.0, s, sizeof s); y += ktext_draw(U->T, s, 0, y, 470, &st, -1); khud_size(S->diam, s, sizeof s); y += ktext_draw(U->T, s, 0, y, 470, &st, -1); snprintf(s, sizeof s, "%d", S->picked); ktext_draw(U->T, s, 0, y, 470, &st, -1); }
   if (done) { int a = pill(U, kstr_tr(U->K, "Retry"), 12, 289, 0, 1, 0), b = pill(U, kstr_tr(U->K, "Stage select"), 32 + ktext_width(U->T, kstr_tr(U->K, "Retry"), 12) + 10, 289, 0, 0, 0); if (a) U->cmd = KC_RESTART; else if (b || U->back) { U->cmd = KC_LEAVE; kui_goto(U, KS_STAGE); } }
 }
 static void screenPause(KUi *U, const KPlay *P) {
-  const char *l[4]; int id[4], n = 0, i; l[n] = "Resume"; id[n++] = 0; l[n] = "Restart"; id[n++] = 1; if (P->mode == KM_EXACT) { l[n] = "Stop with this size"; id[n++] = 2; } if (P->mode == KM_ETERNAL) { l[n] = "Finish Eternal mode"; id[n++] = 2; } l[n] = "Stage select"; id[n++] = 3;
-  text(U, kstr_tr(U->K, "Paused"), 0, 44, 480, 24, 1); for (i = 0; i < n; i++) { if (button(U, kstr_tr(U->K, l[i]), 90, 92 + i * 48, i == 0)) { se(U, "KD_SE_common_00"); U->paused = 0; if (id[i] == 1) U->cmd = KC_RESTART; else if (id[i] == 2) U->cmd = KC_STOP; else if (id[i] == 3) { U->cmd = KC_LEAVE; kui_goto(U, KS_STAGE); } return; } } if (U->back) U->paused = 0;
+  const char *l[5]; int id[5], n = 0, i; if (U->pauseOpt) { screenOptions(U, 1); return; } l[n] = "Resume"; id[n++] = 0; l[n] = "Restart"; id[n++] = 1; if (P->mode == KM_EXACT) { l[n] = "Stop with this size"; id[n++] = 2; } if (P->mode == KM_ETERNAL) { l[n] = "Finish Eternal mode"; id[n++] = 2; } l[n] = OPTNAME[kstr_lang(U->K)]; id[n++] = 4; l[n] = "Stage select"; id[n++] = 3;
+  text(U, kstr_tr(U->K, "Paused"), 0, 44, 480, 24, 1); for (i = 0; i < n; i++) { if (button(U, kstr_tr(U->K, l[i]), 90, 92 + i * 48, i == 0)) { se(U, "KD_SE_common_00"); if (id[i] == 4) { U->pauseOpt = 1; U->optPage = 0; U->focus = -1; return; } U->paused = 0; if (id[i] == 1) U->cmd = KC_RESTART; else if (id[i] == 2) U->cmd = KC_STOP; else if (id[i] == 3) { U->cmd = KC_LEAVE; kui_goto(U, KS_STAGE); } return; } } if (U->back) U->paused = 0;
 }
 static void navigate(KUi *U) {   /* to the nearest spot in that direction, as in pad.js */
   int i, b = -1, dx = U->dir == KA_RIGHT ? 1 : U->dir == KA_LEFT ? -1 : 0, dy = U->dir == KA_DOWN ? 1 : U->dir == KA_UP ? -1 : 0; double bs = 1e9; const double *f; if (!U->dir || !U->nhot) { U->dir = 0; return; } U->dir = 0; if (U->focus < 0 || U->focus >= U->nhot) { U->focus = 0; return; } f = U->hot[U->focus];
   for (i = 0; i < U->nhot; i++) { double ax = U->hot[i][0] + U->hot[i][2] / 2 - f[0] - f[2] / 2, ay = U->hot[i][1] + U->hot[i][3] / 2 - f[1] - f[3] / 2, al = ax * dx + ay * dy, s = al + 2 * (fabs(ax * dy) + fabs(ay * dx)); if (i == U->focus || al <= 2) continue; if (s < bs) { bs = s; b = i; } } if (b >= 0) { U->focus = b; se(U, "KD_SE_common_01"); }
 }
 int kui_draw(KUi *U, KPlay *P, int w, int h, double dt) {
-  int over = U->scr == KS_PLAY; U->ss = fmin(w / 480.0, h / 320.0); U->sx = floor((w - 480 * U->ss) / 2); U->sy = floor((h - 320 * U->ss) / 2); U->cmd = KC_NONE; U->nhot = 0; U->t += dt;
-  if (over) { if (P && P->S && (P->S->won || P->lost) && !U->paused) { U->overT += dt; if (U->overT > 0.9) { results(U, P); kui_goto(U, KS_RESULT); over = 0; } } if (over && !U->paused) { U->click = U->ok = U->back = U->dir = 0; return KC_NONE; } }
+  int over = U->scr == KS_PLAY; U->ss = fmin(w / 480.0, h / 320.0); U->sx = floor((w - 480 * U->ss) / 2); U->sy = floor((h - 320 * U->ss) / 2); U->cmd = KC_NONE; U->nhot = 0; U->t += dt; U->pw = w; U->ph = h; U->view[0] = (int)U->sx; U->view[1] = (int)(h - U->sy - 320 * U->ss); U->view[2] = (int)(480 * U->ss + 0.5); U->view[3] = (int)(320 * U->ss + 0.5);
+  if (over && P && P->S && !U->paused) { if (U->intro1) { U->intro1 = 0; kinStart(U, P, 0); }
+    if (P->S->won || P->lost) { U->overT += dt; if (P->S->won && U->kin == 0 && U->overT > 0.3) kinStart(U, P, 1); if (P->S->won ? U->kin == 5 : U->overT > 0.9) { results(U, P); kui_goto(U, KS_RESULT); over = 0; } } else finds(U, P);
+    if (over) { if (U->kin > 0 || U->toastT > 0) { again(U); ktext_scale(U->T, U->ss); if (U->kin > 0) kinDraw(U, P, dt); else toast(U, dt); } navigate(U); U->click = U->ok = U->back = 0; return U->cmd; } }
+  if (over && !U->paused) { U->click = U->ok = U->back = U->dir = 0; return KC_NONE; }
   if (!over) kdraw_clear(U->D, w, h, 0, 0, 0);
   kdraw_2d(U->D, w, h); if (over) { double p[8] = { 0, 0, 0, 0, 0, 0, 0, 0 }, c[4] = { 0, 0, 0, 0.7 }; p[2] = p[4] = w; p[5] = p[7] = h; kdraw_shape(U->D, p, 4, c); }
-  kdraw_place(U->D, U->sx, U->sy, U->ss); ktext_scale(U->T, U->ss); if (!over) kdraw_clip(U->D, (int)U->sx, (int)(h - U->sy - 320 * U->ss), (int)(480 * U->ss + 0.5), (int)(320 * U->ss + 0.5));
+  kdraw_place(U->D, U->sx, U->sy, U->ss); ktext_scale(U->T, U->ss); if (!over) kdraw_clip(U->D, U->view[0], U->view[1], U->view[2], U->view[3]);
   switch (over ? KS_PLAY : U->scr) { case KS_LOGO: kdraw_clear(U->D, w, h, 1, 1, 1); part(U, TX_LOGO, 0, 0, 256, 256, 112, 32, 256, 256, 1); if (U->t > 1.6 || U->click || U->ok || U->back) kui_goto(U, KS_TITLE); break;
-    case KS_TITLE: screenTitle(U); break; case KS_PACK: screenPack(U); break; case KS_STAGE: screenStage(U); break; case KS_MODE: screenMode(U); break; case KS_KING: screenKing(U, dt); break; case KS_RESULT: screenResult(U, P, dt); break; default: screenPause(U, P); break; }
+    case KS_TITLE: screenTitle(U); break; case KS_PACK: screenPack(U); break; case KS_STAGE: screenStage(U); break; case KS_MODE: screenMode(U); break; case KS_KING: screenKing(U, dt); break; case KS_RESULT: screenResult(U, P, dt); break; case KS_STORY: screenStory(U, dt); break; case KS_EXTRA: screenExtra(U); break; case KS_RECORDS: screenRecords(U); break; case KS_ALBUM: screenAlbum(U); break; case KS_OPTIONS: screenOptions(U, 0); break; default: screenPause(U, P); break; }
   navigate(U); U->click = U->ok = U->back = 0; kdraw_clip(U->D, 0, 0, 0, 0); return U->cmd;
 }

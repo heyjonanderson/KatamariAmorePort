@@ -1,4 +1,5 @@
 #include "ksound.h"
+#include "kextra.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,12 +47,12 @@ void ksound_close(KSound *A) { int i; if (!A) return; for (i = 0; i < A->nw; i++
 static int catchFile(int stage, int n) { static const int R[6][3] = { { 1, 2, 0 }, { 3, 4, 0 }, { 5, 6, 0 }, { 7, 8, 9 }, { 10, 11, 0 }, { 12, 13, 0 } }; if (n < 0 || n > 2) return 0; if (stage <= 6) return R[stage-1][n]; if (n > 1) return 0; if (stage >= 8 && stage <= 13) return 14 + 2 * (stage - 8) + n; if (stage >= 15 && stage <= 20) return 26 + 2 * (stage - 15) + n; return 0; }
 static void mono(KSound *A, int n) { char s[24]; if (n) { snprintf(s, sizeof s, "KD2_SE_mono_%02d", n); ksound_se(A, s); } }
 static void game(KSound *A, int n) { char s[24]; snprintf(s, sizeof s, "KD_SE_game_%02d", n); ksound_se(A, s); }
-void ksound_start(KSound *A, const KPlay *P) { char s[16]; if (!A) return; A->repSe = -1; if (P->mode == KM_TIME) strcpy(s, "BGM_ST00"); else snprintf(s, sizeof s, "BGM_ST%02d", atoi(P->stage + 1)); ksound_bgm(A, s); }
+void ksound_start(KSound *A, const KPlay *P) { char s[16]; int i; if (!A) return; A->repSe = -1; if (P->x && P->x->kind != KX_KUMA) { ksound_bgm(A, NULL); for (i = 0; i < P->x->nse; i++) ksound_se(A, P->x->se[i]); return; } if (P->mode == KM_TIME) strcpy(s, "BGM_ST00"); else snprintf(s, sizeof s, "BGM_ST%02d", atoi(P->stage + 1)); ksound_bgm(A, s); }
 void ksound_step(KSound *A, const KPlay *P) {
-  const KSim *S = P->S; int i, got = 0, big = !(S->diam * 10 < 1000), st = atoi(P->stage + 1); if (!A || P->over) return;
+  const KSim *S = P->S; int i, got = 0, big = !(S->diam * 10 < 1000), st = atoi(P->stage + 1); if (!A || P->over) return; if (P->x) { for (i = 0; i < P->x->nse; i++) ksound_se(A, P->x->se[i]); if (P->x->bgm[0]) ksound_bgm(A, P->x->bgm); if (P->x->stop) ksound_bgm(A, NULL); }
   for (i = 0; i < S->nev; i++) { const KEvent *e = &S->ev[i]; switch (e->type) {
-    case KE_SPIN: game(A, 9); break; case KE_DASH: game(A, 10); break; case KE_CRUSH: case KE_WALLCRUSH: game(A, 3 + big); break; case KE_CRUMBLE: game(A, 5 + big); break; case KE_FLIP: game(A, 13); break; case KE_BRAKE: game(A, 12); break; case KE_SPLASH: game(A, 29); break; case KE_IBITSU: if ((e->v - 1) / 1.5 >= 0.3) game(A, 11); break; case KE_WON: ksound_bgm(A, NULL); game(A, 20); break;
+    case KE_SPIN: game(A, 9); break; case KE_DASH: game(A, 10); break; case KE_CRUSH: case KE_WALLCRUSH: game(A, 3 + big); break; case KE_CRUMBLE: game(A, 5 + big); break; case KE_FLIP: game(A, 13); break; case KE_BRAKE: if (!P->x || P->x->kind != KX_GALAGA) game(A, 12); break; case KE_SPLASH: game(A, 29); break; case KE_IBITSU: if ((e->v - 1) / 1.5 >= 0.3) game(A, 11); break; case KE_WON: ksound_bgm(A, NULL); game(A, 20); break;
     case KE_PICKUP: got = 1; if (e->o->info->catchSe >= 0) { A->repSe = catchFile(st, e->o->info->catchSe); A->repEvery = e->o->info->catchEvery; A->repNext = S->frame + A->repEvery; mono(A, A->repSe); } break; default: break; } }
-  if (got) { A->rnd = A->rnd * 1103515245u + 12345u; game(A, (int)(A->rnd >> 16) % 3); } if (A->repSe >= 0 && !S->won && !P->lost && S->frame >= A->repNext) { mono(A, A->repSe); A->repNext = S->frame + A->repEvery; } if (P->camStepped) game(A, 14);
-  if (P->timeLimit < 1e9 && !P->lost) { double left = P->timeLimit * 30 - S->frame; if (left <= 0) { ksound_bgm(A, NULL); if (P->mode == KM_TIME) game(A, 20); } else if (left <= 900 && S->frame % 30 == 0) game(A, 19); } if (P->lost) ksound_bgm(A, NULL);
+  if (got && !(P->x && P->x->kind == KX_PAC)) { A->rnd = A->rnd * 1103515245u + 12345u; if (P->x && P->x->kind == KX_KUMA) { char s[20]; snprintf(s, sizeof s, "kuma_dm_s_0%d", 1 + (int)(A->rnd >> 16) % 3); ksound_se(A, s); } else game(A, (int)(A->rnd >> 16) % 3); } if (A->repSe >= 0 && !S->won && !P->lost && S->frame >= A->repNext) { mono(A, A->repSe); A->repNext = S->frame + A->repEvery; } if (P->camStepped) game(A, 14);
+  if (P->timeLimit < 1e9 && !P->lost) { double left = P->timeLimit * 30 - (P->x ? kextra_time(P) * 30 : S->frame); if (left <= 0) { ksound_bgm(A, NULL); if (P->mode == KM_TIME || P->mode == KM_EXTRA) game(A, 20); } else if (left <= 900 && S->frame % 30 == 0 && !S->won) game(A, 19); } if (P->lost) ksound_bgm(A, NULL);
 }
