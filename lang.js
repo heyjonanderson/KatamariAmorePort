@@ -141,6 +141,7 @@
     'Copy this and send it to us.': ['Copiez ceci et envoyez-le-nous.', 'Kopiere das und schick es uns.', 'Copia questo e mandacelo.', 'Copia esto y envíanoslo.', 'コピーして送ってください。'],
     'Paste it into a message to us.': ['Collez-le dans un message.', 'Füge es in eine Nachricht ein.', 'Incollalo in un messaggio.', 'Pégalo en un mensaje.', 'メッセージに貼りつけてください。'],
     'Copying did not work here. A screenshot helps too.': ['La copie n’a pas marché. Une capture d’écran aide aussi.', 'Kopieren ging hier nicht. Ein Screenshot hilft auch.', 'La copia non ha funzionato. Va bene anche uno screenshot.', 'No se pudo copiar. Una captura también ayuda.', 'コピーできませんでした。スクリーンショットでも大丈夫です。'],
+    'Objects': ['Objets', 'Objekte', 'Oggetti', 'Objetos', 'モノ'],
     'Goal': ['Objectif', 'Ziel', 'Obiettivo', 'Objetivo', '目標'],
     'Score': ['Score', 'Punkte', 'Punteggio', 'Puntuación', 'スコア'],
   };

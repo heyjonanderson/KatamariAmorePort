@@ -2,7 +2,7 @@
 //   left stick = the left side of the ball, right stick = the right side (tank controls): both up rolls forward, both down rolls back, one stick turns, opposite sticks spin
 //   dash = quickly push the sticks up and down (alternating), also RT or A
 //   quick 180 degree turn = press both sticks in (L3 + R3), also LT or B
-//   Start = pause. In menus: D-pad or left stick moves, A picks, B goes back.
+//   X (Square on PlayStation) = Stop rolling, Stop with this size (Nonny 2026-12-23). Start = pause. In menus: D-pad or left stick moves, A picks, B goes back.
 // Standard mapping (Xbox layout) only. On first use the body gets the class noscreen, which hides the touch buttons (game.html).
 (function (root) {
   'use strict';
@@ -46,6 +46,7 @@
     if (edge(9)) fire('start');
     if (edge(1)) fire('back');
     if (edge(8)) fire('select');
+    if (edge(2)) fire('x');
     // menus
     const menuMode = !!(navRootFn && navRootFn());
     if (menuMode) {

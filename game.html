@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Katamari Re-Amore</title>
-<link rel="stylesheet" href="ui.css?v=54">
+<link rel="stylesheet" href="ui.css?v=55">
 <style>
   html, body { margin: 0; height: 100%; background: #101418; color: #fff; font: 15px/1.3 system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -12,7 +12,7 @@
   button, canvas { -webkit-tap-highlight-color: transparent; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; outline: none; }
   button:focus { outline: none; }
   #bDash { position: fixed; right: calc(18px * var(--us, 1)); bottom: calc(26% + 6px); width: calc(84px * var(--us, 1)); height: calc(84px * var(--us, 1)); border-radius: 50%; border: 3px solid #fff8; background: #ff7a2a99; color: #fff; font: bold calc(15px * var(--us, 1)) system-ui; display: none; touch-action: none; }
-  #bStop { position: fixed; left: 10px; top: calc(var(--gs, 190px) + 10px); display: none; background: linear-gradient(#74dcfc 0, #62d6f8 26%, #38c0ea 44%, #17aedb 50%, #1892bb 62%, #1e86a8 80%, #207c9e); color: #fff; border: 2px solid #0d9ac0; border-radius: 10px; padding: 7px 14px; zoom: var(--us, 1); font: bold 14px KRound, "Arial Rounded MT Bold", system-ui, sans-serif; text-shadow: 0 1px 1px #0a2f3e; z-index: 3; }
+  #bStop { position: fixed; left: 10px; top: calc(var(--gs, 190px) * 1.14 + 10px); display: none; background: linear-gradient(#74dcfc 0, #62d6f8 26%, #38c0ea 44%, #17aedb 50%, #1892bb 62%, #1e86a8 80%, #207c9e); color: #fff; border: 2px solid #0d9ac0; border-radius: 10px; padding: 7px 14px; zoom: var(--us, 1); font: bold 14px KRound, "Arial Rounded MT Bold", system-ui, sans-serif; text-shadow: 0 1px 1px #0a2f3e; z-index: 3; }
   #bTurn { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: calc(132px * var(--us, 1)); height: calc(62px * var(--us, 1)); border-radius: calc(66px * var(--us, 1)) calc(66px * var(--us, 1)) 0 0; border: 0; background: #ff6422; opacity: .9; padding: 0 0 4px; display: flex; align-items: flex-start; justify-content: center; padding-top: 10px; touch-action: none; z-index: 3; }
   #bTurn svg { width: calc(48px * var(--us, 1)); height: calc(32px * var(--us, 1)); }
   body.noscreen #help { display: none; }
@@ -48,16 +48,16 @@ for (const e of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) doc
 let lastTE = 0; document.addEventListener('touchend', ev => { const n = Date.now(); if (n - lastTE < 350 && !(ev.target.closest && ev.target.closest('#pause, #res, #kin'))) ev.preventDefault(); lastTE = n; }, { passive: false });
 </script>
 <script src="pack.js?v=4"></script>
-<script src="lang.js?v=8"></script>
+<script src="lang.js?v=9"></script>
 <script src="load.js?v=50"></script>
 <script src="audio.js?v=59"></script>
 <script src="text.js?v=54"></script>
 <script src="sim.js?v=71"></script>
 <script src="pacman.js?v=52"></script>
 <script src="galaga.js?v=53"></script>
-<script src="pad.js?v=3"></script>
+<script src="pad.js?v=4"></script>
 <script src="thumb.js?v=2"></script>
-<script src="game.js?v=112"></script>
+<script src="game.js?v=113"></script>
 <script src="pause.js?v=2"></script>
 </body>
 </html>

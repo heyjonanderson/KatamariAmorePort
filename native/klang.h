@@ -142,6 +142,7 @@ static const char *const KLANG[][7] = {
   { "Copy this and send it to us.", "Copiez ceci et envoyez-le-nous.", "Kopiere das und schick es uns.", "Copia questo e mandacelo.", "Copia esto y envíanoslo.", "コピーして送ってください。", "복사해서 보내 주세요." },
   { "Paste it into a message to us.", "Collez-le dans un message.", "Füge es in eine Nachricht ein.", "Incollalo in un messaggio.", "Pégalo en un mensaje.", "メッセージに貼りつけてください。", "메시지에 붙여 넣어 주세요." },
   { "Copying did not work here. A screenshot helps too.", "La copie n’a pas marché. Une capture d’écran aide aussi.", "Kopieren ging hier nicht. Ein Screenshot hilft auch.", "La copia non ha funzionato. Va bene anche uno screenshot.", "No se pudo copiar. Una captura también ayuda.", "コピーできませんでした。スクリーンショットでも大丈夫です。", "복사하지 못했습니다. 화면 사진도 도움이 됩니다." },
+  { "Objects", "Objets", "Objekte", "Oggetti", "Objetos", "モノ", "물건" },
   { "Goal", "Objectif", "Ziel", "Obiettivo", "Objetivo", "目標", "목표" },
   { "Score", "Score", "Punkte", "Punteggio", "Puntuación", "スコア", "점수" },
 };

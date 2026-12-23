@@ -29,7 +29,7 @@ let mode = qs.get('mode') || 'story', stageIdx = 0, plays = null, dlg = null;
 const show = id => { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('on', s.id === id); };
 const KT = window.KText;
 
-// The two logos, half a second in, two seconds, half a second out, then the title comes out of black over a second (states 3 to 10 of FUN_0002e8d8, A247). A tap goes on to the next picture, as in the original
+// The two logos, half a second in, two seconds, half a second out, then the title comes out of white over a second (states 3 to 10 of FUN_0002e8d8, fade kind 0 is white, A247, A254). A tap goes on to the next picture, as in the original
 function logo() {
   show('sLogo'); if (KSnd.preBgm) KSnd.preBgm(['KD_BGM_00', 'KD_BGM_01', 'KD_BGM_02']); const g = [$('lg1'), $('lg2')], IN = 0.5, HOLD = 2; let i = 0, t0 = performance.now(), on = true;
   const next = () => { g[i].style.opacity = 0; i++; t0 = performance.now(); if (i > 1) { on = false; $('sLogo').onclick = null; document.removeEventListener('keydown', next); title(); const b = $('tBlk'); b.style.transition = 'none'; b.style.opacity = 1; void b.offsetWidth; b.style.transition = 'opacity 1s linear'; b.style.opacity = 0; } };

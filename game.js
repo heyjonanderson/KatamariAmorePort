@@ -195,7 +195,7 @@ function princeAnim(input) {
   const st = hard ? 2 : hop ? 1 : S.dash ? 2 : !input && stop ? 1 : 0;
   if (st !== ouji.hs) { ouji.hs = st; ouji.ht = ouji.hf = 0; } else { ouji.ht += [2048, 1024, 4096][st]; ouji.hf = (ouji.hf + (ouji.ht >> 12)) % 4; ouji.ht &= 4095; }
 }
-function restartUI() { const t = window.KLoad ? KLoad.begin('Restarting', { now: true }) : NOLOAD; setTimeout(() => { restart(); t.end(); }, 40); }
+function restartUI(quick) { const t = window.KLoad ? KLoad.begin('Restarting', { now: true }) : NOLOAD; setTimeout(() => { restart(); if (KINGTALK && quick !== true) kinIntro(); t.end(); }, 40); }   // the King talks again after a retry: it is a new scene in the original (Nonny 2026-12-23, A254). The R key is a quick restart without him
 function restart() {
   if (kin) kinClose(); kinDone = false;
   if (KSnd.stopJingles) KSnd.stopJingles();   // a restart is a new scene in the original: the stage jingle of the old run does not play on under the new one (A183)
@@ -255,7 +255,7 @@ function readInput() {
   return { L: t.L, R: t.R, dash, flip, P: fwd ? 1 : undefined };
 }
 const KBGAME = /^(Arrow|Key[WASDQE]|Shift|Space)/;
-window.addEventListener('keydown', e => { if (KBGAME.test(e.code)) { lastKb = performance.now(); if (document.body) document.body.classList.add('noscreen'); } keys[e.code] = true; if (e.code === 'KeyR') restartUI(); if (e.code === 'KeyP') setPause(!paused); if (e.code === 'Escape') { if (paused) PM.leave(); else setPause(true); } if (e.code === 'KeyM') { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+window.addEventListener('keydown', e => { if (KBGAME.test(e.code)) { lastKb = performance.now(); if (document.body) document.body.classList.add('noscreen'); } keys[e.code] = true; if (e.code === 'KeyR') restartUI(true); if (e.code === 'KeyP') setPause(!paused); if (e.code === 'Escape') { if (paused) PM.leave(); else setPause(true); } if (e.code === 'KeyM') { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; touchDash = touchFlip = false; });
 const PAD_R = 70;   // the old stick modes (?ctl=stick, ?ctl=tank and the keyboard HUD)
@@ -288,22 +288,22 @@ function objMat(R3, t) { return M.fromR3(R3, t, 1); }
 // ---- lumps (A64): the sim lifts the ball over them. The mesh itself stays round: the original draws the core with a rotation matrix only (mDistort is a copy of mLocalWorld, KatamariHit.cppi), so the stretching I had here (A60) was a guess and is gone (A85, A111) ----
 let pulse = 0;
 const iconCv = document.createElement('canvas'); iconCv.width = iconCv.height = 128; const iconCx = iconCv.getContext('2d');
-function drawIcon(now) { if (lastPick) modelIcon(now, lastPick.info, iconCx, [0.6, 0.6, 0.6]); if (kin && kin.target) modelIcon(now, kin.target, $('kinTg').getContext('2d'), [0.97, 0.83, 0.56]); if (kin && kin.mini) { kin.mini = false; ballIcon(); } }
+function drawIcon(now) { if (lastPick) modelIcon(now, lastPick.info, iconCx, [0.6, 0.6, 0.6]); if (kin && kin.target) modelIcon(now, kin.target, $('kinTg').getContext('2d'), [0.97, 0.83, 0.56], kin.dark); if (kin && kin.mini) { kin.mini = false; ballIcon(); } }
 // On a ROG Ally in Firefox the frame came out with its ground colour and no object in it (Tom 2026-12-23, A247). The first pictures are read back: when nothing was drawn, or the browser does not let a page read them, thumb.js draws them in a canvas of its own
-let iconMode = qs.get('icon') === 'thumb' ? 'thumb' : '', iconBad = 0, iconBusy = Promise.resolve(), iconWait = 0, thumbCv = null;
+let iconMode = qs.get('icon') === 'thumb' ? 'thumb' : '', iconBad = 0, iconBusy = Promise.resolve(), iconWait = 0, thumbCv = null, thumbCv2 = null;
 function iconLook(cx, bg) { try { const d = cx.getImageData(0, 0, 128, 128).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - bg[0] * 255) + Math.abs(d[k + 1] - bg[1] * 255) + Math.abs(d[k + 2] - bg[2] * 255) > 24) n++; return n; } catch (e) { return -1; } }
-function thumbIcon(now, i, cx, bg) {
+function thumbIcon(now, i, cx, bg, dark) {
   if (!window.KThumb || iconWait > 2) return; if (!thumbCv) { thumbCv = document.createElement('canvas'); thumbCv.width = thumbCv.height = 128; } if (!KThumb.init(thumbCv)) return; iconWait++;
-  iconBusy = iconBusy.then(() => KThumb.draw(STAGE, i.model, now / 1000 * 1.4)).then(ok => { cx.fillStyle = `rgb(${bg.map(v => Math.round(v * 255)).join(',')})`; cx.fillRect(0, 0, 128, 128); if (ok) cx.drawImage(thumbCv, 0, 0); }).catch(() => {}).then(() => { iconWait--; });
+  iconBusy = iconBusy.then(() => KThumb.draw(STAGE, i.model, now / 1000 * 1.4)).then(ok => { cx.fillStyle = `rgb(${bg.map(v => Math.round(v * 255)).join(',')})`; cx.fillRect(0, 0, 128, 128); if (ok) { if (dark) { const t = thumbCv2 || (thumbCv2 = document.createElement('canvas')); t.width = t.height = 128; const q = t.getContext('2d'); q.drawImage(thumbCv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillRect(0, 0, 128, 128); cx.drawImage(t, 0, 0); } else cx.drawImage(thumbCv, 0, 0); } }).catch(() => {}).then(() => { iconWait--; });
 }
-function modelIcon(now, i, iconCx, bg) {   // renders a model into the bottom left 128 px of the canvas, copies it into a small canvas, and the scene is cleared and drawn over it
-  if (!og || canvas.width < 128 || canvas.height < 128) return; const m = og.mods[i.model]; if (!m) return; if (iconMode === 'thumb') { thumbIcon(now, i, iconCx, bg); return; }
+function modelIcon(now, i, iconCx, bg, dark) {   // renders a model into the bottom left 128 px of the canvas, copies it into a small canvas, and the scene is cleared and drawn over it
+  if (!og || canvas.width < 128 || canvas.height < 128) return; const m = og.mods[i.model]; if (!m) return; if (iconMode === 'thumb') { thumbIcon(now, i, iconCx, bg, dark); return; }
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 128, 128); gl.viewport(0, 0, 128, 128); gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); setCull();
   if (!iconMode) { iconCx.drawImage(canvas, 0, canvas.height - 128, 128, 128, 0, 0, 128, 128); if (iconLook(iconCx, bg) !== 0) iconMode = 'thumb'; }   // only the ground colour so far: anything else means reading is not allowed here
   const c = [0, 1, 2].map(k => (i.lo[k] + i.hi[k]) / 2), r = 0.5 * Math.hypot(i.hi[0] - i.lo[0], i.hi[1] - i.lo[1], i.hi[2] - i.lo[2]) || 1, a = now / 1000 * 1.4, ca = Math.cos(a), sa = Math.sin(a);
   const Rs = [ca, 0, sa, 0, 1, 0, -sa, 0, ca], t = [-(Rs[0] * c[0] + Rs[1] * c[1] + Rs[2] * c[2]), -(Rs[3] * c[0] + Rs[4] * c[1] + Rs[5] * c[2]), -(Rs[6] * c[0] + Rs[7] * c[1] + Rs[8] * c[2])];
   const vp = M.mul(M.persp(0.5, 1, r * 0.2, r * 10), M.look([0, r * 1.3, r * 3.4], [0, 0, 0], [0, 1, 0]));
-  gl.useProgram(P); gl.uniform1f(L.alpha, 1); gl.uniform1f(L.flat, 0); gl.uniform3f(L.light, LIGHTS[SET.light][1], LIGHTS[SET.light][2], LIGHTS[SET.light][3]); gl.uniformMatrix4fv(L.vp, false, vp); gl.uniform1i(L.tex, 0);
+  gl.useProgram(P); gl.uniform1f(L.alpha, 1); gl.uniform1f(L.flat, 0); if (dark) gl.uniform3f(L.light, 0, 0, 0); else gl.uniform3f(L.light, LIGHTS[SET.light][1], LIGHTS[SET.light][2], LIGHTS[SET.light][3]); gl.uniformMatrix4fv(L.vp, false, vp); gl.uniform1i(L.tex, 0);
   gl.enableVertexAttribArray(L.pos); gl.enableVertexAttribArray(L.nrm); gl.enableVertexAttribArray(L.uv); bindGroup(og); drawModel(og, m, M.fromR3(Rs, t, 1));
   iconCx.clearRect(0, 0, 128, 128); iconCx.drawImage(canvas, 0, canvas.height - 128, 128, 128, 0, 0, 128, 128); if (!iconMode) { if (iconLook(iconCx, bg) > 40) iconMode = 'gl'; else if (++iconBad > 3) iconMode = 'thumb'; }
   gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, canvas.width, canvas.height); { const c = play.mis.clear || [0.55, 0.75, 0.95]; gl.clearColor(c[0], c[1], c[2], 1); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);   // the stage's own clear colour (the old fixed sky blue painted over black stages once the target icon showed)
@@ -577,7 +577,7 @@ function drawHud0(dpr) {
   // size number
   const nh = gs * 0.26; if (MODE !== 'exact') { hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 4; drawNum(MODE === 'extra' && EXG === 1 && OPT.pachud ? String(pacRemain()) : fmtDiamHud(S.diam), 10, gs * 0.64, nh, 'NUMW'); hx.restore(); }   // Exact Size: the size is the puzzle, so it is not shown (tester)
   // goal marker text
-  const gf = Math.round(gs * 0.078); hx.fillStyle = '#fff'; hx.font = `${gf}px KRound, "Arial Rounded MT Bold", system-ui, sans-serif`; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText(MODE === 'extra' ? exHud() : !OPT.modetext ? '' : MODE === 'exact' || MODE === 'story' ? tr('Goal') + ': ' + (MODE === 'story' && S.targetLabel ? S.targetLabel : fmtDiam(S.goal)) : modeTxt(), 12, gs * 0.64 + (MODE === 'exact' ? gf : nh + gf * 1.25)); hx.shadowBlur = 0;
+  const gf = Math.round(gs * 0.078); hx.fillStyle = '#fff'; hx.font = `${gf}px KRound, "Arial Rounded MT Bold", system-ui, sans-serif`; hx.shadowColor = '#000'; hx.shadowBlur = 3; hx.fillText(MODE === 'extra' ? exHud() : !OPT.modetext ? '' : MODE === 'exact' || MODE === 'story' ? tr('Goal') + ': ' + (MODE === 'story' && S.targetLabel ? S.targetLabel : fmtDiam(S.goal)) : modeTxt(), 12, gs * 0.64 + (MODE === 'exact' ? gf : nh + gf * 1.25)); if (MODE !== 'extra' && OPT.modetext) hx.fillText(tr('Objects') + ': ' + S.picked, 12, gs * 0.64 + (MODE === 'exact' ? gf : nh + gf * 1.25) + gf * 1.3); hx.shadowBlur = 0;   // the counter is back, under the goal (Nonny 2026-12-23, A254)
   // timer, as in the original (A199: the white digit is the minutes left rounded up, 03 for the first minute of a 3 minute stage, read from the Pac-Man and John's Room Time Attack videos): minutes left in white beside a clock whose needle sweeps once a minute. The last minute turns red and counts seconds (A70)
   const inf = !isFinite(S.timeLimit), el = tFrame() / KSim.FPS, left = inf ? el : Math.max(0, S.timeLimit - el), ts = Math.max(64, Math.min(96, Math.min(W, H) * 0.16)), tx = W - ts - 12, ty = 12;
   const lastMin = !inf && left <= 60, face = lastMin ? UI.TIMERH : UI.TIMER;
@@ -686,7 +686,7 @@ function kinIntro() {
   else if (MODE === 'eternal') l = [g[LOCAL]].concat(c.slice(8, 10));
   else if (MODE === 'extra') { v.time = KT.fmtTime(tl[1] || 180); l = [g[6]].concat(EXG === 3 ? c.slice(10, 11) : c.slice(10, 14)); }
   else { v.time = KT.fmtTime((TRIAL ? tl[1] : tl[3]) || 240); l = [g[LOCAL]].concat(c.slice(4, 6)); }
-  kinOpen({ pages: KT.pages([l.filter(Boolean)], v), target: MODE === 'story' ? S.info[play.mis.target] : null, blk: 1, fadeIn: true });
+  kinOpen({ pages: KT.pages([l.filter(Boolean)], v), target: MODE === 'story' ? S.info[play.mis.target] : null, dark: LOCAL > 0,   /* the first stage of a pack shows the object, the others only its black shape (story videos of stages 1 to 6, A254) */ blk: 1, fadeIn: true });
 }
 function kinOutro() {
   const KT = KText, nm = { story: 'STORY_END', timeattack: 'TIME_END', exact: 'SIZE_END', eternal: 'ETER_END', extra: 'TIME_END' }[MODE], pages = KT.pages([nm, 'END_COM']);
@@ -732,13 +732,13 @@ function spawnDust(over) {
 }
 function projPt(x, y, z) { const m = G.vp; if (!m) return null; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < 0.05) return null; return { x: (m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5, y: 0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5, w }; }
 function drawPuffs(W, H, now) {
-  if (!UI.FX3 || OFF('puffs')) return;
+  if (!UI.FX3 || OFF('puffs')) return; const bp = projPt(S.pos[0], S.pos[1], S.pos[2]), bw = bp && bp.w;
   for (let i = puffs.length - 1; i >= 0; i--) {
     const q = puffs[i], age = now - q.t0; if (age >= q.life) { puffs.splice(i, 1); continue; }
     const dt = last_dt || 0.016; q.v[1] -= 0.5 * dt * KSim.radius(S) * 4; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; { const f = Math.pow(0.96, dt * 60); q.v[0] *= f; q.v[2] *= f; }
     const f = age / q.life, a = projPt(q.p[0], q.p[1], q.p[2]), b = projPt(q.p[0], q.p[1] + q.s * (1 + f), q.p[2]); if (!a || !b) continue;
-    const sz = Math.abs(b.y - a.y) * H * 1.3; if (sz < 1) continue;
-    hx.save(); hx.globalAlpha = 0.55 * (1 - f) * Math.min(1, f * 8); hx.drawImage(UI.FX3, 0, 0, 32, 32, a.x * W - sz / 2, a.y * H - sz / 2, sz, sz); hx.restore();
+    const sz = Math.abs(b.y - a.y) * H * 1.3, near = bw ? Math.min(1, (a.w / bw - 0.4) / 0.3) : 1; if (sz < 1 || near <= 0) continue;   // a puff that passes the camera covered the whole screen for a frame (Tom's video bgBRp-jkc0Q, A254): it fades out on the way to the camera
+    hx.save(); hx.globalAlpha = 0.55 * (1 - f) * Math.min(1, f * 8) * near; hx.drawImage(UI.FX3, 0, 0, 32, 32, a.x * W - sz / 2, a.y * H - sz / 2, sz, sz); hx.restore();
   }
 }
 // a crash that shakes things off: Nonny's star (2026-12-23, A242, A247). It used to be GiHAND, which is the clock's needle
@@ -1138,6 +1138,7 @@ function exactErr() { const e = exactRaw(); return OPT.perfect && e <= perfMm() 
 // ---- gamepad (A200, pad.js): Start pauses, B resumes, the pause menu and the result card work with the D-pad and A ----
 if (window.KPad) {
   KPad.on('start', () => { if (G.ready && !(S && (S.won || lost))) setPause(!paused); });
+  KPad.on('x', () => { if (G.ready && !paused && !kin && $('bStop').style.display === 'block') $('bStop').click(); });
   KPad.on('menuback', () => { if (paused) PM.leave(); });
   KPad.navRoot(() => kin && !paused ? $('kin') : paused ? $('pause') : ($('res') && $('res').style.display !== 'none' && $('res').style.display ? $('res') : null));
 }

@@ -50,6 +50,7 @@ typedef struct KSim {
 
 KSim *ksim_create(const char *playJson, size_t len, const KOpts *o);
 void ksim_step(KSim *S, const KInput *in);
+void ksim_pad(double right, double up, double q[4]);                             /* the touch stick as two sticks: lx lz rx rz */
 void ksim_free(KSim *S);
 void ksim_path_reset(KSim *S);                                /* moving objects back to the start of their paths */
 void ksim_table(const KSim *S, KTab *t);

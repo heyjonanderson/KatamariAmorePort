@@ -64,3 +64,9 @@ unsigned char *kpng_decode(const unsigned char *p, size_t len, int *pw, int *ph)
   *pw = (int)w; *ph = (int)h;
 done: free(z); free(raw); return out;
 }
+#ifdef __ANDROID__
+#include <SDL3/SDL.h>
+unsigned char *kfiles_slurp(const char *path, size_t *len) { size_t n; void *s = SDL_LoadFile(path, &n); unsigned char *b; if (!s) return NULL; if ((b = malloc(n + 1))) { memcpy(b, s, n); b[n] = 0; *len = n; } SDL_free(s); return b; }
+#else
+unsigned char *kfiles_slurp(const char *path, size_t *len) { FILE *f = fopen(path, "rb"); long n; unsigned char *b = NULL; if (!f) return NULL; if (!fseek(f, 0, SEEK_END) && (n = ftell(f)) > 0 && (b = malloc((size_t)n + 1))) { rewind(f); if (fread(b, 1, (size_t)n, f) == (size_t)n) { b[n] = 0; *len = (size_t)n; } else { free(b); b = NULL; } } fclose(f); return b; }
+#endif

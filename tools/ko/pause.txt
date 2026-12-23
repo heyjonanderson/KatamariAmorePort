@@ -61,6 +61,7 @@ Copy this and send it to us.=복사해서 보내 주세요.
 Paste it into a message to us.=메시지에 붙여 넣어 주세요.
 Copying did not work here. A screenshot helps too.=복사하지 못했습니다. 화면 사진도 도움이 됩니다.
 Goal=목표
+Objects=물건
 Score=점수
 Debug=디버그
 Viewer=뷰어

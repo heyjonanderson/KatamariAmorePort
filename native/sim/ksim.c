@@ -382,6 +382,7 @@ static void knock(KSim *S, KObj *o, const KTab *tp, double *vx, double *vz) {
 static void rollBall(KSim *S, double ax, double ay, double az, double ang) { double M[9]; axisAngle(ax, ay, az, ang, M); mmul(M, S->R, S->R); }
 
 /* ---- one frame ---- */
+void ksim_pad(double r, double f, double *q) { padSticks(r, f, q); }
 void ksim_step(KSim *S, const KInput *in0) {
   double p0[3], R = radius(S), vx, vz, oldMag, fx, fz, acc = 0, ratio = 0, power, fmax, vx0, vz0, vIn, vmax, hitPow = 0, bottom, oldP[3], moved = 0, mx = 0, mz = 0, meshTop = -1e9; int i, k, dir, fly, cwWasOn, moveTurn, rocking, noClimb = 0, nw = 0, crumbled0, wasHold; Wall w[64]; Ctrl st; KTab tp; KInput in = *in0;
   const double BRAKE_COS = jcos(0.334 * PI / 2), ANGLE_COS = jcos(0.4 * PI / 2), CAM_COS = jcos(PI / 3);

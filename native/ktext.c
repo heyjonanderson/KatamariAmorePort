@@ -20,7 +20,7 @@ struct KText { KDraw *D; stbtt_fontinfo f[3]; unsigned char *buf[3]; int nf; uns
 static int next(const char **p) { const unsigned char *s = (const unsigned char *)*p; int c = *s, n = c < 0x80 ? 0 : (c & 0xe0) == 0xc0 ? 1 : (c & 0xf0) == 0xe0 ? 2 : (c & 0xf8) == 0xf0 ? 3 : -1, i; if (!c) return 0; if (n < 0) { *p += 1; return 0xfffd; } if (n) c &= 0x3f >> n; for (i = 1; i <= n; i++) { if ((s[i] & 0xc0) != 0x80) { *p += i; return 0xfffd; } c = c << 6 | (s[i] & 0x3f); } *p += n + 1; return c; }
 KText *ktext_open(KDraw *D, const char *dir) {
   static const char *N[3] = { "MPLUSRounded1c-Bold.ttf", "NotoSansJP-Bold.ttf", "NotoSansKR-Bold.ttf" }; KText *T = calloc(1, sizeof *T); int i; if (!T) return NULL; T->D = D; T->scale = 1;
-  for (i = 0; i < 3; i++) { char p[600]; FILE *f; long n; snprintf(p, sizeof p, "%s%s", dir, N[i]); f = fopen(p, "rb"); if (f && !fseek(f, 0, SEEK_END) && (n = ftell(f)) > 0) { rewind(f); T->buf[T->nf] = malloc((size_t)n); if (T->buf[T->nf] && fread(T->buf[T->nf], 1, (size_t)n, f) == (size_t)n && stbtt_InitFont(&T->f[T->nf], T->buf[T->nf], stbtt_GetFontOffsetForIndex(T->buf[T->nf], 0))) T->nf++; else { free(T->buf[T->nf]); T->buf[T->nf] = NULL; } } if (f) fclose(f); if (!i && !T->nf) { free(T); return NULL; } }
+  for (i = 0; i < 3; i++) { char p[1300]; size_t n; unsigned char *b; snprintf(p, sizeof p, "%s%s", dir, N[i]); if ((b = kfiles_slurp(p, &n))) { if (stbtt_InitFont(&T->f[T->nf], b, stbtt_GetFontOffsetForIndex(b, 0))) T->buf[T->nf++] = b; else free(b); } if (!i && !T->nf) { free(T); return NULL; } }
   T->tex = kdraw_mask(D, ATLAS, ATLAS); return T;
 }
 void ktext_close(KText *T) { int i; if (!T) return; for (i = 0; i < 3; i++) free(T->buf[i]); free(T); }

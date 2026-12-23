@@ -1,6 +1,6 @@
 The native version (Windows, Linux, macOS, Android later), in C with SDL3 and OpenGL ES 2. No game files in here: it reads the pack that the importer makes from the player's own IPA (`node tools/imp_all.js <ipa> katamari.kpk --audio`), or the web project's folder (silent: that one holds converted sound).
 
-- `main.c`: window, keyboard, gamepad, the frame loop.
+- `main.c`: window, keyboard, gamepad, fingers, the frame loop. `ktouch.c`: the touch stick and buttons.
 - `kui.c`: the menus, the King's texts, pause, and results, after `menu.js` and the end of `game.js`. `ktext.c`: text. `kstr.c`: the game's texts and the port's own (`klang.h`, made by `tools/native_lang.js`). `ksave.c`: records and settings.
 - `res/`: the fonts, M PLUS Rounded 1c for Latin letters, Noto Sans for Japanese and Korean, both under the SIL Open Font License (`OFL.txt`), cut down to what the game can show, and Nonny's lettering. This folder goes beside the program. `third_party/`: stb_truetype, public domain.
 - `khud.c`: the HUD pictures. `kdraw.c`: the scene. `kplay.c`: one run of a stage around the simulation (start, camera, clock). `sim/`: the simulation.
