@@ -1,0 +1,8 @@
+/* The game's own HUD pictures over the scene: size gauge, size, clock, dash meter, the prince on his planet. After game.js drawHud0 */
+#ifndef KHUD_H
+#define KHUD_H
+#include "kdraw.h"
+typedef struct { unsigned back, front, numW, numO, timer, timerH, earth, ouji, tired, head; } KHud;
+void khud_open(KHud *U, KDraw *D, KFiles *f);
+void khud_draw(const KHud *U, KDraw *D, const KPlay *P, int w, int h, double density);   /* density: pixels for each point of the window */
+#endif

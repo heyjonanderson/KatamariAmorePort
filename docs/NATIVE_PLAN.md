@@ -63,3 +63,9 @@ The importer is now JavaScript modules in `imp/`, one per Python exporter, run b
 - Left: try it on real phones (iOS Safari and Android), a dump made by other tools than Clutch, and the switch of the public page to the release folder.
 - The release folder is also an installable web app: `release/manifest.webmanifest`, icons of our own, and `release/sw.js`, which keeps the program for offline play (the server wins when online). After the import the whole game runs without a connection. This covers phones and desktops until a native shell exists. On iOS an app on the home screen has its own storage, so the import has to be done inside it.
 - `native/`: the C pieces of the importer that pass the comparison with the JavaScript: `.dat` container, images, models, CAF sound, the pack reader, and the JSON reader.
+
+## Status (2026-12-22, evening): the native game has a window
+- `native/sim/ksim.c`: the whole simulation in C, bit for bit the same as `sim.js` over 336,000 frames on all 21 stages (step 2 of route B is done).
+- `native/kdraw.c`, `kplay.c`: the renderer and the run around it, compared with the web picture on 19 stages (step 3 is done, apart from the extra stages' own drawing).
+- `native/khud.c`, `main.c`: HUD pictures, window, keyboard, gamepad. Builds for Linux and, cross-compiled, for Windows. The Windows program has not run on a real PC yet.
+- Next: sound, text, menus. The rules of Pac-Man and Galaga in C are tasks for the local model (llm/native/mkgame.js, outside the repo).

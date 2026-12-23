@@ -3,7 +3,11 @@
 #include "kdraw.h"
 #include <math.h>
 #include <stdint.h>
+#ifdef KGL_SDL   /* the window build takes the headers SDL brings along: Windows has none of its own */
+#include <SDL3/SDL_opengles2.h>
+#else
 #include <GLES2/gl2.h>
+#endif
 #define PI 3.14159265358979323846
 #define GLF(X) X(void, ActiveTexture, (GLenum)) X(void, AttachShader, (GLuint, GLuint)) X(void, BindAttribLocation, (GLuint, GLuint, const GLchar *)) X(void, BindBuffer, (GLenum, GLuint)) X(void, BindTexture, (GLenum, GLuint)) X(void, BlendFunc, (GLenum, GLenum)) X(void, BufferData, (GLenum, GLsizeiptr, const void *, GLenum)) X(void, Clear, (GLbitfield)) X(void, ClearColor, (GLfloat, GLfloat, GLfloat, GLfloat)) X(void, CompileShader, (GLuint)) X(GLuint, CreateProgram, (void)) X(GLuint, CreateShader, (GLenum)) X(void, CullFace, (GLenum)) X(void, DeleteBuffers, (GLsizei, const GLuint *)) X(void, DeleteTextures, (GLsizei, const GLuint *)) X(void, DepthFunc, (GLenum)) X(void, DepthMask, (GLboolean)) X(void, Disable, (GLenum)) X(void, DrawElements, (GLenum, GLsizei, GLenum, const void *)) X(void, Enable, (GLenum)) X(void, EnableVertexAttribArray, (GLuint)) X(void, FrontFace, (GLenum)) X(void, GenBuffers, (GLsizei, GLuint *)) X(void, GenTextures, (GLsizei, GLuint *)) X(void, GenerateMipmap, (GLenum)) X(void, GetProgramiv, (GLuint, GLenum, GLint *)) X(void, GetShaderInfoLog, (GLuint, GLsizei, GLsizei *, GLchar *)) X(void, GetShaderiv, (GLuint, GLenum, GLint *)) X(GLint, GetUniformLocation, (GLuint, const GLchar *)) X(void, LinkProgram, (GLuint)) X(void, ShaderSource, (GLuint, GLsizei, const GLchar *const *, const GLint *)) X(void, TexImage2D, (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *)) X(void, TexParameteri, (GLenum, GLenum, GLint)) X(void, Uniform1f, (GLint, GLfloat)) X(void, Uniform1i, (GLint, GLint)) X(void, Uniform3f, (GLint, GLfloat, GLfloat, GLfloat)) X(void, UniformMatrix4fv, (GLint, GLsizei, GLboolean, const GLfloat *)) X(void, UseProgram, (GLuint)) X(void, VertexAttribPointer, (GLuint, GLint, GLenum, GLboolean, GLsizei, const void *)) X(void, Viewport, (GLint, GLint, GLsizei, GLsizei))
 #ifndef GL_APIENTRY
@@ -14,17 +18,17 @@ typedef struct { GLF(DECL) } GLT;
 typedef struct { GLuint tex; size_t off; int n; } Sub;
 typedef struct { char *name; size_t voff; int nv, nsub; Sub *sub; } Model;
 typedef struct { GLuint vbo, ibo; Model *m; int n; GLuint *tex; int ntex; unsigned char *blob; } Group;
-struct KDraw { GLT gl; GLuint prog; GLint vp, model, tex, use, tint, light, alpha, flat; Group map, obj, core, ouji; GLuint ballV, ballI, ripV, ripI, ripTex; Sub ball; int *kindModel, **kindFrames; const KSim *S; float clear[3]; double far; char err[600]; };
+struct KDraw { GLT gl; GLuint prog; GLint vp, model, tex, use, tint, light, alpha, flat; Group map, obj, core, ouji; GLuint ballV, ballI, ripV, ripI, ripTex, uiV, uiI; Sub ball; int *kindModel, **kindFrames; const KSim *S; float clear[3]; double far; char err[600]; };
 static const char *VS = "attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aUv; uniform mat4 uVP; uniform mat4 uModel; varying vec3 vN; varying vec2 vUv;\n"
   "void main() { gl_Position = uVP * (uModel * vec4(aPos, 1.0)); vN = mat3(uModel) * aNrm; vUv = aUv; }\n";
 static const char *FS = "varying vec3 vN; varying vec2 vUv; uniform sampler2D uTex; uniform float uUseTex; uniform vec3 uTint; uniform vec3 uLight; uniform float uAlpha; uniform float uFlat;\n"
   "void main() { vec4 c = uUseTex > 0.5 ? texture2D(uTex, vUv) : vec4(uTint, 1.0); if (c.a < 0.002) discard; vec3 n = normalize(vN);\n"
   "float l = uLight.z > 0.5 ? min(uLight.x + uLight.y * max(dot(n, normalize(vec3(42.0, 349.0, -29.0))), 0.0), 1.0) : uLight.x + uLight.y * abs(dot(n, normalize(vec3(0.4, 0.8, 0.5))));\n"
   "gl_FragColor = vec4(c.rgb * (uFlat > 0.5 ? 1.0 : l), c.a * uAlpha); }\n";
-static Node *jk(const Node *o, const char *k) { size_t i, l = strlen(k); if (!o || o->type != N_OBJ) return NULL; for (i = 0; i < o->u.obj.n; i++) if (o->u.obj.kv[i].klen == l && !memcmp(o->u.obj.kv[i].k, k, l)) return o->u.obj.kv[i].val; return NULL; }
-static double jn(const Node *n) { return n && n->type == N_NUM ? n->u.num : 0; }
-static int jl(const Node *n) { return n && n->type == N_ARR ? (int)n->u.arr.n : 0; }
-static const char *js(const Node *n) { return n && n->type == N_STR ? n->u.str.s : ""; }
+static Node *jkey(const Node *o, const char *k) { size_t i, l = strlen(k); if (!o || o->type != N_OBJ) return NULL; for (i = 0; i < o->u.obj.n; i++) if (o->u.obj.kv[i].klen == l && !memcmp(o->u.obj.kv[i].k, k, l)) return o->u.obj.kv[i].val; return NULL; }
+static double jnum(const Node *n) { return n && n->type == N_NUM ? n->u.num : 0; }
+static int jlen(const Node *n) { return n && n->type == N_ARR ? (int)n->u.arr.n : 0; }
+static const char *jstr(const Node *n) { return n && n->type == N_STR ? n->u.str.s : ""; }
 
 KDraw *kdraw_open(void *(*gp)(const char *), int desktop) {
   KDraw *D = calloc(1, sizeof *D); GLuint s[2]; GLint ok; int i; if (!D) return NULL;
@@ -47,10 +51,10 @@ static GLuint buffer(KDraw *D, GLenum kind, const void *p, size_t n) { GLuint b;
 static int groupLoad(KDraw *D, KFiles *f, const char *base, const char *tag, Group *g) {
   char n[128]; size_t len, bl; unsigned char *t; Parser ps; Node *root, *ms, *ts; int i, j, k; groupFree(D, g); snprintf(n, sizeof n, "data/%s/%s.json", base, tag); t = kfiles_read(f, n, &len); if (!t) goto miss;
   ps.p = (const char *)t; ps.end = ps.p + len; ps.depth = 0; root = parse_value(&ps); free(t); snprintf(n, sizeof n, "data/%s/%s.bin", base, tag); g->blob = kfiles_read(f, n, &bl); if (!g->blob) { free_node(root); goto miss; }
-  g->vbo = buffer(D, GL_ARRAY_BUFFER, g->blob, bl); g->ibo = buffer(D, GL_ELEMENT_ARRAY_BUFFER, g->blob, bl); ts = jk(root, "tex"); ms = jk(root, "models"); g->tex = calloc((size_t)jl(ts) + 1, sizeof *g->tex); g->m = calloc((size_t)jl(ms) + 1, sizeof *g->m);
-  for (i = 0; i < jl(ts); i++) { snprintf(n, sizeof n, "data/%s/tex/%s.png", base, js(ts->u.arr.v[i])); g->tex[g->ntex++] = texLoad(D, f, n); if (!g->tex[i]) { free_node(root); goto miss; } }
-  for (i = 0; i < jl(ms); i++) { Model *m = &g->m[g->n++]; const Node *v = ms->u.arr.v[i], *s = jk(v, "subs"); const char *q = js(jk(v, "name")); m->name = malloc(strlen(q) + 1); strcpy(m->name, q); m->voff = (size_t)jn(jk(v, "voff")); m->nv = (int)jn(jk(v, "nv")); m->nsub = jl(s); m->sub = calloc((size_t)m->nsub + 1, sizeof(Sub));
-    for (j = 0; j < m->nsub; j++) { Sub *b = &m->sub[j]; const Node *o = s->u.arr.v[j]; b->off = (size_t)jn(jk(o, "off")); b->n = (int)jn(jk(o, "n")); for (k = 0; k < g->ntex; k++) if (!strcmp(js(ts->u.arr.v[k]), js(jk(o, "tex")))) b->tex = g->tex[k]; if (m->voff + (size_t)m->nv * 32 > bl || b->off + (size_t)b->n * 2 > bl) { snprintf(D->err, sizeof D->err, "data/%s/%s: model %s runs past the end of the file", base, tag, m->name); free_node(root); return 0; } } }
+  g->vbo = buffer(D, GL_ARRAY_BUFFER, g->blob, bl); g->ibo = buffer(D, GL_ELEMENT_ARRAY_BUFFER, g->blob, bl); ts = jkey(root, "tex"); ms = jkey(root, "models"); g->tex = calloc((size_t)jlen(ts) + 1, sizeof *g->tex); g->m = calloc((size_t)jlen(ms) + 1, sizeof *g->m);
+  for (i = 0; i < jlen(ts); i++) { snprintf(n, sizeof n, "data/%s/tex/%s.png", base, jstr(ts->u.arr.v[i])); g->tex[g->ntex++] = texLoad(D, f, n); if (!g->tex[i]) { free_node(root); goto miss; } }
+  for (i = 0; i < jlen(ms); i++) { Model *m = &g->m[g->n++]; const Node *v = ms->u.arr.v[i], *s = jkey(v, "subs"); const char *q = jstr(jkey(v, "name")); m->name = malloc(strlen(q) + 1); strcpy(m->name, q); m->voff = (size_t)jnum(jkey(v, "voff")); m->nv = (int)jnum(jkey(v, "nv")); m->nsub = jlen(s); m->sub = calloc((size_t)m->nsub + 1, sizeof(Sub));
+    for (j = 0; j < m->nsub; j++) { Sub *b = &m->sub[j]; const Node *o = s->u.arr.v[j]; b->off = (size_t)jnum(jkey(o, "off")); b->n = (int)jnum(jkey(o, "n")); for (k = 0; k < g->ntex; k++) if (!strcmp(jstr(ts->u.arr.v[k]), jstr(jkey(o, "tex")))) b->tex = g->tex[k]; if (m->voff + (size_t)m->nv * 32 > bl || b->off + (size_t)b->n * 2 > bl) { snprintf(D->err, sizeof D->err, "data/%s/%s: model %s runs past the end of the file", base, tag, m->name); free_node(root); return 0; } } }
   free_node(root); return 1;
 miss: snprintf(D->err, sizeof D->err, "%s is missing or cannot be read", n); return 0;
 }
@@ -108,4 +112,13 @@ void kdraw_frame(KDraw *D, KPlay *P, int w, int h, double alpha) {
     Ry[0] = -c; Ry[2] = -s; Ry[4] = 1; Ry[6] = s; Ry[8] = -c; Ml[0] = 1; Ml[4] = Ml[8] = cos(lean); Ml[5] = -sin(lean); Ml[7] = sin(lean); mat3(Ry, Ml, Ry); bind(D, D->ouji.vbo, D->ouji.ibo); if (no >= 0) drawModel(D, &D->ouji.m[no], Ry, pp, 1); }
   { double R0 = S->startDiam / 2; bind(D, D->ballV, D->ballI); verts(D, 0); setModel(D, S->R, pos, (R0 + (R - R0) * 0.38) * (1 + 0.05 * P->pulse)); g->Uniform1f(D->use, 1); g->Uniform1f(D->flat, P->ballFlat ? 1.f : 0.f); g->BindTexture(GL_TEXTURE_2D, D->ball.tex); g->DrawElements(GL_TRIANGLES, D->ball.n, GL_UNSIGNED_SHORT, (const void *)0); g->Uniform1f(D->flat, 0); }
 }
+unsigned kdraw_texture(KDraw *D, KFiles *f, const char *name) { return texLoad(D, f, name); }
+void kdraw_2d(KDraw *D, double w, double h) {
+  static const double I[9] = { 1,0,0, 0,1,0, 0,0,1 }, Z[3] = { 0, 0, 0 }; float m[16] = { 0 }; uint16_t q[90]; int i; GLT *g = &D->gl; m[0] = (float)(2 / w); m[5] = (float)(-2 / h); m[10] = 1; m[12] = -1; m[13] = 1; m[15] = 1;
+  if (!D->uiV) { for (i = 0; i < 30; i++) { q[i*3] = 0; q[i*3+1] = (uint16_t)(i + 1); q[i*3+2] = (uint16_t)(i + 2); } g->GenBuffers(1, &D->uiV); D->uiI = buffer(D, GL_ELEMENT_ARRAY_BUFFER, q, sizeof q); }
+  g->UseProgram(D->prog); g->Disable(GL_DEPTH_TEST); g->Disable(GL_CULL_FACE); g->Enable(GL_BLEND); g->UniformMatrix4fv(D->vp, 1, GL_FALSE, m); setModel(D, I, Z, 1); g->Uniform1f(D->flat, 1); bind(D, D->uiV, D->uiI);
+}
+static void fan(KDraw *D, const float *v, int n, double alpha) { bind(D, D->uiV, D->uiI); D->gl.BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)n * 32, v, GL_DYNAMIC_DRAW); verts(D, 0); D->gl.Uniform1f(D->alpha, (float)alpha); D->gl.DrawElements(GL_TRIANGLES, (n - 2) * 3, GL_UNSIGNED_SHORT, (const void *)0); }
+void kdraw_quad(KDraw *D, unsigned tex, const double *s, const double *d, double alpha) { float v[32] = { 0 }; int i; if (!tex) return; for (i = 0; i < 4; i++) { int r = i == 1 || i == 2, b = i > 1; v[i*8] = (float)(d[0] + r * d[2]); v[i*8+1] = (float)(d[1] + b * d[3]); v[i*8+5] = 1; v[i*8+6] = (float)(s[0] + r * s[2]); v[i*8+7] = (float)(s[1] + b * s[3]); } D->gl.Uniform1f(D->use, 1); D->gl.BindTexture(GL_TEXTURE_2D, tex); fan(D, v, 4, alpha); }
+void kdraw_shape(KDraw *D, const double *xy, int n, const double *c) { float v[32 * 8] = { 0 }; int i; if (n < 3 || n > 32) return; for (i = 0; i < n; i++) { v[i*8] = (float)xy[i*2]; v[i*8+1] = (float)xy[i*2+1]; v[i*8+5] = 1; } D->gl.Uniform1f(D->use, 0); D->gl.Uniform3f(D->tint, (float)c[0], (float)c[1], (float)c[2]); fan(D, v, n, c[3]); }
 void kdraw_close(KDraw *D) { if (!D) return; if (D->prog) { groupFree(D, &D->map); groupFree(D, &D->obj); groupFree(D, &D->core); groupFree(D, &D->ouji); } kindsFree(D); free(D); }
