@@ -1,0 +1,29 @@
+#include "kplay.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+static void camSet(KPlay *P, KCam c) { P->cam.back = c.back; P->cam.up = c.up; P->cam.ahead = c.ahead; P->cam.lookUp = c.lookUp; }
+static void camInit(KPlay *P) { KCam c; P->camRow = ksim_cam_row(P->S); c = ksim_cam(P->S, P->camRow); camSet(P, c); P->cam.far = c.far; P->cam.hop = 0; P->camLeft = 0; }
+static void camStep(KPlay *P) {   /* a new row only when no move is running; the offsets move in 32 equal steps (A102) */
+  int r; P->camStepped = 0; P->cam.hop = P->S->flipT > 0 ? fmin(1, P->cam.hop + 0.3) : P->cam.hop * 0.91;
+  if (P->camLeft > 0) { P->cam.back += P->camVel[0]; P->cam.up += P->camVel[1]; P->cam.ahead += P->camVel[2]; P->cam.lookUp += P->camVel[3]; if (--P->camLeft == 0) camSet(P, P->camTo); return; }
+  r = P->camRow < 0 ? -1 : ksim_cam_next(P->S, P->camRow); if (r < 0 || r == P->camRow) return; P->camTo = ksim_cam(P->S, r); P->camRow = r; P->cam.far = P->camTo.far; P->camLeft = 32; P->camStepped = 1;
+  P->camVel[0] = (P->camTo.back - P->cam.back) / 32; P->camVel[1] = (P->camTo.up - P->cam.up) / 32; P->camVel[2] = (P->camTo.ahead - P->cam.ahead) / 32; P->camVel[3] = (P->camTo.lookUp - P->cam.lookUp) / 32;
+}
+int kplay_start(KPlay *P, KFiles *f, const char *stage, int mode) {
+  char n[64]; size_t len; unsigned char *js; KOpts o; KInput no; int i, still; static const char SET[] = "STJE"; static const int TL[4] = { 2, 3, 4, 5 };
+  snprintf(n, sizeof n, "data/%.7s/play.json", stage); if (!(js = kfiles_read(f, n, &len))) return 0; memset(&o, 0, sizeof o); o.set = SET[mode]; o.noTarget = mode != KM_STORY; if (P->S) ksim_free(P->S);
+  P->S = ksim_create((const char *)js, len, &o); free(js); if (!P->S) return 0; snprintf(P->stage, sizeof P->stage, "%s", stage); P->mode = mode; if (mode == KM_EXACT) P->S->goal = ksim_mission(P->S, "exact_mm", 0, 0) / 10;
+  memset(&no, 0, sizeof no); no.tap = -1; for (i = 0; i < 60; i++) ksim_step(P->S, &no); if (P->settle) for (i = 0, still = 0; i < 180 && still < 6; i++) { ksim_step(P->S, &no); still = P->S->grounded && fabs(P->S->vy) < 1e-3 ? still + 1 : 0; }
+  ksim_path_reset(P->S); P->S->frame = 0; P->S->nev = 0; memcpy(P->prevPos, P->S->pos, sizeof P->prevPos); P->prevYaw = P->S->yaw; camInit(P); P->timeLimit = ksim_mission(P->S, "time_limit_n", TL[mode], 10000); if (!(P->timeLimit < 10000)) P->timeLimit = 1e9;
+  P->lost = P->over = P->walk = P->walkT = 0; P->pulse = 0; return 1;
+}
+void kplay_step(KPlay *P, const KInput *in) {
+  KSim *S = P->S; double L, R; int i; memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; if (S->won || P->lost) { P->over = 1; return; } ksim_step(S, in); camStep(P);
+  for (i = 0; i < S->nev; i++) if (S->ev[i].type == KE_PICKUP) P->pulse = fmin(1, P->pulse + 0.6); else if (S->ev[i].type == KE_RECOVER) { memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; camInit(P); }
+  if (S->frame / 30.0 >= P->timeLimit) { if (P->mode == KM_TIME) S->won = 1; else P->lost = 1; }
+  L = in->hasFwd ? fmax(-1, fmin(1, in->fwd - in->turn)) : in->L; R = in->hasFwd ? fmax(-1, fmin(1, in->fwd + in->turn)) : in->R;   /* walk cycle: 4 frames a pose, 2 in a dash */
+  if (fabs(L) > 0.2 || fabs(R) > 0.2) { P->walkT += S->dash ? 2 : 1; if (P->walkT >= 4) { P->walkT = 0; P->walk = (P->walk + 1) % 4; } } else if (P->walkT == 0) P->walk = 0;
+}
+void kplay_end(KPlay *P) { ksim_free(P->S); P->S = NULL; }

@@ -393,7 +393,7 @@ void ksim_step(KSim *S, const KInput *in0) {
   if (in.hasPad) { double q[4]; padSticks(in.pad[0], in.pad[1], q); st = in.hasSticks ? readCtrl(in.sticks[0][0], in.sticks[0][1], in.sticks[1][0], in.sticks[1][1]) : readCtrl(q[0], q[1], q[2], q[3]); }
   else if (in.hasSticks) st = readCtrl(in.sticks[0][0], in.sticks[0][1], in.sticks[1][0], in.sticks[1][1]); else if (in.hasStick) st = readCtrl(in.sx, in.sz, in.sx, in.sz); else st = readCtrl(0, in.L, 0, in.R);
   if (!in.hasPad && !in.hasStick && in.hasP && st.dir != 0) st.power = dmax(0, dmin(1, in.P));
-  if (in.flip && !S->flipHeld && S->flipT == 0) { const double *j = S->jump; S->flipN = (int)(j[0] + (j[2] - j[0]) * dmax(0, dmin(1, (S->diam - j[1]) / (j[3] - j[1])))); S->flipT = S->flipN; event(S, KE_FLIP); }
+  if (in.flip && !S->flipHeld && S->flipT == 0) { const double *j = S->jump; S->flipN = (int)(j[0] + (j[2] - j[0]) * dmax(0, dmin(1, (S->diam - j[1]) / (j[3] - j[1])))); S->flipT = S->flipN; S->flipYaw0 = S->yaw; event(S, KE_FLIP); }
   S->flipHeld = in.flip; if (S->flipT > 0) { S->yaw += PI / S->flipN; S->flipT--; } else S->yaw += st.turn;
   moveTurn = st.moveTurn && S->flipT == 0 && jhypot2(S->v[0], S->v[1]) > 1e-3; if (moveTurn) { double c = jcos(st.turn), n = jsin(st.turn), ox = S->v[0], oz = S->v[1]; S->v[0] = ox * c + oz * n; S->v[1] = oz * c - ox * n; }
   { int tap = in.tap;                                                                /* dash strokes */
@@ -519,7 +519,7 @@ KSim *ksim_create(const char *js, size_t len, const KOpts *op) {
   S->spl = xmalloc((size_t)(S->nsplines + 1) * sizeof *S->spl); S->nspl = xmalloc((size_t)(S->nsplines + 1) * sizeof(int)); for (i = 0; i < S->nsplines; i++) { char b[16]; int w3; const Node *c; sprintf(b, "%d", i); c = q->type == N_OBJ ? key(q, b) : q->u.arr.v[i]; S->spl[i] = rows(c, 3, &S->nspl[i], &w3); if (S->nspl[i] && w3 != 3) die("spline points"); }
   q = key(root, "info"); S->ninfos = q ? (int)q->u.obj.n : 0; S->infos = xmalloc((size_t)(S->ninfos + 1) * sizeof(KInfo)); memset(S->infos, 0, (size_t)(S->ninfos + 1) * sizeof(KInfo));
   for (i = 0; i < S->ninfos; i++) { KInfo *f = &S->infos[i]; const Node *v = q->u.obj.kv[i].val, *p; f->name = q->u.obj.kv[i].k; f->model = str(key(v, "model")); f->label = str(key(v, "label")); for (k = 0; k < 3; k++) { f->lo[k] = at(key(v, "lo"), k, 0); f->hi[k] = at(key(v, "hi"), k, 0); } f->boxvol = num(key(v, "boxvol"), 0); f->volRatio = num(key(v, "vol_ratio"), 0); f->addRatio = num(key(v, "add_ratio"), 0);
-    if ((p = key(v, "anim"))) { f->hasAnim = 1; f->animSpeed = num(key(p, "speed"), 0); } f->pathNo = -1; if ((p = key(v, "path"))) { k = (int)num(key(p, "no"), -1); if (k >= 0 && k < S->nsplines && S->nspl[k]) { f->pathNo = k; f->pathSpeed = num(key(p, "speed"), 0); } }
+    if ((p = key(v, "anim"))) { f->hasAnim = 1; f->animSpeed = num(key(p, "speed"), 0); p = key(p, "frames"); f->nframes = alen(p); if (f->nframes) { f->frames = xmalloc((size_t)f->nframes * sizeof *f->frames); for (j = 0; j < f->nframes; j++) f->frames[j] = str(p->u.arr.v[j]); } } f->pathNo = -1; if ((p = key(v, "path"))) { k = (int)num(key(p, "no"), -1); if (k >= 0 && k < S->nsplines && S->nspl[k]) { f->pathNo = k; f->pathSpeed = num(key(p, "speed"), 0); } }
     p = key(v, "ibi"); f->nibi = alen(p); if (f->nibi) { f->ibi = xmalloc((size_t)f->nibi * sizeof *f->ibi); for (j = 0; j < f->nibi; j++) for (k = 0; k < 3; k++) f->ibi[j][k] = at(p->u.arr.v[j], k, 0); } }
 #define CATCH(i_) (op->catchMode && !strcmp(op->catchMode, "goal") && key(key(q, (i_)->name), "catch_goal_mm") ? num(key(key(q, (i_)->name), "catch_goal_mm"), 0) : engineCatchMm(i_))
   { const char *t = str(key(mis, "target")); if (!op->noTarget && *t) for (i = 0; i < S->ninfos; i++) if (!strcmp(S->infos[i].name, t)) S->target = &S->infos[i]; } S->goal = op->goal ? op->goal : S->target ? CATCH(S->target) / 10 : mf[9]; S->noWin = op->noTarget;
@@ -532,7 +532,8 @@ KSim *ksim_create(const char *js, size_t len, const KOpts *op) {
   S->dS.dur = 240; S->flipN = 14; S->ib.no = -1; CP9(S->ib.rot, ID9); S->rippleWait = 8; S->climbKeep = 1; S->keepMax = 4; S->noCull = op->noCull; S->noClimbKind[2] = 1; if (!op->stopperClimb) for (i = 0; i < S->nstop; i++) S->noClimbKind[(int)S->stop[i*2+1] & 255] = 1;
   free(mf); return S;
 }
+double ksim_mission(const KSim *S, const char *name, int i, double none) { const Node *q = key(key(S->json, "mis"), name); return q && q->type == N_ARR ? at(q, i, none) : num(q, none); }
 void ksim_free(KSim *S) {
   int i; if (!S) return; freeGrid(S->G); freeGrid(S->hit); free(S->camhit); free(S->water); free(S->waterBB); free(S->tab); free(S->grav); free(S->addv); free(S->cam); free(S->stop); free(S->until); for (i = 0; i < S->nsplines; i++) free(S->spl[i]); free(S->spl); free(S->nspl);
-  for (i = 0; i < S->ninfos; i++) free(S->infos[i].ibi); free(S->infos); free(S->objs); free(S->attached); free(S->ibi); free(S->monos); free(S->ground.h); free(S->wall.h); free(S->ev); free_node(S->json); free(S);
+  for (i = 0; i < S->ninfos; i++) { free(S->infos[i].ibi); free((void *)S->infos[i].frames); } free(S->infos); free(S->objs); free(S->attached); free(S->ibi); free(S->monos); free(S->ground.h); free(S->wall.h); free(S->ev); free_node(S->json); free(S);
 }

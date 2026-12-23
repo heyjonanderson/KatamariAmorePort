@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 typedef struct KInfo {               /* one kind of object (play.json info) */
-  const char *name, *model, *label; double lo[3], hi[3], boxvol, volRatio, addRatio, animSpeed, pathSpeed; int hasAnim, pathNo, nibi; double (*ibi)[3];
+  const char *name, *model, *label; double lo[3], hi[3], boxvol, volRatio, addRatio, animSpeed, pathSpeed; int hasAnim, pathNo, nibi, nframes; double (*ibi)[3]; const char **frames;   /* frames: models of a flip-book object */
 } KInfo;
 enum { KO_MAP, KO_HIDDEN, KO_FLY, KO_BALL, KO_BURIED, KO_GONE };
 typedef struct KObj {                /* one object of the stage */
@@ -37,7 +37,7 @@ typedef struct KSim {
   struct { int n, w, dw, dur, fw, forbid, on, spin, start; } dS; int dashLock, dashHeld, dashRep, crushCool, crumbleCool, ctrlOff, flipHeld, rampLift, rippleWait, holdTime, holdIn, noWin;
   struct { int on, top, topT, eff, forbid, gap; double startY, speed, norm[2], len, wallTop; } cw;
   struct { int st, no; double len, posi[3], vec[3], fluidVec[3], rot[9]; } ib;
-  int hasReflV, hasReflVy, hasWallN, forceReflect, fastHit, edgeHit; double reflV[2], reflVy, hitWallN[3];
+  int hasReflV, hasReflVy, hasWallN, forceReflect, fastHit, edgeHit; double reflV[2], reflVy, hitWallN[3], flipYaw0;
   struct { int wc; double n[2]; } hold[3]; int nhold;
   KPoint dpts[32]; int ndpts; KHits ground, wall; KObj **monos; int nmonos; double total[3], adjW[3];
   int objGuard, passFix, fastFrames;
@@ -63,6 +63,7 @@ void ksim_attach(KSim *S, KObj *o);                           /* force a pickup 
 KObj *ksim_take_off(KSim *S, int i);                          /* Galaga beam: object i leaves the ball */
 void ksim_crumble_one(KSim *S, int i, double power);
 void ksim_set_vvol(KSim *S, double v);
+double ksim_mission(const KSim *S, const char *name, int i, double none);   /* a number from the stage's mission data (play.json mis): name, or name and index */
 #ifdef __cplusplus
 }
 #endif
