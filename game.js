@@ -205,9 +205,9 @@ let lastKb = 0;   // the last keyboard or touch input, so the gamepad only takes
 function readInput() {
   const gp = window.KPad && KPad.state;
   if (gp && gp.connected && gp.used > lastKb) {
-    // both sticks pushed the same way sideways slide the ball, as in the console games (A202). Otherwise only the forward and back part of each stick counts, which keeps the tank feel
-    const lz = -gp.ly, rz = -gp.ry, side = gp.lx * gp.rx > 0 && Math.abs(gp.lx) >= 0.5 && Math.abs(gp.rx) >= 0.5 && Math.abs(gp.lx) >= Math.abs(lz) && Math.abs(gp.rx) >= Math.abs(rz), m = Math.max(Math.abs(gp.lx), Math.abs(gp.rx)) * Math.sign(gp.lx);
-    return { L: side ? m : lz, R: side ? m : rz, sticks: side ? [[gp.lx, lz], [gp.rx, rz]] : null, dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };
+    // both sticks pushed the same way sideways slide the ball, diagonals included, as in the console games (A202, tester 2026-12-22). Otherwise only the forward and back part of each stick counts, which keeps the tank feel
+    const lz = -gp.ly, rz = -gp.ry, side = gp.lx * gp.rx > 0 && Math.abs(gp.lx) >= 0.5 && Math.abs(gp.rx) >= 0.5 && lz * rz > -0.25, m = Math.max(Math.abs(gp.lx), Math.abs(gp.rx)) * Math.sign(gp.lx);
+    return { L: side && Math.abs(gp.lx) >= Math.abs(lz) ? m : lz, R: side && Math.abs(gp.rx) >= Math.abs(rz) ? m : rz, sticks: side ? [[gp.lx, lz], [gp.rx, rz]] : null, dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };
   }   // console layout: the sticks are the two sides of the ball (pad.js)
   const dash = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space || touchDash), flip = !!(keys.KeyQ || keys.KeyE || touchFlip);
   const p = pads.S;
@@ -248,15 +248,15 @@ const padR = () => Math.max(40, 32 * window.innerWidth / 480);   // the engine's
 window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { $('bDash').style.display = 'block'; lastKb = performance.now(); document.body.classList.remove('noscreen'); } }, true);   // a touch screen on a PC (ROG Ally, tablets with a mouse): the media query says fine pointer, so show the dash button on the first touch (tester 2026-12-02)
 canvas.addEventListener('pointerdown', e => {
   if (e.clientX > window.innerWidth * 0.62 || pads.S) return;
-  pads.S = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); G.touched = true;
+  pads.S = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); G.touched = true; lastKb = performance.now();   // a mouse drag takes over from a connected gamepad too
 });
 canvas.addEventListener('pointermove', e => { const p = pads.S; if (p && p.id === e.pointerId) { p.x = e.clientX; p.y = e.clientY; } });
 const endPad = e => { if (pads.S && pads.S.id === e.pointerId) pads.S = null; };
 canvas.addEventListener('pointerup', endPad); canvas.addEventListener('pointercancel', endPad);
 $('bRestart').onclick = restartUI; $('bAgain').onclick = restartUI;
-$('bTurn').addEventListener('pointerdown', e => { touchFlip = true; e.stopPropagation(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bTurn').addEventListener(ev, () => { touchFlip = false; });
+$('bTurn').addEventListener('pointerdown', e => { touchFlip = true; lastKb = performance.now(); e.stopPropagation(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bTurn').addEventListener(ev, () => { touchFlip = false; });
 if (OFF('btn')) { $('bDash').style.opacity = '0.02'; $('bDash').style.transition = 'none'; }
-$('bDash').addEventListener('pointerdown', e => { touchDash = true; e.stopPropagation(); }); $('bDash').addEventListener('pointerup', () => { touchDash = false; }); $('bDash').addEventListener('pointercancel', () => { touchDash = false; });
+$('bDash').addEventListener('pointerdown', e => { touchDash = true; lastKb = performance.now(); e.stopPropagation(); }); $('bDash').addEventListener('pointerup', () => { touchDash = false; }); $('bDash').addEventListener('pointercancel', () => { touchDash = false; });
 
 // ---- drawing ----
 function bindGroup(g) { gl.bindBuffer(gl.ARRAY_BUFFER, g.vbo); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ibo); }
@@ -506,7 +506,7 @@ function drawHud() {
 }
 function drawHud0(dpr) {
   const cw = hudc.clientWidth, ch = hudc.clientHeight, US = uiScale(cw, ch), W = cw / US, H = ch / US;
-  if (hudc.width !== Math.floor(cw * dpr)) { hudc.width = Math.floor(cw * dpr); hudc.height = Math.floor(ch * dpr); }
+  if (hudc.width !== Math.floor(cw * dpr) || hudc.height !== Math.floor(ch * dpr)) { hudc.width = Math.floor(cw * dpr); hudc.height = Math.floor(ch * dpr); }
   hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, cw, ch); hx.setTransform(dpr * US, 0, 0, dpr * US, 0, 0);
   if (!G.ready || !S) return;
   echoDraw(W, H);
