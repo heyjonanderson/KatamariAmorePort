@@ -98,13 +98,13 @@ function layoutGallery(g) {
     return { g, m, mat: M.mul(M.trs([gx, -m.lo[1] * s, gz], 1), M.mul(M.trs([0,0,0], s), M.trs([-cx, 0, -cz], 1))) };
   });
 }
-function layoutPlaced(og, sj, letter) {
+function layoutPlaced(og, sj, letter, info) {
   const byName = {}; for (const mo of sj.mono) byName[mo.name] = mo.model;
   const mods = {}; for (const m of og.man.models) mods[m.name] = m;
   const out = []; let skipped = 0;
   for (const [tn, recs] of Object.entries(sj.mloc)) {
     if (tn[3] !== letter) continue;
-    for (const [nm, x, y, z, rx, ry, rz] of recs) { const m = mods[byName[nm]]; if (!m) { skipped++; continue; } out.push({ g: og, m, mat: placeMat(x, y, z, rx, ry, rz) }); }
+    for (const [nm, x, y, z, rx, ry, rz] of recs) { const i = info[nm], m = mods[byName[nm]] || (i && (mods[i.model] || (i.anim && i.anim.frames && mods[i.anim.frames[0]])));   /* things that move have an animation instead of a model: its first picture (Nonny 2026-12-23) */ if (!m) { skipped++; continue; } out.push({ g: og, m, mat: placeMat(x, y, z, rx, ry, rz) }); }
   }
   S.skipped = skipped; return out;
 }
@@ -145,7 +145,7 @@ async function setScene(stage, mode) {
     if (mode === 'obj') { const og = await loadGroup(stage, 'obj'); items = layoutGallery(og); frame(items); }
     else {
       const mg = await loadGroup(stage, 'map'); items = layoutMap(mg); frame(items);
-      if (mode === 'stage') { const og = await loadGroup(stage, 'obj'); items = items.concat(layoutPlaced(og, sj, S.set)); }
+      if (mode === 'stage') { const og = await loadGroup(stage, 'obj'); const pj = await (await fetch(`data/${stage}/play.json?v=13`)).json(); items = items.concat(layoutPlaced(og, sj, S.set, pj.info)); }
     }
     S.stats = { models: items.length, placed: items.length - (mode === 'stage' ? S.group_n || 0 : 0) };
     S.ready = true;

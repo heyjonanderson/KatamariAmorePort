@@ -185,8 +185,8 @@ static int engineHit(const KObj *o, const double *v, double R) {
     a = (o->lo[k] - p0[k]) / d; b = (o->hi[k] - p0[k]) / d; if (a > b) { double x = a; a = b; b = x; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) return 0; }
   return 1;
 }
-static int supportAt(const KSim *S, double x, double z, double yMap, double yObj, double *out) {
-  double g = 0, Rt[9], l[3], wy[3], up[3] = { 0, 1, 0 }; int have = groundAt(S->G, x, z, yMap, &g), i;
+static int supportAt(const KSim *S, double x, double z, double yMap, double yObj, int noMap, double *out) {
+  double g = 0, Rt[9], l[3], wy[3], up[3] = { 0, 1, 0 }; int have = !noMap && groundAt(S->G, x, z, yMap, &g), i;
   for (i = 0; i < S->nobjs; i++) { const KObj *o = &S->objs[i]; double t, px, pz; if (!stuckAt(S, o) || o->top > yObj || (have && o->top <= g)) continue;
     if (fabs(x - o->pos[0]) > o->maxlen || fabs(z - o->pos[2]) > o->maxlen) continue;
     mtr(o->rot, Rt); SET3(l, x - o->pos[0], 0, z - o->pos[2]); mvec(Rt, l, l); mvec(Rt, up, wy); if (fabs(wy[1]) < 0.7) continue;
@@ -248,7 +248,8 @@ static KObj *offBall(KSim *S, int i) { KObj *o = S->attached[i]; int k; dropFrom
 void ksim_unstick(KSim *S, KObj *o) { int i = indexIn(S->attached, S->nattached, o); if (i >= 0) offBall(S, i); }
 KObj *ksim_take_off(KSim *S, int i) { KObj *o = offBall(S, i); grow(S, -dmin(o->addVol, S->volume * 0.5)); S->picked--; o->hasPpos = 0; o->hasPath = 0; return o; }
 void ksim_crumble_one(KSim *S, int i, double power) {
-  KObj *o = offBall(S, i); double wp[3], h, spd, a75 = 75 * PI / 180, ca = jcos(a75), sa = jsin(a75); KTab tp; mvec(S->R, o->lpos, wp); mmul(S->R, o->lrot, o->rot); SET3(o->pos, S->pos[0] + wp[0], S->pos[1] + wp[1], S->pos[2] + wp[2]); o->hasPpos = 0;
+  KObj *o = offBall(S, i); double wp[3], h, spd, a75 = 75 * PI / 180, ca = jcos(a75), sa = jsin(a75); KTab tp; mvec(S->R, o->lpos, wp); mmul(S->R, o->lrot, o->rot); SET3(o->pos, S->pos[0] + wp[0], S->pos[1] + wp[1], S->pos[2] + wp[2]); o->hasPpos = 0; o->bnc = 0;
+  { Seg w; int q; if (segHit(S, S->pos, o->pos, &w)) for (q = 0; q < 3; q++) o->pos[q] = S->pos[q] + wp[q] * w.r * 0.9; }
   grow(S, -dmin(o->addVol, S->volume * 0.5)); S->picked--; h = jhypot2(wp[0], wp[2]); if (h == 0) h = 1; ksim_table(S, &tp); spd = tp.speed * tp.r[0] * (0.6 + 0.4 * power) * 1.63;
   SET3(o->vel, wp[0] / h * spd * ca, spd * sa, wp[2] / h * spd * ca); if (o->vel[0] > o->vel[2]) SET3(o->spinAx, 0, 0, 1); else SET3(o->spinAx, 1, 0, 0); o->spinW = 0.2; o->state = KO_FLY; o->flyT = 0; o->hitOff = S->frame + 10; o->crumbleVol = 0; o->hasPath = 0;
 }
@@ -291,14 +292,18 @@ static void landingBounce(KSim *S, double vmax, const double *nrm) {
   if (spd * refp > 0 && !(S->forceReflect && !S->hasWallN) && !(S->fastHit && S->ib.st)) crumbleHit(S, spd * refp, V, vmax);
   event(S, KE_BOUNCE)->v = S->reflVy;
 }
-static void flyMonos(KSim *S) {
-  int i, q; double M[9]; for (i = 0; i < S->nobjs; i++) { KObj *o = &S->objs[i]; double bottom, sup = 0, y; int has; if (o->state != KO_FLY) continue;
+static double lowOf(const KObj *o) { double m = 0; int k; for (k = 0; k < 3; k++) m += dmin(o->rot[3 + k] * o->lo[k], o->rot[3 + k] * o->hi[k]); return dmax(0, -m); }
+static void landMono(KObj *o) { o->state = KO_MAP; CP9(o->rot, o->rotHome); o->top = o->pos[1] + o->hi[1]; o->hasPpos = 0; if (o->stopLand) o->stopped = 1; }
+static void flyMonos(KSim *S) {   /* thrown objects bounce off floors and walls, like the original (A256) */
+  int i, q; double M[9]; for (i = 0; i < S->nobjs; i++) { KObj *o = &S->objs[i]; double off, len, d[3], e[3], n[3], y = 0, k; int kind = -1; Seg h; if (o->state != KO_FLY) continue;
     CP3(o->ppos, o->pos); o->hasPpos = 1; o->vel[1] -= interpRows(S->grav, S->ngrav, S->diam); o->flyT++; for (q = 0; q < 3; q++) o->pos[q] += o->vel[q]; axisAngle(o->spinAx[0], o->spinAx[1], o->spinAx[2], o->spinW, M); mmul(M, o->rot, o->rot);
-    bottom = o->pos[1] + o->lo[1]; y = bottom + fabs(o->vel[1]) + 1; has = o->vel[1] <= 0 && supportAt(S, o->pos[0], o->pos[2], y, y, &sup);
-    if (has && bottom <= sup) { o->pos[1] = sup - o->lo[1];
-      if (o->stopLand && ++o->bnc < 8) { o->vel[1] = -o->vel[1] * 0.55; o->vel[0] *= 0.95; o->vel[2] *= 0.95; o->flyT = 0; }
-      else { o->state = KO_MAP; CP9(o->rot, o->rotHome); o->top = o->pos[1] + o->hi[1]; o->hasPpos = 0; if (o->stopLand) o->stopped = 1; } }
-    else if (o->flyT > 240 || o->pos[1] < -5000) o->state = KO_GONE; }
+    off = lowOf(o); len = H3(o->vel); if (len == 0) len = 1; for (q = 0; q < 3; q++) { d[q] = o->vel[q] / len; e[q] = o->pos[q] + d[q] * off; }
+    if (segHit(S, o->ppos, e, &h)) { CP3(n, h.n); kind = n[1] > 0.9998 ? 0 : n[1] > 0.6 ? 1 : 2; y = o->ppos[1] + (o->pos[1] + d[1] * off - o->ppos[1]) * h.r; }
+    else if (o->vel[1] <= 0) { double b = o->pos[1] - off, m = b + fabs(o->vel[1]) + 1, sup = 0; if (supportAt(S, o->pos[0], o->pos[2], m, m, 1, &sup) && b <= sup) { SET3(n, 0, 1, 0); kind = 0; y = sup; } }
+    if (kind >= 0) { k = 2 * (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]); CP3(o->pos, o->ppos); if (kind == 0) o->pos[1] = y + off; for (q = 0; q < 3; q++) o->vel[q] = (d[q] - k * n[q]) * len * 0.46;
+      if (kind < 2) { o->bnc++; o->spinW /= 2; if (o->bnc >= 8) { if (kind == 0) o->pos[1] = y - o->lo[1]; landMono(o); } } }
+    else if (o->pos[1] < -5000) o->state = KO_GONE;
+    if (o->state == KO_FLY && o->flyT > 600) landMono(o); }
 }
 static void cullStuck(KSim *S, double R) {
   double lo, thr; int n, i; if (S->noCull || !S->nattached) return; n = S->nattached + S->buried; lo = R * 0.38; thr = lo; if (n > 90) thr += (R - lo) * dmin(1, (double)(n - 90) / 70) * 0.8;

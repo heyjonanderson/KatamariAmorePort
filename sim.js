@@ -640,7 +640,7 @@
   // MONO_PARAM (gsMonoParam, 13 floats filled by the init at FUN_00018xxx, global 0x98a14): field 0 CrumbleSpdRatio 1.63 (throw speed; not the 0.98 of KPARAM), field 7 KataCrashSpdRatio 2.9 (A100)
   const MP = { crumbleSpd: 1.63, crashSpd: 2.9, crashCap: 1.3 };
   const REFL = 0.55;   // f32Reflection: StageInfo's min and max size ratio are both 0.55 (FUN_00023f18 sets 100, 200, 0.55, 0.55; read by FUN_0001cf74, A103)
-  const CR = { angle: KP.crumbleAngle, spd: KP.crumbleSpeedRatio, vol: KP.crumbleRatio, depth: KP.crumbleDepth, cosA: Math.cos(75 * Math.PI / 180), sinA: Math.sin(75 * Math.PI / 180), cool: 15, hitOff: 10, conv: KP.convergeRatio, convMin: 0.5, flyMax: 240 };   // angle, spd, vol, depth, conv are exact (A71); the rest is staging
+  const CR = { angle: KP.crumbleAngle, spd: KP.crumbleSpeedRatio, vol: KP.crumbleRatio, depth: KP.crumbleDepth, cosA: Math.cos(75 * Math.PI / 180), sinA: Math.sin(75 * Math.PI / 180), cool: 15, hitOff: 10, conv: KP.convergeRatio, convMin: 0.5 };   // angle, spd, vol, depth, conv are exact (A71); the rest is staging
   // speed power x angle power of one hit: ground type of sGetSpeedRatio ((v/vmax - 0.25) / 0.25) times (acos(move . wall) - 90 deg) / 90 deg
   function impactPower(vx, vz, nx, nz, vIn, vmax) {
     if (vIn < 1e-6) return 0; const inner = (vx * nx + vz * nz) / vIn; if (inner >= 0) return 0;
@@ -744,27 +744,33 @@
     const o = S.attached[i]; S.attached.splice(i, 1);
     const k = S.ibiList.indexOf(o); if (k >= 0) S.ibiList.splice(k, 1);
     const wp = mvec(S.R, o.lpos), wr = mmul(S.R, o.lrot);
-    o.pos = [S.pos[0] + wp[0], S.pos[1] + wp[1], S.pos[2] + wp[2]]; o.rot = wr; o.ppos = null;
+    o.pos = [S.pos[0] + wp[0], S.pos[1] + wp[1], S.pos[2] + wp[2]]; o.rot = wr; o.ppos = null; o.bnc = 0;
+    { const w = segHit(S, S.pos, o.pos); if (w) for (let q = 0; q < 3; q++) o.pos[q] = S.pos[q] + wp[q] * w.r * 0.9; }   // mine (A256): an object that sticks through a wall while the ball leans on it starts on the ball's side, so it cannot end up behind the wall
     grow(S, -Math.min(o.addVol, S.volume * 0.5)); S.picked--;
     const h = Math.hypot(wp[0], wp[2]) || 1, tp = tableParams(S), spd = tp.speed * tp.rF * (0.6 + 0.4 * power) * MP.crumbleSpd;   // sGetCrumbleVector: _R_BASE 0.6 + _R_RANGE 0.4 * power, times the max forward speed and MONO_PARAM CrumbleSpdRatio 1.63 (A100, was the KPARAM 0.98)
     o.vel = [wp[0] / h * spd * CR.cosA, spd * CR.sinA, wp[2] / h * spd * CR.cosA];   // launch angle _A_BASE 75 degrees (sign of the source's rotX pair is my reading, A80)
     o.spin = { ax: o.vel[0] > o.vel[2] ? [0, 0, 1] : [1, 0, 0], w: 0.2 };   // gNk_StartMonoForceMove: spin 0.2 rad per frame about Z when vx > vz, else X
     o.state = 'fly'; o.flyT = 0; o.hitOff = S.frame + CR.hitOff; o.crumbleVol = 0; o.path = null;
   }
-  const MONO_BOUND_Y = 0.55, MONO_BOUND_XZ = 0.95;   // GUESS (A166): the engine's BoundRegist and GroundRegist are macros I could not find, so the ball's landing values (A108) stand in
-  function flyMonos(S) {                                     // thrown objects: ballistic until they reach the floor, then they lie there and can be caught again
+  // Thrown objects (gNk_MonoDestructionMove 0x13f24, MonoMoveBoundGrnd 0x16430, A256): each frame gravity, then a line from the last place to the new one, longer by the distance to the lowest corner of the box as it is
+  // turned now. Whatever it hits, floor or wall, throws the object back like a mirror from where it was, and 46 percent of the speed is left (0x131e4, both values). Floors and slopes count, walls do not; after 8 it stays
+  const MONO_BOUND = 0.46, MONO_BOUNDS = 8, MONO_FLY_MAX = 600;
+  function lowOf(o) { let m = 0; for (let k = 0; k < 3; k++) m += Math.min(o.rot[3 + k] * o.lo[k], o.rot[3 + k] * o.hi[k]); return Math.max(0, -m); }
+  function flyMonos(S) {
     for (const o of S.objs) {
       if (o.state !== 'fly') continue;
       o.ppos = o.pos.slice(); o.vel[1] -= gravity(S); o.flyT++;
       for (let q = 0; q < 3; q++) o.pos[q] += o.vel[q];
       o.rot = mmul(axisAngle(o.spin.ax, o.spin.w), o.rot);
-      const bottom = o.pos[1] + o.lo[1], sup = o.vel[1] <= 0 ? supportAt(S, o.pos[0], o.pos[2], bottom + Math.abs(o.vel[1]) + 1, bottom + Math.abs(o.vel[1]) + 1) : null;
-      if (sup !== null && bottom <= sup) {
-        o.pos[1] = sup - o.lo[1];
-        if (o.stopLand && (o.bnc = (o.bnc || 0) + 1) < 8) { o.vel[1] = -o.vel[1] * MONO_BOUND_Y; o.vel[0] *= MONO_BOUND_XZ; o.vel[2] *= MONO_BOUND_XZ; o.flyT = 0; }   // Pac-Man and Galaga: bounce, then stop after 8 ground bounces (MonoSub.cppi, A166)
-        else land(o);
-      }
-      else if (o.flyT > CR.flyMax || o.pos[1] < -5000) { o.state = 'gone'; }   // fell off the map
+      const off = lowOf(o), v = o.vel, len = Math.hypot(v[0], v[1], v[2]) || 1, d = [v[0] / len, v[1] / len, v[2] / len], h = segHit(S, o.ppos, [o.pos[0] + d[0] * off, o.pos[1] + d[1] * off, o.pos[2] + d[2] * off]);
+      let n = null, y = 0, kind = 2; if (h) { n = h.n; kind = n[1] > 0.9998 ? 0 : n[1] > 0.6 ? 1 : 2; y = o.ppos[1] + (o.pos[1] + d[1] * off - o.ppos[1]) * h.r; }
+      else if (v[1] <= 0) { const b = o.pos[1] - off, m = b + Math.abs(v[1]) + 1, sup = supportAt(S, o.pos[0], o.pos[2], m, m, true); if (sup !== null && b <= sup) { n = [0, 1, 0]; kind = 0; y = sup; } }   // the tops of solid objects: mine, the original's line sees only the map
+      if (n) {
+        const k = 2 * (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]); o.pos = o.ppos.slice(); if (kind === 0) o.pos[1] = y + off;
+        for (let q = 0; q < 3; q++) v[q] = (d[q] - k * n[q]) * len * MONO_BOUND;
+        if (kind < 2) { o.bnc = (o.bnc || 0) + 1; o.spin.w /= 2; if (o.bnc >= MONO_BOUNDS) { if (kind === 0) o.pos[1] = y - o.lo[1]; land(o); } }
+      } else if (o.pos[1] < -5000) o.state = 'gone';   // fell off the map
+      if (o.state === 'fly' && o.flyT > MONO_FLY_MAX) land(o);
     }
   }
   function land(o) { o.state = 'map'; o.rot = o.rotHome; o.top = o.pos[1] + o.hi[1]; o.ppos = null; o.vel = null; if (o.stopLand) o.stopped = true; }   // stopLand: Pac-Man and Galaga set u8Stop on a thrown mono once it has stopped bouncing (MonoSub.cppi)
