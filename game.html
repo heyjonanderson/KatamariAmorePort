@@ -18,6 +18,7 @@
   body.noscreen #help { display: none; }
   body.noscreen:not(.keeptouch) #bDash, body.noscreen:not(.keeptouch) #bTurn { display: none !important; }
   @media (pointer: coarse) { #bDash { display: block; } #help { display: none; } }
+  @media (max-width: 760px), (max-height: 420px) { #help { display: none; } }
   #msg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; background: #0007; font-size: 28px; }
   #msg button { zoom: var(--us, 1); }
   #msg button { background: #ffd24a; color: #222; border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-size: 16px; }

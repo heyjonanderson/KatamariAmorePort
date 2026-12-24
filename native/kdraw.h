@@ -20,6 +20,7 @@ void kdraw_mask_put(KDraw *D, unsigned tex, int x, int y, int w, int h, const un
 void kdraw_forget(KDraw *D, unsigned tex);
 unsigned kdraw_grab(KDraw *D, int x, int y, int w, int h);                      /* what has been drawn there, as a picture (upside down) */
 int  kdraw_album(KDraw *D, KFiles *f, const char *stage);                      /* loads a stage's objects for the Collection; NULL lets them go */
+void kdraw_look(KDraw *D, int light, int filter);                              /* the player's choice, 0 0 is the original's */
 int  kdraw_model(KDraw *D, int album, const char *name, int x, int y, int w, int h, double yaw);   /* one object in a frame of pixels, from the Collection's stage (album 1) or the run's (0), or only its black shape (2 more). Then kdraw_view and kdraw_2d again */
 int  kdraw_project(const KDraw *D, const double world[3], double out[3]);        /* where a point of the last frame is on the screen, 0 to 1, and its distance; 0 when it is behind */
 void kdraw_add(KDraw *D, int on);                                              /* light added to the picture instead of drawn over it */

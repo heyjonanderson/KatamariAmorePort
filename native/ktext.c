@@ -33,7 +33,7 @@ static const Glyph *glyph(KText *T, int c, int px) {   /* NULL: the texture was 
   while (T->g[h].key && T->g[h].key != key) h = (h + 1) % SLOTS; q = &T->g[h]; if (q->key) return q; i = fontOf(T, c, &g); sc = stbtt_ScaleForMappingEmToPixels(&T->f[i], (float)px); stbtt_GetGlyphBitmapBox(&T->f[i], g, sc, sc, &x0, &y0, &x1, &y1); w = x1 - x0; hh = y1 - y0;
   if (T->ax + w + 1 > ATLAS) { T->ax = 0; T->ay += T->ah + 1; T->ah = 0; } if (T->ay + hh + 1 > ATLAS || T->count > SLOTS * 3 / 4) { memset(T->g, 0, sizeof T->g); T->ax = T->ay = T->ah = T->count = 0; return NULL; }
   q->key = key; q->x = (short)T->ax; q->y = (short)T->ay; q->w = (short)w; q->h = (short)hh; q->ox = (short)x0; q->oy = (short)y0; T->count++;
-  if (w > 0 && hh > 0 && (b = calloc((size_t)(w + 1), (size_t)(hh + 1)))) { stbtt_MakeGlyphBitmap(&T->f[i], b, w, hh, w + 1, sc, sc, g); kdraw_mask_put(T->D, T->tex, T->ax, T->ay, w + 1 < ATLAS - T->ax ? w + 1 : w, hh + 1 < ATLAS - T->ay ? hh + 1 : hh, b); free(b); } T->ax += w + 1; if (hh > T->ah) T->ah = hh; return q;
+  if (w > 0 && hh > 0 && (b = calloc((size_t)(w + 1), (size_t)(hh + 1)))) { stbtt_MakeGlyphBitmap(&T->f[i], b, w, hh, w + 1, sc, sc, g); kdraw_mask_put(T->D, T->tex, T->ax, T->ay, w + 1, hh + 1, b); free(b); } T->ax += w + 1; if (hh > T->ah) T->ah = hh; return q;
 }
 static int wide(int c) { return (c >= 0x2e80 && c < 0xa000) || (c >= 0xac00 && c < 0xd7a4) || (c >= 0xff00 && c < 0xffe0); }
 static int noStart(int c) { return c == 0x3001 || c == 0x3002 || c == 0x300d || c == 0x300f || c == 0x30fc || c == 0x2026 || c == 0xff01 || c == 0xff1f || c == 0xff09 || c == 0x3063 || c == 0x30c3 || (c >= 0x3083 && c <= 0x3087) || (c >= 0x30e3 && c <= 0x30e7); }   /* these do not begin a line */
