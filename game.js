@@ -153,9 +153,10 @@ function makeBall() {
 // the real core mesh from GAMEDATA (GiCorM01..21 with GiCorT01..21, one per stage): a faceted ball with a pattern per stage. Scaled so its mean radius is 1 (A69)
 function makeBallCore(cg, no) {
   const m = cg.mods['GiCorM' + String(no).padStart(2, '0')] || cg.mods.GiCorM01, sub = m.subs[0], nv = m.nv;
+  // half a turn about the side axis: Kuma starts upside down with his face to the player, as in the original's videos (Tom 2026-12-23, A259)
   const data = new Float32Array(cg.blob.slice(m.voff, m.voff + nv * 32)), base = new Float32Array(nv * 3), dir = new Float32Array(nv * 3);
   let rs = 0; for (let i = 0; i < nv; i++) rs += Math.hypot(data[i * 8], data[i * 8 + 1], data[i * 8 + 2]); const rm = rs / nv;
-  for (let i = 0; i < nv; i++) { const o = i * 8, x = data[o] / rm, y = data[o + 1] / rm, z = data[o + 2] / rm, l = Math.hypot(x, y, z) || 1; data[o] = base[i * 3] = x; data[o + 1] = base[i * 3 + 1] = y; data[o + 2] = base[i * 3 + 2] = z; dir[i * 3] = x / l; dir[i * 3 + 1] = y / l; dir[i * 3 + 2] = z / l; }
+  for (let i = 0; i < nv; i++) { const o = i * 8, x = data[o] / rm, y = -data[o + 1] / rm, z = data[o + 2] / rm, l = Math.hypot(x, y, z) || 1; data[o + 4] = -data[o + 4]; data[o + 5] = -data[o + 5]; data[o] = base[i * 3] = x; data[o + 1] = base[i * 3 + 1] = y; data[o + 2] = base[i * 3 + 2] = z; dir[i * 3] = x / l; dir[i * 3 + 1] = y / l; dir[i * 3 + 2] = z / l; }
   const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(cg.blob.slice(sub.off, sub.off + sub.n * 2)), gl.STATIC_DRAW);
   return { vbo, ibo, n: sub.n, tex: cg.texs[sub.tex], data, base, dir, mult: new Float32Array(nv).fill(1), dirty: true };
@@ -220,10 +221,9 @@ let lastKb = 0;   // the last keyboard or touch input, so the gamepad only takes
 function readInput() {
   const gp = window.KPad && KPad.state;
   if (gp && gp.connected && gp.used > lastKb) {
-    // both sticks pushed the same way sideways slide the ball, diagonals included, as in the console games (A202, tester 2026-12-22). Otherwise only the forward and back part of each stick counts, which keeps the tank feel
-    const full = (y, x) => Math.abs(y) > Math.abs(x) ? Math.sign(y) * Math.min(1, Math.hypot(x, y) / 0.85) : y;   // real sticks rarely point exactly up or reach 1 (tester on a ROG Ally, 2026-12-19)
-    const lz = full(-gp.ly, gp.lx), rz = full(-gp.ry, gp.rx), side = gp.lx * gp.rx > 0 && Math.abs(gp.lx) >= 0.5 && Math.abs(gp.rx) >= 0.5 && lz * rz > -0.25, m = Math.max(Math.abs(gp.lx), Math.abs(gp.rx)) * Math.sign(gp.lx);
-    return { L: side && Math.abs(gp.lx) >= Math.abs(lz) ? m : lz, R: side && Math.abs(gp.rx) >= Math.abs(rz) ? m : rz, sticks: side ? [[gp.lx, lz], [gp.rx, rz]] : null, P: !side && lz * rz > 0 ? Math.max(Math.abs(lz), Math.abs(rz)) : undefined, dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };
+    // both sticks go to the engine as full vectors, so the ball rolls at any angle (sim readCtrl, OujiCtrl4.cppi). Before, only straight up or down and sideways got through (Nonny 2026-12-23, A259)
+    const l = gp.l, r = gp.r, len = v => Math.hypot(v[0], v[1]) * (v[1] < 0 ? -1 : 1);
+    return { L: len(l), R: len(r), sticks: [l, r], dash: gp.dash || !!(keys.ShiftLeft || keys.ShiftRight || keys.Space), flip: gp.flip || !!(keys.KeyQ || keys.KeyE) };
   }   // console layout: the sticks are the two sides of the ball (pad.js)
   const dash = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space || touchDash), flip = !!(keys.KeyQ || keys.KeyE || touchFlip);
   const p = pads.S;
@@ -571,8 +571,8 @@ function drawHud0(dpr) {
   // back * (1 + 0.05 sin a), front * (1 - 0.05 sin a), where a steps by 45 degrees every 3 frames (24 frame cycle). Which of the two takes the plus sign is my guess (the back one is drawn first); gs is my full size
   const prog = MODE === 'exact' ? 0 : Math.min(1.5, (S.diam - S.startDiam) / Math.max(S.goal - S.startDiam, 1e-6)), gsc = 0.3 + 0.7 * prog, pul = 0.05 * Math.sin(Math.PI / 4 * (Math.floor(S.frame / 3) + 1));
   hx.save(); hx.globalAlpha = 0.78;   // testers 2026-12-18: the gauge is a little see-through and sits behind the other HUD text (the Kuma counters and the Pac-Man map were drawn under it)
-  if (UI.SIZEB) { const w = gs * gsc * (1 + pul); hx.drawImage(UI.SIZEB, 0, 0, w, w); }
-  if (UI.SIZEF) { const w = gs * gsc * (1 - pul); hx.drawImage(UI.SIZEF, 0, 0, w, w); }
+  if (UI.SIZEB && MODE !== 'exact') { const w = gs * gsc * (1 + pul); hx.drawImage(UI.SIZEB, 0, 0, w, w); }
+  if (UI.SIZEF && MODE !== 'exact') { const w = gs * gsc * (1 - pul); hx.drawImage(UI.SIZEF, 0, 0, w, w); }
   hx.restore(); tekHud(W, H, gs); pacMap(W, H, gs);
   // size number
   const nh = gs * 0.26; if (MODE !== 'exact') { hx.save(); hx.shadowColor = '#000a'; hx.shadowBlur = 4; drawNum(MODE === 'extra' && EXG === 1 && OPT.pachud ? String(pacRemain()) : fmtDiamHud(S.diam), 10, gs * 0.64, nh, 'NUMW'); hx.restore(); }   // Exact Size: the size is the puzzle, so it is not shown (tester)
@@ -619,7 +619,8 @@ function drawHud0(dpr) {
 }
 G.setToast = t => { toast = t; };   // test hook
 // The in-game banner (FUN_00034418): 30 frames fade in (1/30 per frame), then the dialog engine types the text at one character per frame (FUN_0003fa9c state 5) and, with the end marker set, finishes on the next frame (state 6 to 7), then 30 frames fade out. No fixed hold: 60 + characters + 2 frames (A172).
-const bannerToast = text => { const n = 60 + text.replace(/\n/g, '').length + 2; return { t: n, t0: n, face: true, text }; };
+const TOASTX = 57;   // frames before the text starts
+const bannerToast = text => { const n = TOASTX + Math.ceil(text.length * 2) + 72; return { t: n, t0: n, face: true, text }; };
 let warp = null, toast = null, resShown = false, dlgRes = null, failSnd = false, failN = 0;
 
 // Easy: after the score the King adds that it was too easy (Nonny's idea, owner ok 2026-12-22, A235). The wording is mine, in the voice of the game's own strings: We and Us in English, nous and vous in French, wir and du in German, nos and tu in Spanish, the singular the Italian King uses, and the katakana of the Japanese one. Two versions for each, never the same one twice in a row
@@ -645,11 +646,11 @@ function showResult() {
   const endN = S.won && !said ? KT.pages([names[0], names[1]], v).length : 0, pages = KT.pages(names, v);
   const fPage = [].concat(...names.map(n => Array.isArray(n) ? n : KT.group(n))).map(t => /(^|\n)F[1-9]/.test(t)); let res01 = false;   // the F1 line marker sets the dialog's value at +0x18; the result scene plays res_01 once, the first time that value is non-zero (FUN_000419c8, A172)
   $('res').style.display = 'block'; $('rRetry').style.display = $('rMenu').style.display = 'none';
-  { const sc = $('rScore'), ln = []; if (MODE === 'extra') ln.push(String(EX.score)); else { ln.push(KT.fmtTime(elapsed), fmtDiam(S.diam)); if (MODE === 'exact') ln.push('(' + fmtDiam(S.goal) + ')'); ln.push(String(S.picked)); }   // the final score on the result screen, as the testers asked (2026-12-01): size, time, and the object total below it. The layout is mine
+  { const sc = $('rScore'), ln = []; if (MODE === 'extra') ln.push(String(EX.score)); else { if (MODE === 'story') ln.push(KT.fmtTime(elapsed)); ln.push(fmtDiam(S.diam)); if (MODE === 'exact') ln.push('(' + fmtDiam(S.goal) + ')'); ln.push(String(S.picked)); }   // the final score on the result screen, as the testers asked (2026-12-01): size, time, and the object total below it. The layout is mine
     sc.textContent = ''; for (const t of ln) { const d = document.createElement('div'); d.textContent = t; sc.appendChild(d); } sc.style.display = 'none'; }
   resLook(!S.won ? 'old' : MODE === 'extra' ? 'extra' : 'win');
   const done = () => { $('rRetry').textContent = tr('Retry'); $('rRetry').style.display = $('rMenu').style.display = 'block'; };
-  if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (fPage[i] || !fPage.includes(true) || i === pages.length - 1) $('rScore').style.display = 'block'; if (S.won && i === endN) { if (!said) KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, 2600); } });   // success: res_00 once the end dialog is over (A94)
+  if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (fPage[i] || !fPage.includes(true) || i === pages.length - 1) $('rScore').style.display = 'block'; if (S.won && i === endN) { if (!said) KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, said ? 0 : 2600); } });   // success: res_00 once the end dialog is over (A94)
   $('res').onclick = e => { if (dlgRes && !$('rDlg').contains(e.target) && !e.target.closest('button') && $('rRetry').style.display !== 'block') dlgRes.next(); };   // a tap anywhere goes on (A247)
   failSnd = !S.won; if (failSnd) { KSnd.se('KD_SE_over_01'); (function again() { if (!failSnd) return; setTimeout(() => { if (!failSnd) return; KSnd.se('KD_SE_over_00' + (failN++ % 2 ? '_2' : '')); again(); }, (KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS)) / KSim.FPS * 1000); })(); }   // failure: over_01, then over_00 / over_00_2 alternating every 1 to 5 s (FUN_0003342c, A94)
 }
@@ -665,6 +666,13 @@ function resLook(k) {
 
 // ---- the King inside the stage (A218), from the original's John's Room Story and Kuma videos: his head on a purple flower comes up over the stage, a pale blue box types the text, and in Story the target turns on a card.
 // After a win he says goodbye, the Royal Rainbow comes out of his mouth, takes the ball, and the screen fades to the result picture. Sizes are in the 480 x 320 picture, times in seconds, both read from the videos at 5 and 6 frames a second
+// The King's flower: seven soft petals that swell in turn, and the whole thing turns 4 degrees a frame, one round in 3 seconds (measured frame by frame in the John's Room story video, A259)
+function kingBlob(x, cx, cy, t, flow) {
+  if (flow <= 0) return; x.save(); x.globalAlpha = 0.92 * flow; x.translate(cx, cy); x.rotate(t * 2.13); x.beginPath(); const r0 = 50 * (0.45 + 0.55 * flow);
+  for (let i = 0; i <= 84; i++) { const a = i / 84 * Math.PI * 2, r = r0 * (1 + 0.1 * Math.cos(7 * a - t * 2.2) + 0.035 * Math.sin(3 * a - t * 2.6)); x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } x.clip();
+  if (UI.KFLOW) x.drawImage(UI.KFLOW, -58, -58, 116, 116); else { x.fillStyle = '#3b1450'; x.fillRect(-60, -60, 120, 120); } x.restore();
+}
+function kingFace(x, cx, y, a, open) { if (a > 0 && UI.KFACE) { x.save(); x.globalAlpha = a; x.drawImage(UI.KFACE, open ? 64 : 0, 0, 64, 118, cx - 19.2, y, 38.5, 71); x.restore(); } }   // the mouth only opens for the rainbow, it does not move while he talks (same video)
 const KINGTALK = !!qs.get('king') && !!window.KText;   // the menu asks for it; a direct stage link starts at once
 let kin = null, kinDone = false, kinDlg = null;
 const RBCOL = ['#ff0000', '#f7941d', '#ffe600', '#00ff00', '#0000ff', '#662d91', '#ff00ff'];
@@ -675,7 +683,9 @@ function kinTalkOn() {
   $('kinDlg').style.display = 'flex'; if (kin.target) $('kinTg').style.display = 'block'; if (kinDlg) kinDlg.stop();
   kinDlg = KText.dialog($('kinDlg'), kin.pages, () => { kinDlg.stop(); kinDlg = null; $('kinDlg').style.display = $('kinTg').style.display = 'none'; kin.ph = kin.rainbow ? 'rain' : 'out'; kin.p = 0; }, null, kin.rbw);
 }
-$('kinSkip').onclick = e => { e.stopPropagation(); if (kin) kinEnd(); }; $('kin').onclick = e => { if (kin && kinDlg && e.target !== $('kinSkip') && !$('kinDlg').contains(e.target)) $('kinDlg').click(); };
+// Skip at the end only skips the talk: the Royal Rainbow still comes (Nonny 2026-12-23, A259). A second press ends that too
+function kinSkipIt() { if (!kin) return; if (kin.rainbow && kin.ph !== 'rain') { if (kinDlg) { kinDlg.stop(); kinDlg = null; } $('kinDlg').style.display = $('kinTg').style.display = 'none'; kin.flow = kin.face = 1; kin.ph = 'rain'; kin.p = 0; } else kinEnd(); }
+$('kinSkip').onclick = e => { e.stopPropagation(); kinSkipIt(); }; $('kin').onclick = e => { if (kin && kinDlg && e.target !== $('kinSkip') && !$('kinDlg').contains(e.target)) $('kinDlg').click(); };
 function kinIntro() {
   const KT = KText, g = KT.group('START_GAME'), c = KT.group('START_COM'), tl = play.mis.time_limit_n || [], v = { goal: KT.group('TARGET_ID')[LOCAL] || S.targetLabel || '', size: fmtDiam(S.goal) }; let l;
   if (MODE === 'story') { v.time = KT.fmtTime(tl[2] || 300); l = [g[LOCAL]].concat(c.slice(0, 4)); }
@@ -688,7 +698,7 @@ function kinIntro() {
 function kinOutro() {
   const KT = KText, nm = { story: 'STORY_END', timeattack: 'TIME_END', exact: 'SIZE_END', eternal: 'ETER_END', extra: 'TIME_END' }[MODE], pages = KT.pages([nm, 'END_COM']);
   const raw = String(KT.group('END_COM')[0] || ''), a = raw.indexOf('#'), b = raw.indexOf('#', a + 1);
-  $('bStop').style.display = 'none'; kinOpen({ pages, rainbow: true, mini: true, rbw: a >= 0 && b > a ? { page: pages.length - 1, from: a, to: b - 1 } : null, done: () => { kinDone = true; showResult(); } });
+  $('bStop').style.display = 'none'; if (KSnd.preBgm) KSnd.preBgm(['KD_BGM_04']); kinOpen({ pages, rainbow: true, mini: true, rbw: a >= 0 && b > a ? { page: pages.length - 1, from: a, to: b - 1 } : null, done: () => { kinDone = true; showResult(); } });
 }
 function kinStep() {
   const k = kin, dt = paused ? 0 : Math.min(last_dt, 0.1); k.t += dt; k.p += dt; const cl = v => Math.max(0, Math.min(1, v));
@@ -702,12 +712,7 @@ function kinStep() {
   const cv = $('kinCv'), x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, 480, 320);
   // While he explains the stage the head goes 10 up and down and the flower 5, one round in 36 frames; at the goodbye both stand still (measured frame by frame in the John's Room story video, A257)
   const bob = k.rainbow || k.t < 0.55 ? 0 : Math.sin((k.t - 0.55) / 1.2 * Math.PI * 2), cx = 240, cy = 53 + 5 * bob, fy = 13.3 + 10 * bob;
-  if (k.flow > 0) {   // seven soft petals that turn slowly and swell in turn
-    x.save(); x.globalAlpha = 0.92 * k.flow; x.beginPath(); const r0 = 51 * (0.45 + 0.55 * k.flow);
-    for (let i = 0; i <= 84; i++) { const a = i / 84 * Math.PI * 2, r = r0 * (1 + 0.1 * Math.cos(7 * a + k.t * 1.5) + 0.035 * Math.sin(3 * a - k.t * 2.6)); x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.clip();
-    if (UI.KFLOW) x.drawImage(UI.KFLOW, cx - 58, cy - 58, 116, 116); else { x.fillStyle = '#3b1450'; x.fillRect(cx - 60, cy - 60, 120, 120); } x.restore();
-  }
-  if (k.face > 0 && UI.KFACE) { x.save(); x.globalAlpha = k.face; x.drawImage(UI.KFACE, k.rb > 0 ? 64 : 0, 0, 64, 118, cx - 19.2, fy, 38.5, 71); x.restore(); }
+  kingBlob(x, cx, cy, k.t, k.flow); kingFace(x, cx, fy, k.face, k.rb > 0);
   if (k.rb > 0) {   // the seven bands of GiRB_T from the mouth to past the lower edge, with the wavy soft end of the picture
     const ax = cx, ay = 67, len = 262 * k.rb, half = 0.96 * len; x.save();
     for (let i = 0; i < 7; i++) { const u0 = -1 + i * 2 / 7, u1 = u0 + 2 / 7, end = len * (1 - 0.05 * Math.sin((i + 0.5) * 1.9)); const gr = x.createLinearGradient(0, ay, 0, ay + end); gr.addColorStop(0, RBCOL[i]); gr.addColorStop(0.86, RBCOL[i]); gr.addColorStop(1, RBCOL[i] + '00');
@@ -771,7 +776,7 @@ function hud() {
   if (S && G.ready) drawFx();
   if (!S) return;
   if (warp) drawWarp();
-  if (toast) { drawToast(); toast.t -= last_dt * KSim.FPS; if (toast.t <= 0) toast = null; }   // counted in game time, not per drawn frame, so a 120 Hz screen does not run it twice as fast (A173, P3)
+  if (toast) { drawToast(); toast.t -= last_dt * KSim.FPS; if (toast.t <= 0) toast = null; } else toastVoice(false);   // counted in game time, not per drawn frame, so a 120 Hz screen does not run it twice as fast (A173, P3)
   if (kin) kinStep(); else if ((S.won || lost) && !resShown) { if (S.won && KINGTALK && !kinDone) kinOutro(); else showResult(); }
 }
 
@@ -808,19 +813,25 @@ function drawWarp() {
   rows.push(cur); rows.forEach((ln, i) => x.fillText(ln, bx + 14, by + fs * 1.4 + i * fs * 1.25)); x.restore();
 }
 
-// The in-game message (FUN_000341a0): at the upper left, the King's head with a small colour field behind it, bobbing up and down. The original's mouth does not move (tester video, A173). Plain messages with no head stay centred.
+// The in-game message (FUN_000341a0): the King on his flower at the upper left, over the size, and a pale blue box beside him that types the text with his voice. Places and times from the John's Room Time Attack video at "1 minute remaining" (A259):
+// flower 0.4 s, face 0.4 s, box from 1.1 s, text from 1.9 s at 15 letters a second, the box goes 2.2 s after the last letter. Plain messages with no head stay centred.
+let toastTalk = false;
+function toastVoice(on) { if (on !== toastTalk) { toastTalk = on; if (KSnd.talk) KSnd.talk(on); } }
 function drawToast() {
-  const cv = $('hud'), x = cv.getContext('2d'), a = Math.min(1, toast.t / 30, toast.t0 ? (toast.t0 - toast.t) / 30 : 1), fs = Math.round(cv.height * 0.035);
-  x.save(); x.globalAlpha = a; x.font = `bold ${fs}px sans-serif`; x.shadowColor = '#000c'; x.shadowBlur = 6; x.fillStyle = '#fff';
+  const cv = $('hud'), x = cv.getContext('2d');
   if (toast.face && UI.KFACE) {
-    const fh = cv.height * 0.14, fw = fh * 64 / 118, pad = cv.width * 0.02, fx = pad + cv.width * 0.01, bob = Math.sin((toast.t0 ? toast.t0 - toast.t : 0) * 0.2) * fh * 0.06, fy = cv.height * 0.06 + bob;
-    const tx = fx + fw + pad * 1.5, maxW = Math.max(60, cv.width - tx - pad), lines = [];
-    for (const para of toast.text.split('\n')) { let cur = ''; for (const w of para.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t; } lines.push(cur); }
-    x.shadowBlur = 0; const g = x.createRadialGradient(fx + fw / 2, fy + fh / 2, fh * 0.1, fx + fw / 2, fy + fh / 2, fh * 0.75); g.addColorStop(0, '#ffe08a'); g.addColorStop(0.6, '#ff9ec4cc'); g.addColorStop(1, '#8ad0ff00'); x.fillStyle = g; x.beginPath(); x.arc(fx + fw / 2, fy + fh / 2, fh * 0.75, 0, 7); x.fill();
-    x.drawImage(UI.KFACE, 0, 0, 64, 118, fx, fy, fw, fh); x.shadowBlur = 6; x.fillStyle = '#fff'; x.textAlign = 'left';
-    lines.forEach((ln, k) => x.fillText(ln, tx, cv.height * 0.06 + fh * 0.5 + fs * 0.35 + (k - (lines.length - 1) / 2) * fs * 1.25));
-  } else { x.textAlign = 'center'; toast.text.split('\n').forEach((ln, k) => x.fillText(ln, cv.width / 2, cv.height * (0.2 + 0.045 * k))); }
-  x.restore();
+    const e = (toast.t0 - toast.t) / 30, left = toast.t / 30, cl = v => Math.max(0, Math.min(1, v)), u = Math.min(cv.width / 480, cv.height / 320), n = Math.floor((e - TOASTX / 30) * 15), len = toast.text.length;
+    x.save(); x.scale(u, u); x.shadowBlur = 0; const out = cl(left / 0.35); kingBlob(x, 46, 73, e, cl(e / 0.4) * out); kingFace(x, 46, 35, cl((e - 0.4) / 0.4) * out, false);
+    const ba = cl((e - 1.1) / 0.4) * cl((left - 0.35) / 0.2); if (ba > 0) {
+      const fs = 13, lh = 16; x.font = `${fs}px KRound, "Arial Rounded MT Bold", system-ui, sans-serif`; const maxW = Math.max(120, cv.width / u - 170 - 70), lines = [];
+      for (const para of toast.text.split('\n')) { let cur = ''; for (const w of para.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t; } lines.push(cur); }
+      const bw = Math.max(140, ...lines.map(l => x.measureText(l).width)) + 20, bh = Math.max(67, lines.length * lh + 14), bx = 160, by = 47; x.globalAlpha = ba; x.fillStyle = 'rgba(148,192,232,.8)'; x.beginPath(); x.roundRect ? x.roundRect(bx, by, bw, bh, 8) : x.rect(bx, by, bw, bh); x.fill();
+      x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.shadowColor = '#12284ecc'; x.shadowBlur = 2 * u; x.shadowOffsetY = u; let k = Math.max(0, n); lines.forEach((l, i) => { x.fillText(l.slice(0, Math.max(0, k)), bx + 10, by + bh / 2 + (i - (lines.length - 1) / 2) * lh); k -= l.length + 1; });
+    }
+    x.restore(); toastVoice(n >= 0 && n < len && left > 0.4); return;
+  }
+  const a = Math.min(1, toast.t / 30, toast.t0 ? (toast.t0 - toast.t) / 30 : 1), fs = Math.round(cv.height * 0.035);
+  x.save(); x.globalAlpha = a; x.font = `bold ${fs}px sans-serif`; x.shadowColor = '#000c'; x.shadowBlur = 6; x.fillStyle = '#fff'; x.textAlign = 'center'; toast.text.split('\n').forEach((ln, k) => x.fillText(ln, cv.width / 2, cv.height * (0.2 + 0.045 * k))); x.restore();
 }
 
 function tFrame() { return MODE === 'extra' && EXG === 2 && EX && EX.freezeF !== undefined ? EX.freezeF : S.frame; }   // Kuma: the timer stops when the Heihachi statue is touched (tester, A186)
@@ -828,7 +839,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!G.ready) return;
   const dt = Math.min((now - last) / 1000, 0.25); last = now; last_dt = dt;
-  if (paused || talk) { acc = 0; return; }
+  if (paused || talk) { acc = 0; toastVoice(false); return; }
   helpStep(dt);
   acc += dt; const stepDt = 1 / KSim.FPS;
   const inp = MODE === 'extra' && EXG === 3 && GAL ? galRead() : readInput();
@@ -836,6 +847,7 @@ function frame(now) {
   while (acc >= stepDt && n < 5) {
     prevPos = S.pos.slice(); prevYaw = S.yaw; camMark();
     const over = S.won || lost;
+    if (over) { if (S.won) camStep(); princeAnim(false); }   // the pull-back of the camera and the prince go on, nothing else (Nonny 2026-12-23, A259)
     if (kin) { acc -= stepDt; n++; continue; }   // the King is speaking inside the stage: nothing moves
     if (warp && warp.ph === 1) { acc -= stepDt; n++; continue; }   // Royal Warp: the world stands still while the screen is dark
     if (over && !(MODE === 'extra' && EXG === 2 && (overN = (overN || 0) + 1) <= 90)) { acc -= stepDt; n++; G.frames++; continue; }   // the stage is over (time up, goal cleared, caught): the sim and the timer stop at once (testers 2026-12-10, A180). Kuma keeps 3 s of zero-input rolling so the ball slows and settles after the statue
@@ -911,7 +923,7 @@ function syncWarpBtn() {
 // the pause menu is in pause.js (A251)
 let helpT = 0; try { if (localStorage.getItem('kl_helped')) $('help').style.display = 'none'; } catch (e) { }   // the keys are shown until the ball has rolled for 8 s once on this device; after that they are in the pause menu, under Controls
 function helpStep(dt) { if (helpT < 0 || !S || S.speed < 0.2 * S.diam / 10) return; helpT += dt; if (helpT > 8) { helpT = -1; $('help').style.display = 'none'; try { localStorage.setItem('kl_helped', '1'); } catch (e) { } } }
-function applyOptSim() { syncWarpBtn(); if (document.body) document.body.classList.toggle('keeptouch', !!OPT.keeptouch); if (!S) return; S.climbLock = !!OPT.climb; S.climbFast = !!OPT.climbfast; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; S.gatePass = !!OPT.gatepass; }
+function applyOptSim() { syncWarpBtn(); if (document.body) document.body.classList.toggle('keeptouch', !!OPT.keeptouch); if (!S) return; S.climbLock = !!OPT.climb; S.climbFast = !!OPT.climbfast; S.convMul = OPT.convfast ? 4 : 1; S.dashRefill = !!OPT.refill; S.dashInf = !!OPT.dashinf; S.noCrumble = !!OPT.nocrumble; S.holdSoft = presetNow() !== 'classic'; S.gatePass = !!OPT.gatepass; }
 
 
 // ---- achievements, mini-game items and the album (MonoHit.cppi, A114) ----
@@ -1136,7 +1148,7 @@ function exactErr() { const e = exactRaw(); return OPT.perfect && e <= perfMm() 
 
 // ---- gamepad (A200, pad.js): Start pauses, B resumes, the pause menu and the result card work with the D-pad and A ----
 if (window.KPad) {
-  KPad.on('start', () => { if (G.ready && !(S && (S.won || lost))) setPause(!paused); });
+  KPad.on('start', () => { if (kin && !paused) { kinSkipIt(); return; } if (resShown && dlgRes && $('rRetry').style.display !== 'block') { dlgRes.next(); return; } if (G.ready && !(S && (S.won || lost))) setPause(!paused); });
   KPad.on('x', () => { if (G.ready && !paused && !kin && $('bStop').style.display === 'block') $('bStop').click(); });
   KPad.on('menuback', () => { if (paused) PM.leave(); });
   KPad.navRoot(() => kin && !paused ? $('kin') : paused ? $('pause') : ($('res') && $('res').style.display !== 'none' && $('res').style.display ? $('res') : null));

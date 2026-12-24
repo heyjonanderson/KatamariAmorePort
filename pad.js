@@ -1,14 +1,16 @@
 // Gamepad support (A200). One poller for both pages. Layout follows the console games (We Love Katamari and Beautiful Katamari on Xbox, Katamari Damacy REROLL):
-//   left stick = the left side of the ball, right stick = the right side (tank controls): both up rolls forward, both down rolls back, one stick turns, opposite sticks spin
+//   left stick = the left side of the ball, right stick = the right side: both pushed the same way roll the ball that way, at any angle, one stick turns, opposite sticks spin
 //   dash = quickly push the sticks up and down (alternating), also RT or A
 //   quick 180 degree turn = press both sticks in (L3 + R3), also LT or B
 //   X (Square on PlayStation) = Stop rolling, Stop with this size (Nonny 2026-12-23). Start = pause. In menus: D-pad or left stick moves, A picks, B goes back.
 // Standard mapping (Xbox layout) only. On first use the body gets the class noscreen, which hides the touch buttons (game.html).
 (function (root) {
   'use strict';
-  const DZ = 0.18, st = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, b: [], dash: false, used: 0, connected: false }, handlers = {};
-  let prev = [], flips = [], lastSign = [0, 0], dashUntil = 0, navCool = 0, navRootFn = null, focusEl = null;
+  const DZ = 0.18, st = { lx: 0, ly: 0, rx: 0, ry: 0, l: [0, 0], r: [0, 0], lt: 0, rt: 0, b: [], dash: false, used: 0, connected: false }, handlers = {};
+  let prev = [], flips = [], lastSign = 0, dashUntil = 0, navCool = 0, navRootFn = null, focusEl = null;
   const dz = v => { const a = Math.abs(v); return a < DZ ? 0 : Math.sign(v) * Math.min(1, (a - DZ) / (1 - DZ)); };
+  // a stick as a vector [right, forward], 0 to 1: a round dead zone, full at 0.9, and a direction within 6 degrees of an axis counts as the axis, since no thumb points exactly up (A259)
+  const SNAP = 6 * Math.PI / 180, stick = (x, y) => { const m = Math.hypot(x, y); if (m < DZ) return [0, 0]; const k = Math.min(1, (m - DZ) / (0.9 - DZ)), ax = Math.abs(x), ay = Math.abs(y), a = Math.atan2(Math.min(ax, ay), Math.max(ax, ay)), b = a < SNAP ? 0 : (a - SNAP) * (Math.PI / 4) / (Math.PI / 4 - SNAP), q = [Math.sin(b) * k, Math.cos(b) * k]; return [Math.sign(x) * (ax < ay ? q[0] : q[1]), -Math.sign(y) * (ax < ay ? q[1] : q[0])]; };
   const on = (n, f) => { (handlers[n] = handlers[n] || []).push(f); };
   const fire = n => { for (const f of handlers[n] || []) { try { f(); } catch (e) {} } };
   function touchUsed() { if (typeof document !== 'undefined' && document.body) document.body.classList.add('noscreen'); }
@@ -31,16 +33,15 @@
   }
   function poll(now) {
     requestAnimationFrame(poll);
-    const p = pick(); st.connected = !!p; if (!p) { prev = []; st.lx = st.ly = st.rx = st.ry = st.lt = st.rt = 0; st.dash = st.flip = false; st.b = []; return; }
+    const p = pick(); st.connected = !!p; if (!p) { prev = []; st.l = st.r = [0, 0]; st.lx = st.ly = st.rx = st.ry = st.lt = st.rt = 0; st.dash = st.flip = false; st.b = []; return; }
     const a = p.axes, bt = p.buttons.map(x => (typeof x === 'object' ? x.pressed : x === 1)), val = i => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
-    st.lx = dz(a[0] || 0); st.ly = dz(a[1] || 0); st.rx = dz(a[2] || 0); st.ry = dz(a[3] || 0); st.lt = val(6); st.rt = val(7); st.b = bt;
+    st.lx = dz(a[0] || 0); st.ly = dz(a[1] || 0); st.rx = dz(a[2] || 0); st.ry = dz(a[3] || 0); st.l = stick(a[0] || 0, a[1] || 0); st.r = stick(a[2] || 0, a[3] || 0); st.lt = val(6); st.rt = val(7); st.b = bt;
     const edge = i => bt[i] && !prev[i]; let any = false;
     for (let i = 0; i < bt.length; i++) if (edge(i)) any = true;
     if (any || Math.max(Math.abs(st.lx), Math.abs(st.ly), Math.abs(st.rx), Math.abs(st.ry)) > 0.35) { st.used = now; touchUsed(); }
-    // dash gesture: both sticks flipping up and down quickly (the console games' dash)
-    const y = [st.ly, st.ry];
-    for (let k = 0; k < 2; k++) { const s = Math.abs(y[k]) > 0.6 ? Math.sign(y[k]) : 0; if (s && lastSign[k] && s !== lastSign[k]) flips.push(now); if (s) lastSign[k] = s; }
-    flips = flips.filter(t => now - t < 700); if (flips.length >= 4) dashUntil = now + 450;
+    // dash gesture: the sticks go up and down in turns, one up while the other is down (the console games' dash). Both sticks moving together do not count: up, down is a brake (Nonny 2026-12-23, A259)
+    { const d = st.ry - st.ly, sg = Math.abs(d) > 1 ? Math.sign(d) : 0; if (sg && lastSign && sg !== lastSign) flips.push(now); if (sg) lastSign = sg; }
+    flips = flips.filter(t => now - t < 600); if (flips.length >= 2) dashUntil = now + 450;
     st.dash = now < dashUntil || val(7) > 0.4 || bt[0];
     st.flip = val(6) > 0.5 || bt[1] || (bt[10] && bt[11]);
     if (edge(9)) fire('start');

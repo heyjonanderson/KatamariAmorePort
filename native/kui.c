@@ -24,14 +24,14 @@ int kui_screen(const KUi *U) { return U->scr; }
 int kui_paused(const KUi *U) { return U->paused; }
 int kui_covers(const KUi *U) { return U->scr != KS_PLAY; }
 int kui_onTab(const KUi *U, double x, double y) { double mx = (x - U->sx) / U->ss, my = (y - U->sy) / U->ss; return (fabs(mx - 240) < 52 && my + U->sy / U->ss < 40) || (mx >= U->stopBox[0] && mx < U->stopBox[0] + U->stopBox[2] && my >= U->stopBox[1] && my < U->stopBox[1] + U->stopBox[3]); }   /* the blue Stop button counts too: no stick starts there */
-int kui_holds(const KUi *U) { return U->scr == KS_PLAY && U->kin > 0 && U->kin < 5; }
+int kui_holds(const KUi *U) { return U->scr == KS_PLAY && U->kin > 0 && U->kin < 5 && !U->kinOut; }   /* at the end the steps go on: the camera and the prince still move */
 void kui_choice(const KUi *U, int *s, int *m) { *s = (U->pack - 1) * 7 + U->slot + 1; *m = U->slot == 6 ? KM_EXTRA : U->mode; }
 static void se(KUi *U, const char *n) { ksound_se(U->A, n); }
 void kui_goto(KUi *U, int s) {
   U->scr = s; U->t = 0; U->focus = -1; U->want = 0; U->note[0] = 0; U->paused = 0; U->click = U->ok = U->back = U->dir = 0; if (s != KS_RESULT) U->overT = 0; if (s == KS_PLAY) { memset(U->seen, 0, sizeof U->seen); U->toastT = 0; U->kin = 0; U->fell = U->warp = 0; U->pauseOpt = 0; }
   if (s == KS_TITLE) ksound_bgm(U->A, "KD_BGM_00"); else if (s == KS_PACK || s == KS_STAGE || s == KS_MODE || s == KS_RECORDS || s == KS_OPTIONS) ksound_bgm(U->A, "KD_BGM_01"); else if (s == KS_ALBUM) ksound_bgm(U->A, "KD_BGM_05"); else if (s == KS_STORY) ksound_bgm(U->A, NULL); else if (s == KS_KING || s == KS_EXTRA) ksound_bgm(U->A, "KD_BGM_02");
 }
-void kui_act(KUi *U, int a) { U->keys = 1; if (a == KA_OK) U->ok = 1; else if (a == KA_BACK) U->back = 1; else if (a == KA_PAUSE) { if (U->scr == KS_PLAY && U->overT == 0) { U->paused = !U->paused; U->askId = 0; U->pauseOpt = 0; U->focus = -1; U->want = 0; U->t = 0; } else U->back = 1; } else if (a == KA_STOP) U->stop = 1; else U->dir = a; }
+void kui_act(KUi *U, int a) { U->keys = 1; if (a == KA_OK) U->ok = 1; else if (a == KA_BACK) U->back = 1; else if (a == KA_PAUSE) { if ((U->scr == KS_PLAY && U->kin > 0 && !U->paused) || U->scr == KS_RESULT) U->back = U->scr == KS_PLAY, U->ok = U->scr == KS_RESULT; else if (U->scr == KS_PLAY && U->overT == 0) { U->paused = !U->paused; U->askId = 0; U->pauseOpt = 0; U->focus = -1; U->want = 0; U->t = 0; } else U->back = 1; } else if (a == KA_STOP) U->stop = 1; else U->dir = a; }
 void kui_mouse(KUi *U, double x, double y, int down) { U->mx = (x - U->sx) / U->ss; U->my = (y - U->sy) / U->ss; if (down) U->click = 1; U->keys = 0; }
 
 /* ---- drawing ---- */
@@ -163,16 +163,22 @@ static void kinStart(KUi *U, const KPlay *P, int out) {
   kstr_time(U->K, P->timeLimit < 1e9 ? P->timeLimit : 0, t, sizeof t); khud_size(S->goal, z, sizeof z); v.goal = kstr_get(U->K, "TARGET_ID", st); v.time = t; v.size = z; kpages_add(&U->pg, U->K, "START_GAME", P->x ? 6 : st, P->x ? 7 : st + 1, &v);
   if (P->mode == KM_STORY) { a = 0; b = 4; if (S->target) U->kinModel = S->target->nframes ? S->target->frames[0] : S->target->model; } else if (P->mode == KM_TIME) { a = 4; b = 6; } else if (P->mode == KM_EXACT) { a = 6; b = 8; } else if (P->mode == KM_ETERNAL) { a = 8; b = 10; } else { a = 10; b = P->x && P->x->kind == KX_GALAGA ? 11 : 14; } kpages_add(&U->pg, U->K, "START_COM", a, b, &v);
 }
+/* the King's flower: seven petals that swell in turn; the whole thing turns 4 degrees a frame (A259) */
+static void blob(KUi *U, double cx, double cy, double t, double flow) {
+  double q[60], uv[60], r0 = 50 * (0.45 + 0.55 * flow), ro = t * 2.13; int i, k; if (flow <= 0) return;
+  for (k = 0; k < 3; k++) { q[0] = cx; q[1] = cy; uv[0] = uv[1] = 0.5; for (i = 0; i <= 28; i++) { double a = (k * 28 + i) / 84.0 * 6.283185307, r = r0 * (1 + 0.1 * cos(7 * a - t * 2.2) + 0.035 * sin(3 * a - t * 2.6)); q[i*2+2] = cx + cos(a + ro) * r; q[i*2+3] = cy + sin(a + ro) * r; uv[i*2+2] = 0.5 + cos(a) * r / 116; uv[i*2+3] = 0.5 + sin(a) * r / 116; } kdraw_shape_tex(U->D, tex(U, TX_FLOW), q, uv, 30, 0.92 * flow); }   /* three slices: a shape has 32 points at most */
+}
 static void kinDraw(KUi *U, KPlay *P, double dt) {
   static const double BAND[7][3] = { {1,0,0},{0.97,0.58,0.114},{1,0.9,0},{0,1,0},{0,0,1},{0.4,0.176,0.569},{1,0,1} }; double flow = 1, face = 1, blk = 0, p, bob, cy; int i, j, skip = 0; U->kinT += dt; p = U->kinP += dt; bob = U->kinOut || U->kinT < 0.55 ? 0 : sin((U->kinT - 0.55) / 1.2 * 6.283185307); cy = 53 + 5 * bob;   /* A257 */
   if (U->kin == 1) { blk = U->kinOut ? 0 : 1 - unit(p / 0.3); flow = unit((p - 0.15) / 0.45); face = unit((p - 0.55) / 0.5); if (p > 1.25) { U->kin = 2; U->kinP = 0; } }
   else if (U->kin == 3) { flow = 1 - unit((p - 0.15) / 0.4); face = 1 - unit(p / 0.35); if (p > 0.6) { U->kin = 0; return; } }
   else if (U->kin == 4) { if (!U->kinSe && p > 0.15) { U->kinSe = 1; se(U, "KD_SE_res_00"); } U->rb = p < 0.15 ? 0 : p < 1.15 ? p - 0.15 : p < 1.3 ? 1 : unit(1 - (p - 1.3)); if (p > 1.15) P->gone = 1; blk = unit((p - 2.4) / 0.6); if (p > 3.05) { U->kin = 5; return; } }
-  if (flow > 0) { double q[64], uv[64], r0 = 51 * (0.45 + 0.55 * flow); q[0] = 240; q[1] = cy; uv[0] = uv[1] = 0.5; for (i = 0; i <= 30; i++) { double a = i / 30.0 * 6.283185307, r = r0 * (1 + 0.1 * cos(7 * a + U->kinT * 1.5) + 0.035 * sin(3 * a - U->kinT * 2.6)); q[i*2+2] = 240 + cos(a) * r; q[i*2+3] = cy + sin(a) * r; uv[i*2+2] = 0.5 + cos(a) * r / 116; uv[i*2+3] = 0.5 + sin(a) * r / 116; } kdraw_shape_tex(U->D, tex(U, TX_FLOW), q, uv, 32, 0.92 * flow); }
+  blob(U, 240, cy, U->kinT, flow);
   if (U->rb > 0) { double L = 262 * U->rb, y0 = 67; for (i = 0; i < 7; i++) { double u0 = (-1 + i * 2 / 7.0) * 0.96, u1 = u0 + 0.96 * 2 / 7, end = L * (1 - 0.05 * sin((i + 0.5) * 1.9)), y1 = end * 0.86, c[4], q[8]; c[0] = BAND[i][0]; c[1] = BAND[i][1]; c[2] = BAND[i][2]; c[3] = 1; q[0] = 240; q[1] = y0; q[2] = 240 + u0 * y1; q[3] = y0 + y1; q[4] = 240 + u1 * y1 + 0.4; q[5] = y0 + y1; kdraw_shape(U->D, q, 3, c); for (j = 0; j < 6; j++) { double a = y1 + (end - y1) * j / 6, b = y1 + (end - y1) * (j + 1) / 6; c[3] = 1 - (j + 0.5) / 6; q[0] = 240 + u0 * a; q[2] = 240 + u1 * a + 0.4; q[4] = 240 + u1 * b + 0.4; q[6] = 240 + u0 * b; q[1] = q[3] = y0 + a; q[5] = q[7] = y0 + b; kdraw_shape(U->D, q, 4, c); } } }
   if (face > 0) part(U, TX_FACE, U->rb > 0 ? 64 : 0, 0, 64, 118, 220.8, 13.3 + 10 * bob, 38.5, 71, face);
   if (U->kin == 2) { if (U->kinModel) { box(U, 180, 181, 120, 120, 8, 0.97, 0.83, 0.56, 0.88); model(U, (atoi(P->stage + 1) - 1) % 7 ? 2 : 0, U->kinModel, 184, 185, 112, 112, 0.6 + U->kinT * 1.2);   /* the first stage of a pack shows the object, the others only its shape (A254) */ } if (talk(U, 240, 104, 340, dt)) { U->kin = U->kinOut ? 4 : 3; U->kinP = 0; } }
-  if (U->kin != 4) skip = pill(U, kstr_tr(U->K, "Skip"), 12, 289, 0, 0, 0) || U->back; if (skip) { U->kin = U->kinOut ? 5 : 0; if (U->kin == 5) P->gone = 1; }
+  if (U->kin != 4) skip = pill(U, kstr_tr(U->K, "Skip"), 12, 289, 0, 0, 0) || U->back; if (skip) { if (U->kinOut) { U->kin = 4; U->kinP = 0; } else U->kin = 0; }   /* at the end only the talk is skipped, the Royal Rainbow still comes; a second press ends that too */
+  else if (U->kin == 4 && U->back) { U->kin = 5; P->gone = 1; }
   if (blk > 0) box(U, -480, -320, 1440, 960, 0, 0, 0, 0, blk);
 }
 /* first finds: the item that opens the pack's extra stage, and the King's achievements (MonoHit.cppi, A114). The King says so at the top of the screen */
@@ -181,9 +187,9 @@ static void finds(KUi *U, const KPlay *P) {
   const KSim *S = P->S; int st = atoi(P->stage + 1), pk = (st - 1) / 7, i, j; char k[32]; for (i = 0; i < S->ninfos && i < 128; i++) { const char *n = S->infos[i].name, *say = NULL; if (!P->got[i] || U->seen[i]) continue; U->seen[i] = 1;
     snprintf(k, sizeof k, "extra%d", pk + 1); if (!strncmp(n, X[pk], strlen(X[pk])) && ksave_get(U->V, k, 0) == 0) { ksave_set(U->V, k, 1); say = "UNLOCK_EX"; }
     for (j = 0; j < 13; j++) { if (strncmp(n, A[pk][j], strlen(A[pk][j])) || (!strcmp(A[pk][j], "GUARD") && st != 18)) continue; snprintf(k, sizeof k, "ach%d.%d", pk + 1, j); if (ksave_get(U->V, k, 0) != 0) continue; ksave_set(U->V, k, 1); if (!say) say = "ACHIEVEMENT"; }
-    if (say) { const char *q; size_t m = 0; kstr_pack(U->K, pk + 1); for (q = kstr_get(U->K, say, 0); *q && m < sizeof U->toast - 1; q++) if (*q != '&' && *q != '$' && *q != '#') U->toast[m++] = *q; while (m && U->toast[m-1] == '\n') m--; U->toast[m] = 0; U->toastT = 4; } }
-  if (P->fell != U->fell) { U->fell = P->fell; if (opt(U, 12)) { U->warp = 1; U->warpT = 0; U->warpNo = (U->warpNo + 1 + (int)(S->frame % (KWARPS - 1))) % KWARPS; } else { snprintf(U->toast, sizeof U->toast, "%s", kstr_tr(U->K, "Back on the map")); U->toastT = 4; } }
-  if (P->timeLimit > 60 && P->timeLimit < 1e9 && !S->won) { double left = P->timeLimit - (P->x ? kextra_time(P) : S->frame / 30.0); if (left <= 60 && left > 59 && !U->minuteSaid) { U->minuteSaid = 1; snprintf(U->toast, sizeof U->toast, "%s", kstr_get(U->K, "REMAIN_1MIN", 0)); U->toast[strcspn(U->toast, "&$")] = 0; U->toastT = 4; } else if (left > 61) U->minuteSaid = 0; }
+    if (say) { const char *q; size_t m = 0; kstr_pack(U->K, pk + 1); for (q = kstr_get(U->K, say, 0); *q && m < sizeof U->toast - 1; q++) if (*q != '&' && *q != '$' && *q != '#') U->toast[m++] = *q; while (m && U->toast[m-1] == '\n') m--; U->toast[m] = 0; U->toastT = 0.001; } }
+  if (P->fell != U->fell) { U->fell = P->fell; if (opt(U, 12)) { U->warp = 1; U->warpT = 0; U->warpNo = (U->warpNo + 1 + (int)(S->frame % (KWARPS - 1))) % KWARPS; } else { snprintf(U->toast, sizeof U->toast, "%s", kstr_tr(U->K, "Back on the map")); U->toastT = 0.001; } }
+  if (P->timeLimit > 60 && P->timeLimit < 1e9 && !S->won) { double left = P->timeLimit - (P->x ? kextra_time(P) : S->frame / 30.0); if (left <= 60 && left > 59 && !U->minuteSaid) { U->minuteSaid = 1; snprintf(U->toast, sizeof U->toast, "%s", kstr_get(U->K, "REMAIN_1MIN", 0)); { size_t m = strcspn(U->toast, "&$"); while (m && (U->toast[m-1] == '\n' || U->toast[m-1] == ' ')) m--; U->toast[m] = 0; } U->toastT = 0.001; } else if (left > 61) U->minuteSaid = 0; }
 }
 /* the Royal Warp (game.js drawWarp): dark with the King's head and a title, then his words in a box; times in 1/30 s */
 static void royal(KUi *U, double dt) {
@@ -191,7 +197,13 @@ static void royal(KUi *U, double dt) {
   if (U->warp == 1) { double a = fmax(0, fmin(1, fmin(t / 12, (54 - t) / 12))); KStyle st = ktext_style(15, 1, 1, 1, 1); st.rgba[3] = a; box(U, -480, -320, 1440, 960, 0, 0.02, 0.012, 0.06, a); part(U, TX_FACE, 0, 0, 64, 118, 222.6, 90 + sin(t * 0.2) * 2.6, 34.7, 64, a); ktext_draw(U->T, w[0], 0, 164, 480, &st, (int)(t / 1.2)); if (t >= 54) { U->warp = 2; U->warpT = 0; } return; }
   { double a = fmin(1, (len * 1.5 + 90 - t) / 20), h; KStyle st = ktext_style(13, 1, 1, 1, 0); if (a <= 0) { U->warp = 0; return; } st.lead = 16; st.rgba[3] = a; h = ktext_lines(U->T, w[1], 356, 13) * 16 + 16; part(U, TX_FACE, 0, 0, 64, 118, 228, 103, 24, 57, a); box(U, 46, 158, 388, h + 4, 14, 1, 0.824, 0.29, a); box(U, 48, 160, 384, h, 12, 0.08, 0.04, 0.16, a); ktext_draw(U->T, w[1], 62, 168, 356, &st, (int)(t / 1.5)); }
 }
-static void toast(KUi *U, double dt) { double a = fmin(1, fmin(U->toastT, 4 - U->toastT + 0.03)), bob = sin(U->toastT * 6) * 1.6; KStyle st = onSky(13, 0); if (U->toastT <= 0) return; U->toastT -= dt; st.rgba[3] = a; st.shadow[3] *= a; st.edgeRgba[3] *= a; st.lead = 16; part(U, TX_FACE, 0, 0, 64, 118, 118, 14 + bob, 24, 45, a); ktext_draw(U->T, U->toast, 150, 22, 300, &st, -1); }
+/* the King at the upper left on his flower, and a box that types (drawToast in game.js, A259). toastT counts up */
+static void toast(KUi *U, double dt) {
+  double e, left, out, ba, w, h, bh; int n, len = ktext_length(U->toast); KStyle st = ktext_style(13, 1, 1, 1, 0); if (U->toastT <= 0) return; e = U->toastT; U->toastT += dt; left = 1.9 + len / 15.0 + 2.4 - e; if (left <= 0) { U->toastT = 0; return; } out = unit(left / 0.35); n = (int)floor((e - 1.9) * 15);
+  kdraw_place(U->D, 0, 0, U->ss); blob(U, 46, 73, e, unit(e / 0.4) * out); part(U, TX_FACE, 0, 0, 64, 118, 26.8, 35, 38.5, 71, unit((e - 0.4) / 0.4) * out); ba = unit((e - 1.1) / 0.4) * unit((left - 0.35) / 0.2);
+  if (ba > 0) { st.lead = 16; st.rgba[3] = ba; st.shadow[0] = 0.07; st.shadow[1] = 0.157; st.shadow[2] = 0.306; st.shadow[3] = 0.8 * ba; w = fmax(140, fmin(ktext_width(U->T, U->toast, 13), fmax(120, U->pw / U->ss - 240))); h = ktext_lines(U->T, U->toast, w, 13) * 16; bh = fmax(67, h + 14); box(U, 160, 47, w + 20, bh, 8, 0.58, 0.753, 0.91, 0.8 * ba); ktext_draw(U->T, U->toast, 170, 47 + (bh - h) / 2, w, &st, n < 0 ? 0 : n < len ? n : len); }
+  if (n >= 0 && n < len) U->saying = 1; kdraw_place(U->D, U->sx, U->sy, U->ss);
+}
 
 /* ---- screens ---- */
 static void screenTitle(KUi *U) {
@@ -234,10 +246,10 @@ static void screenKing(KUi *U, double dt) { int skip; kingArt(U); skip = pill(U,
 static void screenResult(KUi *U, const KPlay *P, double dt) {
   const KSim *S = P->S; int done = U->page >= U->pg.n; char s[60];
   if (U->resWon) { double b = 7 * sin(U->t * 2 * 3.14159265 / 5 - 1.5708); part(U, P->x ? TX_XR0 : TX_RES0, 0, 0, 480, 320, 0, 0, 480, 320, 1); part(U, P->x ? TX_XR1 : TX_RES1, 0, 0, 480, 320, 0, 26 + b, 480, 320, 1); } else kingArt(U);
-  if (!done) { int k; done = talk(U, U->resWon ? 310 : 240, U->resWon ? 21 : 136, 330, dt); k = U->page < U->pg.n ? U->page : U->pg.n - 1; if (U->pg.big[k] && !U->bigSeen) { U->bigSeen = 1; se(U, "KD_SE_res_01"); } if (U->resWon && U->kin == 5 && !U->said) { U->said = 1; U->bgmAt = U->t + 0.4; } if (U->resWon && U->page >= U->endPage && !U->said) { U->said = 1; se(U, "KD_SE_res_00"); U->bgmAt = U->t + 2.6; } if (done) U->focus = -1; }
+  if (!done) { int k; done = talk(U, U->resWon ? 310 : 240, U->resWon ? 21 : 136, 330, dt); k = U->page < U->pg.n ? U->page : U->pg.n - 1; if (U->pg.big[k] && !U->bigSeen) { U->bigSeen = 1; se(U, "KD_SE_res_01"); } if (U->resWon && U->kin == 5 && !U->said) { U->said = 1; U->bgmAt = U->t + 0.01; } if (U->resWon && U->page >= U->endPage && !U->said) { U->said = 1; se(U, "KD_SE_res_00"); U->bgmAt = U->t + 2.6; } if (done) U->focus = -1; }
   if (U->bgmAt > 0 && U->t > U->bgmAt) { U->bgmAt = 0; ksound_bgm(U->A, "KD_BGM_04"); }
   if ((U->bigSeen || done) && P->x) { KStyle st = ktext_style(15, 0.478, 0.23, 0, 2); st.shadow[0] = st.shadow[1] = st.shadow[2] = 1; if (!U->resWon) st = ktext_style(15, 1, 1, 1, 2); st.lead = 20; snprintf(s, sizeof s, "%d", P->x->score); ktext_draw(U->T, s, 0, 127, 470, &st, -1); }
-  else if (U->bigSeen || done) { KStyle st = ktext_style(15, 1, 1, 1, 2); double y = 127; st.lead = 20; kstr_time(U->K, S->frame / 30.0, s, sizeof s); y += ktext_draw(U->T, s, 0, y, 470, &st, -1); khud_size(S->diam, s, sizeof s); y += ktext_draw(U->T, s, 0, y, 470, &st, -1); snprintf(s, sizeof s, "%d", S->picked); ktext_draw(U->T, s, 0, y, 470, &st, -1); }
+  else if (U->bigSeen || done) { KStyle st = ktext_style(15, 1, 1, 1, 2); double y = 127; st.lead = 20; if (P->mode == KM_STORY) { kstr_time(U->K, S->frame / 30.0, s, sizeof s); y += ktext_draw(U->T, s, 0, y, 470, &st, -1); } khud_size(S->diam, s, sizeof s); y += ktext_draw(U->T, s, 0, y, 470, &st, -1); snprintf(s, sizeof s, "%d", S->picked); ktext_draw(U->T, s, 0, y, 470, &st, -1); }
   if (done) { int a = pill(U, kstr_tr(U->K, "Retry"), 12, 289, 0, 1, 0), b = pill(U, kstr_tr(U->K, "Stage select"), 32 + ktext_width(U->T, kstr_tr(U->K, "Retry"), 12) + 10, 289, 0, 0, 0); if (a) U->intro1 = 1, U->cmd = KC_RESTART; else if (b || U->back) { U->cmd = KC_LEAVE; kui_goto(U, KS_STAGE); } }
 }
 static void navigate(KUi *U) {   /* to the nearest spot in that direction, as in pad.js */

@@ -11,7 +11,7 @@ static void camStep(KPlay *P) {   /* a new row only when no move is running; the
   r = P->camRow < 0 ? -1 : ksim_cam_next(P->S, P->camRow); if (r < 0 || r == P->camRow) return; P->camTo = ksim_cam(P->S, r); P->camRow = r; P->cam.far = P->camTo.far; P->camLeft = 32; P->camStepped = 1;
   P->camVel[0] = (P->camTo.back - P->cam.back) / 32; P->camVel[1] = (P->camTo.up - P->cam.up) / 32; P->camVel[2] = (P->camTo.ahead - P->cam.ahead) / 32; P->camVel[3] = (P->camTo.lookUp - P->cam.lookUp) / 32;
 }
-void kplay_options(KPlay *P) { KSim *S = P->S; if (!S) return; S->climbLock = P->climb; S->climbFast = P->climbFast; S->convMul = P->convFast ? 4 : 1; S->dashRefill = P->refill; S->dashInf = P->dashInf; S->noCrumble = P->noCrumble; S->gatePass = P->gatePass; }
+void kplay_options(KPlay *P) { KSim *S = P->S; if (!S) return; S->climbLock = P->climb; S->climbFast = P->climbFast; S->convMul = P->convFast ? 4 : 1; S->dashRefill = P->refill; S->dashInf = P->dashInf; S->noCrumble = P->noCrumble; S->holdSoft = P->holdSoft; S->gatePass = P->gatePass; }
 int kplay_start(KPlay *P, KFiles *f, const char *stage, int mode) {
   char n[64]; size_t len; unsigned char *js; KOpts o; KInput no; int i, still; static const char SET[] = "STJET"; static const int TL[5] = { 2, 3, 4, 5, 1 };
   snprintf(n, sizeof n, "data/%.7s/play.json", stage); if (!(js = kfiles_read(f, n, &len))) return 0; memset(&o, 0, sizeof o); o.set = SET[mode]; o.noTarget = mode != KM_STORY; if (P->S) ksim_free(P->S);
@@ -21,8 +21,9 @@ int kplay_start(KPlay *P, KFiles *f, const char *stage, int mode) {
   memset(P->got, 0, sizeof P->got); P->last = NULL; P->gone = P->fell = 0; kplay_options(P);
   P->lost = P->over = P->walk = P->walkT = P->faceN = P->faceT = 0; P->face = 1; P->pulse = 0; kextra_end(P); if (mode == KM_EXTRA && !kextra_start(P, f)) return 0; return 1;
 }
+static void idle(KPlay *P) { P->walk = 0; if (P->face != 1) { P->face = 1; P->faceT = P->faceN = 0; } else { P->faceT += 1024; P->faceN = (P->faceN + (P->faceT >> 12)) % 4; P->faceT &= 4095; } }
 void kplay_step(KPlay *P, const KInput *in) {
-  KSim *S = P->S; double L, R; int i; memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; memcpy(P->prevR, S->R, sizeof P->prevR); P->camPrev = P->cam; P->pulse *= 0.7396; if (S->won || P->lost) { P->over = 1; return; } if (P->x) { KInput q = *in; kextra_pre(P, &q); ksim_step(S, &q); kextra_mid(P); } else ksim_step(S, in); camStep(P);
+  KSim *S = P->S; double L, R; int i; memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; memcpy(P->prevR, S->R, sizeof P->prevR); P->camPrev = P->cam; P->pulse *= 0.7396; if (S->won || P->lost) { P->over = 1; S->nev = 0; P->camStepped = 0; if (S->won) camStep(P); idle(P); return; }   /* the pull-back of the camera and the prince go on, nothing else (Nonny 2026-12-23, A259) */ if (P->x) { KInput q = *in; kextra_pre(P, &q); ksim_step(S, &q); kextra_mid(P); } else ksim_step(S, in); camStep(P);
   for (i = 0; i < S->nev; i++) if (S->ev[i].type == KE_PICKUP) { int k = (int)(S->ev[i].o->info - S->infos); P->pulse = fmin(1, P->pulse + 0.6); P->last = S->ev[i].o->info; if (k >= 0 && k < 128) P->got[k] = 1; } else if (S->ev[i].type == KE_RECOVER) { P->fell++; memcpy(P->prevPos, S->pos, sizeof P->prevPos); P->prevYaw = S->yaw; memcpy(P->prevR, S->R, sizeof P->prevR); camInit(P); }
   if (P->x) kextra_post(P);
   if (!S->won && (P->x ? kextra_time(P) : S->frame / 30.0) >= P->timeLimit) { if (P->mode == KM_TIME || P->mode == KM_EXTRA) S->won = 1; else P->lost = 1; }

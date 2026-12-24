@@ -36,7 +36,7 @@ static void galHud(const KHud *U, KDraw *D, const KPlay *P, double W, double H) 
 void khud_draw(const KHud *U, KDraw *D, const KPlay *P, int pw, int ph, double density) {
   static const double DARK[4] = { 0, 0, 0, 0.4 }, GOLD[4] = { 1, 0.824, 0.29, 1 }, GREY[4] = { 0.533, 0.533, 0.533, 1 }; const KSim *S = P->S; double cw = pw / density, ch = ph / density, us = fmax(1, fmin(2.4, fmin(cw, ch) / 700)), W = cw / us, H = ch / us, gs = fmax(120, fmin(190, fmin(W, H) * 0.3)); char s[40];
   kdraw_2d(D, W, H);
-  { double prog = P->mode == KM_EXACT ? 0 : fmin(1.5, (S->diam - S->startDiam) / fmax(S->goal - S->startDiam, 1e-6)), g = gs * (0.3 + 0.7 * prog), pul = 0.05 * sin(PI / 4 * (S->frame / 3 + 1)), b = g * (1 + pul), f = g * (1 - pul); part(D, U->back, 1, 1, 0, 0, 1, 1, 0, 0, b, b, 0.78); part(D, U->front, 1, 1, 0, 0, 1, 1, 0, 0, f, f, 0.78); }
+  if (P->mode != KM_EXACT) { double prog = fmin(1.5, (S->diam - S->startDiam) / fmax(S->goal - S->startDiam, 1e-6)), g = gs * (0.3 + 0.7 * prog), pul = 0.05 * sin(PI / 4 * (S->frame / 3 + 1)), b = g * (1 + pul), f = g * (1 - pul); part(D, U->back, 1, 1, 0, 0, 1, 1, 0, 0, b, b, 0.78); part(D, U->front, 1, 1, 0, 0, 1, 1, 0, 0, f, f, 0.78); }
   if (P->mode != KM_EXACT) { if (P->x && P->x->kind == KX_PAC && P->pacHud) snprintf(s, sizeof s, "%d", kextra_left(P)); else khud_size(S->diam, s, sizeof s); number(D, U->numW, s, 10, gs * 0.64, gs * 0.26, 1); }
   if (P->x) { if (P->x->kind == KX_KUMA) kumaHud(U, D, P->x, W, H, gs, P->combo3); else if (P->x->kind == KX_PAC) pacMap(D, P, W, gs); else galHud(U, D, P, W, H); }
   { double ts = fmax(64, fmin(96, fmin(W, H) * 0.16)), tx = W - ts - 12, ty = 12;

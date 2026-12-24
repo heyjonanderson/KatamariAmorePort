@@ -23,6 +23,7 @@
   // MonoHit.cppi gYm_MonoHitSetInfo: catch diameter (mm) from box volume * volume ratio / GetRatio, as a sphere
   const CLIMB = 0.5;                 // PLACEHOLDER (P19, A98): too-big objects whose top is at most CLIMB * radius above the ball's bottom are rolled onto at once, like the step-up. Anything higher is climbed with the engine's wall climb
   // Wall climb (KatamariMain sClimbWall/sClimbWallTop, KatamariHit sCheckClimbWall/sEnableClimbWall/gYm_KatamariDisableClimbWall; constants from the KATA_CLIMB_PARAM struct in the binary, A79, A98)
+  const DASH_FLY = 5;   // frames off the ground that end a dash
   const CW = { angleCos: Math.cos(0.4 * Math.PI / 2), distRatio: 0.7, topTime: 10, maxSpd: 0.95, forbid: 10, accel: 0.1, speedPerDiam: 0.015, camCos: Math.cos(Math.PI / 3) };
   let GRID = 40;                                                  // set per stage in create: big stages (the ball starts at metres) need bigger cells
 
@@ -673,8 +674,12 @@
     if (spd * refp > 0 && crumbleOn) crumbleHit(S, spd * refp, V, vmax);
     S.events.push({ type: 'bounce', v: S.reflVy, fall: T[1] });
   }
+  // VOLUME_LIMIT, the same in every stage file, and gYm_KataCheckCrumble (A259): once the ball has reached the first size a crash takes nothing more off at the second size or under it (cm)
+  const LIMIT = [[100, 80], [50, 40], [40, 30], [15, 10], [5, 5]];
+  function sizeLimit(S) { for (const l of LIMIT) if (S.diam >= l[0]) { if (l[0] >= (S.lim0 || 0)) { S.lim0 = l[0]; S.lim1 = l[1]; } return; } }
+  const canCrumble = S => !(S.lim0 && S.diam <= S.lim1);
   function crumbleHit(S, total, vIn, vmax) {                 // gYm_MonoCrumble
-    if (S.noCrumble) return;   // optional (Easy preset, A195): a crash does not shake objects off the ball
+    if (S.noCrumble || !canCrumble(S)) return;   // optional (Easy preset, A195): a crash does not shake objects off the ball
     if (total <= CR.angle || S.crumbleCool > 0) return;
     const smin = vmax * CR.spd, cs = Math.max(0, Math.min(vIn, vmax) - smin) / (vmax - smin); if (cs <= 0) return;
     const power = (total - CR.angle) / (1 - CR.angle);
@@ -714,13 +719,14 @@
     if (!count) { S.holdTime = 0; S.holdIn = false; return; }
     S.holdIn = true; S.holdTime++;
     if (S.holdTime >= HOLD.time) {
-      if (S.crumbled === crumbledBefore && !S.noCrumble) crumbleVol(S, HOLD.half * CR.vol * S.volume, HOLD.half);
+      if (S.crumbled === crumbledBefore && !S.noCrumble && !S.holdSoft && canCrumble(S)) crumbleVol(S, HOLD.half * CR.vol * S.volume, HOLD.half);
       S.holdTime = 1;
     }
   }
   function holdCrumble(S) {                                  // sCrumbleHoldInWall
     if (S.noCrumble) return;   // the switch also covers a squeeze (tester 2026-12-19)
-    crumbleVol(S, HOLD.tiny * CR.vol * S.volume, HOLD.tiny);
+    if (S.holdSoft) { if (S.frame < (S.holdNext || 0)) return; S.holdNext = S.frame + 30; }   // not in Classic (A259): a stuck ball gives at most one object a second. The original sheds on every frame of a squeeze (Nonny's clip: 26 objects in 3 seconds)
+    else crumbleVol(S, HOLD.tiny * CR.vol * S.volume, HOLD.tiny);
     for (let i = 0; i < S.ibiList.length; i++) {            // one lump object per call: gYm_MonoCrumbleForceMono(mc, 1.0, 0.35)
       const o = S.ibiList[i]; if (S.holdSeen.has(o)) continue; S.holdSeen.add(o);
       o.crumbleVol -= CR.vol * S.volume * HOLD.lump;
@@ -817,7 +823,7 @@
   function step(S, input) {
     const pos0 = S.pos.slice();   // P20: where the ball started the frame, for the roll
     const passP0 = S.pos.slice();   // for the pass-through guard at the end of the step (A179)
-    S.frame++; S.events.length = 0; moveMonos(S); flyMonos(S); animMonos(S); if (S.crumbleCool > 0) S.crumbleCool--;
+    S.frame++; S.events.length = 0; sizeLimit(S); moveMonos(S); flyMonos(S); animMonos(S); if (S.crumbleCool > 0) S.crumbleCool--;
     let inp = input.L !== undefined ? input : Object.assign(tank(input.fwd || 0, input.turn || 0), { dash: input.dash, tap: input.tap, flip: input.flip, P: input.fwd ? Math.abs(input.fwd) : undefined });
     const R = radius(S), stepUp = Math.max(0.5 * R, 1.0), climb = Math.max(CLIMB * R, 1.0), tp = tableParams(S);
     const cw = S.cw, cwWasOn = cw.on, stepW = cw.on ? 0.05 : stepUp, climbW = cw.on ? 0.05 : climb;   // while climbing the ball has to get fully above a ledge: no step-up allowance
@@ -857,7 +863,7 @@
       if (ds.forbid) {
         dashCancel(S, true); ds.w = 0;
         if (--ds.fw <= 0) { ds.forbid = false; ds.fw = 0; ds.dur = DASH.maxDur; }
-      } else if (!ds.spin && S.flyT >= 1) dashCancel(S, true);   // KSTAT Fly: at once when the ball leaves the ground (OujiDash.cppi 118 to 128, A257; I had guessed 5 frames)
+      } else if (!ds.spin && S.flyT >= DASH_FLY) dashCancel(S, true);   // KSTAT Fly (OujiDash.cppi 118 to 128). There it ends at once, but the original's lumpy ball touches the ground with every lump, and this one is off it for a frame or two at each bump, which ended nearly every dash (Nonny 2026-12-23, A259)
       else {
         let ended = false;
         if (ds.n !== 0 && ds.on && --ds.dur <= 0) { ended = true; ds.forbid = true; ds.fw = DASH.forbid; ds.dur = DASH.maxDur; ds.w = 0; dashCancel(S, true); }
@@ -1091,7 +1097,7 @@
       else cwOff();
       if (S.ray && cw.on && S.ib.st) ibReset();                                        // sReaction: climbing ends the lump state
       if (cw.on) {                                                                      // sClimbWall
-        if (cw.top) { cw.topT++; if (cw.topT > CW.topTime) cwOff(); }
+        if (cw.top) { cw.topT++; if (cw.topT > (S.climbFast ? 2 : CW.topTime)) cwOff(); }
         else {
           const reach = CW.distRatio * S.diam; let now = Math.max(0, S.pos[1] - cw.startY);
           if (now < reach) {
