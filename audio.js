@@ -12,7 +12,8 @@
     try { if (root.navigator && root.navigator.audioSession) root.navigator.audioSession.type = 'playback'; } catch (e) { }
     ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
     bgmGain = ctx.createGain(); bgmGain.gain.value = 0.55; bgmGain.connect(master); seGain = ctx.createGain(); seGain.gain.value = 0.9; seGain.connect(master);
-    return ctx;
+    // where the browser lets a page play at once (the page before it was tapped), the music does not wait for the next key or tap (Nonny 2026-12-23: 2 seconds late after the results, A260)
+    ctx.onstatechange = () => settle(); setTimeout(settle, 0); return ctx;
   }
   // The shortest sounds (under 0.2 s) are plain WAV: Firefox on Android gave no sound for the 0.1 s Pac-Man dot sounds as AAC (tester 2026-12-19, A224)
   const WAVS = new Set(['galaga_21', 'KD_SE_oujih_00', 's11', 's12', 'KD_SE_common_00', 'KD_SE_common_02', 'KD_SE_game_02', 'galaga_04']);
@@ -27,6 +28,9 @@
     pending.set(name, p); return p;
   }
   const PLAIN = new Set(['BGM_ST04', 'BGM_ST17', 'KD_BGM_00', 'KD_BGM_01', 'KD_BGM_05', 'KD_BGM_06']);   // music in one piece; the rest is an intro (_A) and a loop (_B)
+  // The long menu tracks (3 and 4.5 minutes) are streamed: decoding a whole one took seconds on every page before its first note (A260). Not for imported data (CAF), and if the browser refuses the element, the old way
+  const LONG = new Set(['KD_BGM_01', 'KD_BGM_05']), els = new Map();
+  function streamOf(stem) { const D = root.KData; if (!LONG.has(stem) || typeof Audio === 'undefined' || els.get(stem) === null || (D && D.imported)) return null; let e = els.get(stem); if (!e) { const el = new Audio(BASE + stem + '.m4a'); el.loop = true; el.preload = 'auto'; try { e = { el, node: ctx.createMediaElementSource(el) }; } catch (x) { els.set(stem, null); return null; } els.set(stem, e); } return e; }
   let cafP = null;
   function cafLib() { return root.KImp_caf ? Promise.resolve() : cafP || (cafP = new Promise((ok, no) => { const s = root.document.createElement('script'); s.src = 'imp/audio_caf.js?v=1'; s.onload = ok; s.onerror = no; root.document.head.appendChild(s); })); }
   // Cutting a source in the middle of a sample made a short odd tone (tester 2026-12-09, A173): the track gain ramps to zero over 0.15 s and the sources stop after that
@@ -37,6 +41,8 @@
     if (wantBgm === stem && bgmNodes.length) return;   // already playing: do not restart on every screen
     wantBgm = stem; if (!ensure()) return;   // the context can be made and can decode before the first tap (it stays suspended), so the music is ready the moment the tap unlocks it
     // The intro is short (2 to 15 s) and the loop is long: Firefox on an Android tablet takes 4 to 5 s to decode a loop, and nothing played until both were ready (tester 2026-12-19, A224). The intro now starts as soon as it is there and the loop is hung on its end; a loop that comes too late starts at once
+    const sm = streamOf(stem);
+    if (sm) { if (!started) return; const c0 = ++bgmCall; dropBgm(); const g = ctx.createGain(); g.connect(bgmGain); sm.node.disconnect(); sm.node.connect(g); try { sm.el.currentTime = 0; } catch (e) { } const n = { stop() { sm.el.pause(); } }; bgmNodes.push(n); bgmTg = g; try { await sm.el.play(); return; } catch (e) { if (wantBgm !== stem || c0 !== bgmCall) return; els.set(stem, null); bgmNodes = []; bgmTg = null; } }
     const call = ++bgmCall, plain = PLAIN.has(stem), pb = plain ? load(stem) : load(stem + '_B'), a = plain ? null : await load(stem + '_A'), live = () => started && wantBgm === stem && call === bgmCall; let tg = null, t = 0;
     const open = () => { dropBgm(); tg = ctx.createGain(); tg.connect(bgmGain); bgmTg = tg; t = ctx.currentTime + 0.05; }, intro = () => { const s = ctx.createBufferSource(); s.buffer = a; s.connect(tg); s.start(t); bgmNodes.push(s); t += a.duration; };
     if (a && live()) { open(); intro(); }
@@ -86,5 +92,5 @@
   root.addEventListener('pagehide', () => { for (const n of bgmNodes) { try { n.stop(); } catch (e) { } } bgmNodes = []; try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { } started = false; });
   root.addEventListener('pageshow', e => { if (e.persisted) start(); });
   if (root.document) root.document.addEventListener('visibilitychange', () => { if (!root.document.hidden && ctx && ctx.state !== 'running') { started = false; start(); } });
-  root.KSnd = { bgm, talk, preBgm: ns => { if (ensure()) (async () => { for (const n of ns) { if (PLAIN.has(n)) await load(n); else { await load(n + '_A'); await load(n + '_B'); } } })(); }, stopBgm, stopJingles, se, start, setMuted, isMuted: () => muted, preload: names => { if (ensure()) names.forEach(load); } };
+  root.KSnd = { bgm, talk, preBgm: ns => { if (ensure()) (async () => { for (const n of ns) { if (streamOf(n)) continue; if (PLAIN.has(n)) await load(n); else { await load(n + '_A'); await load(n + '_B'); } } })(); }, stopBgm, stopJingles, se, start, setMuted, isMuted: () => muted, preload: names => { if (ensure()) names.forEach(load); } };
 })(typeof window !== 'undefined' ? window : globalThis);

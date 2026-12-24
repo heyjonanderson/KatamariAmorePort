@@ -23,7 +23,7 @@
   // MonoHit.cppi gYm_MonoHitSetInfo: catch diameter (mm) from box volume * volume ratio / GetRatio, as a sphere
   const CLIMB = 0.5;                 // PLACEHOLDER (P19, A98): too-big objects whose top is at most CLIMB * radius above the ball's bottom are rolled onto at once, like the step-up. Anything higher is climbed with the engine's wall climb
   // Wall climb (KatamariMain sClimbWall/sClimbWallTop, KatamariHit sCheckClimbWall/sEnableClimbWall/gYm_KatamariDisableClimbWall; constants from the KATA_CLIMB_PARAM struct in the binary, A79, A98)
-  const DASH_FLY = 5;   // frames off the ground that end a dash
+  const DASH_FLY = 5, DASH_HOP = 15;   // frames off the ground that end a dash, and outside Classic the longest hop that keeps one: a lumpy ball hops 5 to 11 frames at a bump
   const CW = { angleCos: Math.cos(0.4 * Math.PI / 2), distRatio: 0.7, topTime: 10, maxSpd: 0.95, forbid: 10, accel: 0.1, speedPerDiam: 0.015, camCos: Math.cos(Math.PI / 3) };
   let GRID = 40;                                                  // set per stage in create: big stages (the ball starts at metres) need bigger cells
 
@@ -546,7 +546,7 @@
     return { back: -r[3], up: -r[2], ahead: r[7], lookUp: -r[6], far: r[9] };
   }
   // gYm_OujiDashCancel: Dash, WheelSpin and the stroke count off. The stroke timer and the budget stay (a held key needs a fresh press, my dashLock)
-  function dashCancel(S, keepLock) { const d = S.dS; d.on = false; d.spin = false; d.start = false; d.n = 0; S.dash = false; S.wheelSpin = false; if (!keepLock) S.dashLock = true; }
+  function dashCancel(S, keepLock) { const d = S.dS; d.on = false; d.spin = false; d.start = false; d.n = 0; S.dash = false; S.wheelSpin = false; if (!keepLock) { S.dashLock = true; S.lockT = 0; } }
   // Convenience for keyboards and bots: forward/turn (turn > 0 turns left, toward +yaw) -> two stick values
   function tank(fwd, turn) { const c = v => Math.max(-1, Math.min(1, v)); return { L: c(fwd - turn), R: c(fwd + turn) }; }
 
@@ -667,7 +667,7 @@
     const half = S.forceReflect && wallHit ? 0.5 : 1;                            // sw_force_sub_spd: forced reflection with a wall hit halves f32Velocity first
     if (wallHit) { S.reflV = [r[0] * REFL * V * half, r[2] * REFL * V * half]; S.reflVy = r[1] * REFL * V * half; }   // a wall hit takes the wall branch: f32Reflection x f32Velocity on all three axes
     else { S.reflV = [r[0] * 0.95 * V, r[2] * 0.95 * V]; S.reflVy = r[1] * REFL * V; }
-    dashCancel(S);                                           // gYm_OujiDashCancel
+    if (!S.soft || S.flyT > DASH_HOP) dashCancel(S);         // gYm_OujiDashCancel. Outside Classic a landing after a short hop keeps the dash (A260)
     // sGetSpeedRatio: a forced reflection uses the speed type (0 to 1 over a quarter of the top speed), otherwise the fall time
     const spd = S.forceReflect ? Math.max(0, Math.min(1, (Math.min(1, V / vmax) - 0.25) / 0.25)) : Math.max(0, Math.min(1, (S.fallT - FALL_MIN) / (FALL_MAX - FALL_MIN)));
     const crumbleOn = !(S.forceReflect && !wallHit) && !(S.fastHit && S.ib && S.ib.st);   // sw_crumble is off for ForceReflect without a wall hit; HitFast during a lump rock zeroes the power
@@ -719,13 +719,13 @@
     if (!count) { S.holdTime = 0; S.holdIn = false; return; }
     S.holdIn = true; S.holdTime++;
     if (S.holdTime >= HOLD.time) {
-      if (S.crumbled === crumbledBefore && !S.noCrumble && !S.holdSoft && canCrumble(S)) crumbleVol(S, HOLD.half * CR.vol * S.volume, HOLD.half);
+      if (S.crumbled === crumbledBefore && !S.noCrumble && !S.soft && canCrumble(S)) crumbleVol(S, HOLD.half * CR.vol * S.volume, HOLD.half);
       S.holdTime = 1;
     }
   }
   function holdCrumble(S) {                                  // sCrumbleHoldInWall
     if (S.noCrumble) return;   // the switch also covers a squeeze (tester 2026-12-19)
-    if (S.holdSoft) { if (S.frame < (S.holdNext || 0)) return; S.holdNext = S.frame + 30; }   // not in Classic (A259): a stuck ball gives at most one object a second. The original sheds on every frame of a squeeze (Nonny's clip: 26 objects in 3 seconds)
+    if (S.soft) { if (S.frame < (S.holdNext || 0)) return; S.holdNext = S.frame + 30; }   // not in Classic (A259): a stuck ball gives at most one object a second. The original sheds on every frame of a squeeze (Nonny's clip: 26 objects in 3 seconds)
     else crumbleVol(S, HOLD.tiny * CR.vol * S.volume, HOLD.tiny);
     for (let i = 0; i < S.ibiList.length; i++) {            // one lump object per call: gYm_MonoCrumbleForceMono(mc, 1.0, 0.35)
       const o = S.ibiList[i]; if (S.holdSeen.has(o)) continue; S.holdSeen.add(o);
@@ -855,7 +855,7 @@
       if (tap === undefined) {   // a held dash key or button taps by itself every DASH.repeat frames
         const h = !!inp.dash;
         if (!h) { S.dashLock = false; S.dashRep = 0; tap = false; }
-        else if (S.dashLock) tap = false;
+        else if (S.dashLock) { tap = false; if (S.soft && ++S.lockT >= 15) S.dashLock = false; }   // a held button starts a new dash half a second after a hit, except in Classic (A260). The original has only the strokes, which never lock
         else { tap = !S.dashHeld || ++S.dashRep >= DASH.repeat; if (tap) S.dashRep = 0; }
         S.dashHeld = h;
       } else S.dashLock = false;
@@ -863,7 +863,7 @@
       if (ds.forbid) {
         dashCancel(S, true); ds.w = 0;
         if (--ds.fw <= 0) { ds.forbid = false; ds.fw = 0; ds.dur = DASH.maxDur; }
-      } else if (!ds.spin && S.flyT >= DASH_FLY) dashCancel(S, true);   // KSTAT Fly (OujiDash.cppi 118 to 128). There it ends at once, but the original's lumpy ball touches the ground with every lump, and this one is off it for a frame or two at each bump, which ended nearly every dash (Nonny 2026-12-23, A259)
+      } else if (!ds.spin && S.flyT >= (S.soft ? DASH_HOP + 1 : DASH_FLY)) dashCancel(S, true);   // KSTAT Fly (OujiDash.cppi 118 to 128). There it ends at once, but the original's lumpy ball touches the ground with every lump, and this one is off it for a frame or two at each bump, which ended nearly every dash (Nonny 2026-12-23, A259)
       else {
         let ended = false;
         if (ds.n !== 0 && ds.on && --ds.dur <= 0) { ended = true; ds.forbid = true; ds.fw = DASH.forbid; ds.dur = DASH.maxDur; ds.w = 0; dashCancel(S, true); }
@@ -1122,7 +1122,7 @@
           if (refp > 0) {
             const hv = S.ray && S.forceReflect ? 0.5 : 1;                             // sw_force_sub_spd: a forced reflection with walls halves the speed first
             S.reflV = [(ux - 2 * inner * nx) * REFL * vIn * hv, (uz - 2 * inner * nz) * REFL * vIn * hv];
-            dashCancel(S);                                  // gYm_OujiDashCancel: the dash needs new strokes
+            if (!S.soft || refp > 0.3) dashCancel(S);       // gYm_OujiDashCancel: the dash needs new strokes. Any touch in the original; outside Classic a graze (under 27 degrees) does not count, or a lumpy ball could hardly dash (Nonny 2026-12-23, A260)
             if (Math.min(1, vIn / vmax) > 0.3 && refp > 0.3 && !(S.crushCool > 0)) { S.events.push({ type: 'crush', wall: true }); S.crushCool = 8; }   // my 8 frame gap so a ball ground against a wall does not stutter the sound   // reqCrush when speed ratio and angle power both pass 0.3
           }
         }

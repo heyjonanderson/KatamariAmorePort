@@ -145,7 +145,7 @@ void ksim_table(const KSim *S, KTab *q) {
 }
 static void grow(KSim *S, double add) { double r0 = radius(S); S->volume = F32(S->volume + F32(add)); S->diam = diamFromVol(S->volume + S->vvol); if (S->diam > 99900) S->diam = 99900; S->pos[1] += radius(S) - r0; }
 void ksim_set_vvol(KSim *S, double v) { double r0; if (v == S->vvol) return; r0 = radius(S); S->vvol = v; S->diam = diamFromVol(S->volume + v); if (S->diam > 99900) S->diam = 99900; S->pos[1] += radius(S) - r0; }
-static void dashCancel(KSim *S, int keepLock) { S->dS.on = S->dS.spin = S->dS.start = S->dS.n = 0; S->dash = S->wheelSpin = 0; if (!keepLock) S->dashLock = 1; }
+static void dashCancel(KSim *S, int keepLock) { S->dS.on = S->dS.spin = S->dS.start = S->dS.n = 0; S->dash = S->wheelSpin = 0; if (!keepLock) { S->dashLock = 1; S->lockT = 0; } }
 static int stuckAt(const KSim *S, const KObj *o) { return o->state == KO_MAP && !(o->catchMm <= S->diam * 10) && !passes(S, o); }
 
 /* ---- paths ---- */
@@ -267,7 +267,7 @@ static double impactPower(double vx, double vz, double nx, double nz, double vIn
   double inner, ref, sp; if (vIn < 1e-6) return 0; inner = (vx * nx + vz * nz) / vIn; if (inner >= 0) return 0; ref = (jacos(dmax(-1, inner)) - PI / 2) / (PI / 2); sp = dmax(0, dmin(1, (dmin(1, vIn / vmax) - 0.25) / 0.25)); return sp * ref;
 }
 static void holdCrumble(KSim *S) {
-  int i; if (S->noCrumble) return; if (S->holdSoft) { if (S->frame < S->holdNext) return; S->holdNext = S->frame + 30; } else crumbleVol(S, 0.008 * 0.03 * S->volume, 0.008);
+  int i; if (S->noCrumble) return; if (S->soft) { if (S->frame < S->holdNext) return; S->holdNext = S->frame + 30; } else crumbleVol(S, 0.008 * 0.03 * S->volume, 0.008);
   for (i = 0; i < S->nibi; i++) { KObj *o = S->ibi[i]; if (o->holdSeen) continue; o->holdSeen = 1; o->crumbleVol -= 0.03 * S->volume * 0.35; if (o->crumbleVol <= 0) { int k = indexIn(S->attached, S->nattached, o); if (k >= 0) { ksim_crumble_one(S, k, 1.0); S->crumbled++; event(S, KE_CRUMBLE)->n = 1; } } break; }
 }
 typedef struct { double n[2]; KObj *o; } Wall;
@@ -280,7 +280,7 @@ static void holdInWall(KSim *S, const Wall *w, int nw, int before) {
 #define HD(a, b) acosc(S->hold[a].n[0] * S->hold[b].n[0] + S->hold[a].n[1] * S->hold[b].n[1])
   if (S->hold[0].wc && S->hold[1].wc && S->hold[2].wc && HD(0, 1) >= AF && HD(0, 2) < AS) { count = 1; holdCrumble(S); }
   if (!count) { S->holdTime = 0; S->holdIn = 0; return; } S->holdIn = 1; S->holdTime++;
-  if (S->holdTime >= 15) { if (S->crumbled == before && !S->noCrumble && !S->holdSoft && canCrumble(S)) crumbleVol(S, 0.5 * 0.03 * S->volume, 0.5); S->holdTime = 1; }
+  if (S->holdTime >= 15) { if (S->crumbled == before && !S->noCrumble && !S->soft && canCrumble(S)) crumbleVol(S, 0.5 * 0.03 * S->volume, 0.5); S->holdTime = 1; }
 }
 static void landingBounce(KSim *S, double vmax, const double *nrm) {
   double T[3], V, n[3], d[3], inner, refp, r[3], half, spd, l; if (S->flyT < FLY_MIN && !S->forceReflect) return;
@@ -289,7 +289,7 @@ static void landingBounce(KSim *S, double vmax, const double *nrm) {
   SET3(d, T[0] / V, T[1] / V, T[2] / V); inner = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]; if (inner >= 0) return; refp = (jacos(dmax(-1, inner)) - PI / 2) / (PI / 2); if (refp <= 0) return;
   SET3(r, d[0] - 2 * inner * n[0], d[1] - 2 * inner * n[1], d[2] - 2 * inner * n[2]); half = S->forceReflect && S->hasWallN ? 0.5 : 1;
   if (S->hasWallN) { S->reflV[0] = r[0] * REFL * V * half; S->reflV[1] = r[2] * REFL * V * half; S->reflVy = r[1] * REFL * V * half; } else { S->reflV[0] = r[0] * 0.95 * V; S->reflV[1] = r[2] * 0.95 * V; S->reflVy = r[1] * REFL * V; }
-  S->hasReflV = S->hasReflVy = 1; dashCancel(S, 0);
+  S->hasReflV = S->hasReflVy = 1; if (!S->soft || S->flyT > 15) dashCancel(S, 0);
   spd = S->forceReflect ? dmax(0, dmin(1, (dmin(1, V / vmax) - 0.25) / 0.25)) : dmax(0, dmin(1, (double)(S->fallT - FALL_MIN) / (FALL_MAX - FALL_MIN)));
   if (spd * refp > 0 && !(S->forceReflect && !S->hasWallN) && !(S->fastHit && S->ib.st)) crumbleHit(S, spd * refp, V, vmax);
   event(S, KE_BOUNCE)->v = S->reflVy;
@@ -406,10 +406,10 @@ void ksim_step(KSim *S, const KInput *in0) {
   S->flipHeld = in.flip; if (S->flipT > 0) { S->yaw += PI / S->flipN; S->flipT--; } else S->yaw += st.turn;
   moveTurn = st.moveTurn && S->flipT == 0 && jhypot2(S->v[0], S->v[1]) > 1e-3; if (moveTurn) { double c = jcos(st.turn), n = jsin(st.turn), ox = S->v[0], oz = S->v[1]; S->v[0] = ox * c + oz * n; S->v[1] = oz * c - ox * n; }
   { int tap = in.tap;                                                                /* dash strokes */
-    if (tap < 0) { if (!in.dash) { S->dashLock = 0; S->dashRep = 0; tap = 0; } else if (S->dashLock) tap = 0; else { tap = !S->dashHeld || ++S->dashRep >= 5; if (tap) S->dashRep = 0; } S->dashHeld = !!in.dash; } else S->dashLock = 0;
+    if (tap < 0) { if (!in.dash) { S->dashLock = 0; S->dashRep = 0; tap = 0; } else if (S->dashLock) { tap = 0; if (S->soft && ++S->lockT >= 15) S->dashLock = 0; } else { tap = !S->dashHeld || ++S->dashRep >= 5; if (tap) S->dashRep = 0; } S->dashHeld = !!in.dash; } else S->dashLock = 0;
     S->dS.start = 0;
     if (S->dS.forbid) { dashCancel(S, 1); S->dS.w = 0; if (--S->dS.fw <= 0) { S->dS.forbid = 0; S->dS.fw = 0; S->dS.dur = 240; } }
-    else if (!S->dS.spin && S->flyT >= 5) dashCancel(S, 1);
+    else if (!S->dS.spin && S->flyT >= (S->soft ? 16 : 5)) dashCancel(S, 1);
     else if (S->dS.n != 0 && S->dS.on && --S->dS.dur <= 0) { S->dS.forbid = 1; S->dS.fw = 240; S->dS.dur = 240; S->dS.w = 0; dashCancel(S, 1); }
     else { int trig = 0; if (tap) { S->dS.dw = 1; S->dS.w = 14; S->dS.n++; trig = 1; }
       if (S->dS.w != 0) { int c1 = 3, c2 = c1 + (S->diam < 50 ? 3 : S->diam < 100 ? 4 : S->diam < 500 ? 5 : S->diam < 1000 ? 6 : 7); S->dS.w--; if (S->dS.n == c2 && trig) { S->dS.start = 1; event(S, KE_DASH); } if (S->dS.n == c1 && trig) event(S, KE_SPIN); if (S->dS.n >= c2) { S->dS.spin = 0; S->dS.on = 1; } else if (S->dS.n >= c1) { S->dS.spin = 1; S->dS.on = 1; } }
@@ -486,7 +486,7 @@ void ksim_step(KSim *S, const KInput *in0) {
       else { double reach = 0.7 * S->diam, now = dmax(0, S->pos[1] - S->cw.startY), u; if (now < reach) { { double cf = !S->climbFast ? 1 : S->pos[1] > S->cw.wallTop ? 5 : 2; double mx = S->diam * 0.015 * cf; S->cw.speed = dmin(S->cw.speed + (S->climbFast ? dmax(0.1 * cf, mx / 16) : 0.1), mx); } u = S->cw.speed; now += S->cw.speed; if (now > reach) { u -= now - reach; S->cw.top = 1; S->cw.topT = 0; } S->pos[1] += u; } else { S->cw.top = 1; S->cw.topT = 1; } } } }
   if (!S->cw.on && !cwWasOn && nw && vIn > 1e-6 && !S->noReflect) { double sx = 0, sz = 0, sl; for (i = 0; i < nw; i++) { sx += w[i].n[0]; sz += w[i].n[1]; } sl = jhypot2(sx, sz);
     if (sl > 1e-6) { double nx = sx / sl, nz = sz / sl, ux = vx0 / vIn, uz = vz0 / vIn, inner = ux * nx + uz * nz; if (inner < 0) { double refp = (jacos(dmax(-1, inner)) - PI / 2) / (PI / 2), hv = S->forceReflect ? 0.5 : 1; if (refp > 0) {
-      S->reflV[0] = (ux - 2 * inner * nx) * REFL * vIn * hv; S->reflV[1] = (uz - 2 * inner * nz) * REFL * vIn * hv; S->hasReflV = 1; dashCancel(S, 0); if (dmin(1, vIn / vmax) > 0.3 && refp > 0.3 && !(S->crushCool > 0)) { event(S, KE_WALLCRUSH); S->crushCool = 8; } } } } }
+      S->reflV[0] = (ux - 2 * inner * nx) * REFL * vIn * hv; S->reflV[1] = (uz - 2 * inner * nz) * REFL * vIn * hv; S->hasReflV = 1; if (!S->soft || refp > 0.3) dashCancel(S, 0); if (dmin(1, vIn / vmax) > 0.3 && refp > 0.3 && !(S->crushCool > 0)) { event(S, KE_WALLCRUSH); S->crushCool = 8; } } } } }
   { double d[3], D; SET3(d, S->pos[0] - p0[0], S->pos[1] - p0[1], S->pos[2] - p0[2]); D = H3(d);                   /* roll */
     if (S->grounded && !S->cw.on && !S->ib.st && D > dmax(moved, 1e-6) * 1.02 + 1e-6 && D < 3 * R) { const double *g = S->gNorm; double dn = d[0] * g[0] + d[1] * g[1] + d[2] * g[2], tv[3], tl; for (k = 0; k < 3; k++) tv[k] = d[k] - g[k] * dn; tl = H3(tv);
       if (tl > 1e-6) { double a[3], al; SET3(a, g[1] * tv[2] - g[2] * tv[1], g[2] * tv[0] - g[0] * tv[2], g[0] * tv[1] - g[1] * tv[0]); al = H3(a); if (al == 0) al = 1; rollBall(S, a[0] / al, a[1] / al, a[2] / al, tl / R); } }

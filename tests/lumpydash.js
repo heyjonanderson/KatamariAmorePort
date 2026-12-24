@@ -1,0 +1,13 @@
+// A259, A260: a lumpy ball keeps its dash on flat ground, a ball that really falls loses it; the wait at the top of a climb that is too high is short with Climb faster; loss limits
+const fs = require('fs'), path = require('path'), K = require('../sim.js'); let bad = 0; const ok = (n, c, x) => { console.log(c ? 'ok  ' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x)); if (!c) bad++; };
+const play = s => JSON.parse(fs.readFileSync(path.join(__dirname, '../data', s, 'play.json')));
+function lumpy(st, goal, seed) { let r = seed * 7919 + 17; const Q = () => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return r / 0x7fffffff; }, S = K.create(play(st), { set: 'T', noTarget: true }); let g = 0;
+  while (S.diam < goal && g++ < 4000) { const c = S.objs.filter(o => !['ball', 'fly', 'buried'].includes(o.state) && o.boxvol && o.pos && S.info[o.n] && Math.cbrt(o.boxvol) < S.diam * 0.75); if (!c.length) break; const o = c[Math.floor(Q() * c.length)], a = Q() * 6.28, b = Math.acos(2 * Q() - 1), R = S.diam / 2, l = [R * Math.sin(b) * Math.cos(a), R * Math.cos(b), R * Math.sin(b) * Math.sin(a)]; o.pos = S.pos.map((v, i) => v + l[i]); K.attachMono(S, o, l); }
+  for (let i = 0; i < 90; i++) K.step(S, { L: 0, R: 0 }); return S; }
+// a dash that ends with no wall in it ended because of a bump. Held for 60 frames is a full one
+const SOFT = !process.env.HARD; let full = 0, bump = 0, spent = 0, wall = 0, on = 0, tot = 0; for (let h = 0; h < 10; h++) { const S = lumpy('S003', 200 + h * 10, h); S.soft = SOFT; let since = 0, rel = 0, hit = 0; for (let i = 0; i < 900; i++) { const was = S.dash; K.step(S, { L: h % 2 ? 1 : 0.8, R: h % 2 ? 0.8 : 1, P: 1, dash: rel <= 0 }); rel--; if (S.events.some(e => e.type === 'crush')) hit = i; if (S.dash) since++; tot++; if (S.dash) on++;
+  if ((was && !S.dash) || since >= 60) { if (since >= 60) full++; else if (S.dashCool > 0) spent++; else if (i - hit <= 3 || S.crushCool > 0) wall++; else bump++; since = 0; rel = 3; } } }
+ok('few dashes end on a bump', bump <= (full + bump) * 0.25, { full, bump, spent, wall, share: +(on / tot).toFixed(2) });
+{ const S = K.create(play('S001'), { set: 'T', noTarget: true }); for (let i = 0; i < 90; i++) K.step(S, { L: 0, R: 0 }); for (let i = 0; i < 20; i++) K.step(S, { L: 1, R: 1, P: 1, dash: true }); const d = S.dash; S.pos[1] += 60; let n = 0; while (S.dash && n < 30) { K.step(S, { L: 1, R: 1, P: 1, dash: true }); n++; } ok('a fall ends it', d && n <= 7, { d, n }); }
+{ const S = lumpy('S001', 16, 1); ok('limits', S.lim0 === 15 && S.lim1 === 10, [S.diam, S.lim0, S.lim1]); }
+console.log(bad ? 'FAILED' : 'PASS'); process.exit(bad ? 1 : 0);
