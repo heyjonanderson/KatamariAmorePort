@@ -857,7 +857,7 @@
       if (ds.forbid) {
         dashCancel(S, true); ds.w = 0;
         if (--ds.fw <= 0) { ds.forbid = false; ds.fw = 0; ds.dur = DASH.maxDur; }
-      } else if (!ds.spin && S.flyT >= FLY_MIN) dashCancel(S, true);   // KSTAT Fly: guess, A120c
+      } else if (!ds.spin && S.flyT >= 1) dashCancel(S, true);   // KSTAT Fly: at once when the ball leaves the ground (OujiDash.cppi 118 to 128, A257; I had guessed 5 frames)
       else {
         let ended = false;
         if (ds.n !== 0 && ds.on && --ds.dur <= 0) { ended = true; ds.forbid = true; ds.fw = DASH.forbid; ds.dur = DASH.maxDur; ds.w = 0; dashCancel(S, true); }

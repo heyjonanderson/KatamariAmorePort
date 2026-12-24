@@ -15,4 +15,4 @@ Build: `cmake -S native -B build -DCMAKE_PREFIX_PATH=<SDL3>`, then `cmake --buil
 
 Checks: `sim/check_sim.js` (the simulation, bit for bit), `../tests/native_shot.js` (the picture against the web version at the same frame, from the folder or with `PACK=`).
 
-Left, in this order: the Collection, the Records screen, and the opening stories, the King inside the stage with the Royal Rainbow, the options, Pac-Man, Kuma, and Galaga, the importer inside the program, Android.
+Everything in the web version is here except the debug tools. `android/`: the Android app, built by GitHub Actions.

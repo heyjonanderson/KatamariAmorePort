@@ -600,19 +600,16 @@ function drawHud0(dpr) {
   if (UI.EARTH && UI.OUJI) {
     const es = Math.max(120, Math.min(260, H * 0.3)); hx.drawImage(UI.EARTH, 32, 26, 126, 132, W - es * 126 / 132, H - es, es * 126 / 132, es);   // the picture's own edges sit on the screen corner
     const fr = [[0, 1, 2, 3], OPT.idle_off ? [0, 0, 0, 0] : [4, 5, 6, 5], [8, 9, 10, 9]][ouji.hs][ouji.hf], ph = es * 0.66;   // walk, idle, dash or brake: ouji.hs and hf are stepped in princeAnim (A253)
-    const OX = [[24, 146, 268, 390], [20, 144, 267, 386], [22, 143, 265, 382]], OY = [12, 174, 335], rw = ph * 96 / 152;   // frame rectangles measured from the sheet
-    hx.drawImage(S.dashCool > 0 && UI.OUJINS ? UI.OUJINS : UI.OUJI, OX[fr >> 2][fr & 3], OY[fr >> 2], 96, 152, W - rw - es * 0.04, H - ph - es * 0.02, rw, ph);
+    // the whole 60 x 80 cell of the sheet (table 0x8785c: x 1 + 61 col, y 0, 82, 163), so the frames sit on each other like in the original; I had cut each frame on its own and the scuba head moved against him (A257)
+    const rw = ph * 96 / 152, uk = rw / 96, ux = W - rw - es * 0.04 - 22 * uk, uy = H - ph - es * 0.02 - 12 * uk, fc = fr & 3, fw = fr >> 2;
+    hx.drawImage(S.dashCool > 0 && UI.OUJINS ? UI.OUJINS : UI.OUJI, 2 + 122 * fc, [0, 164, 326][fw], 120, 160, ux, uy, 120 * uk, 160 * uk);
     if (S.dashCool > 0 && UI.OUJIPUFF && !OFF('puff')) {   // A210: while the dash is forbidden the tired prince breathes out Nonny's puff, a cloud with a tired face: it drifts up and left from his head, grows and fades, once every 1.2 s
       // each puff leaves the head in a new random direction, kept on the upper half so it stays on the screen and off his face (Nonny 2026-12-19)
       const k = rw / 96, px = W - rw - es * 0.04, py = H - ph - es * 0.02, pn = Math.floor(performance.now() / 1200), t = (performance.now() % 1200) / 1200, h = Math.sin(pn * 127.1 + 3.7) * 43758.5453, a = Math.PI * (0.3 + 0.75 * (h - Math.floor(h)));
       const pw = 56 * k * (0.55 + 0.3 * t), pH = 75 * k * (0.55 + 0.3 * t), d = rw * (0.5 + 0.22 * t), hcx = px + rw * 0.5 + Math.cos(a) * d, hcy = py + ph * 0.24 - Math.sin(a) * d;
       hx.save(); hx.shadowColor = '#5a3a1099'; hx.shadowBlur = Math.max(2, rw * 0.05); hx.globalAlpha = 0.92 * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8); hx.drawImage(UI.OUJIPUFF, Math.min(W - pw, hcx - pw / 2), hcy - pH / 2, pw, pH); hx.restore();
     }
-    if (S.hitWater && UI.OUJI2) {   // in water the HUD puts a snorkel head (GiOUJI2, 35 px cells at (1 + 36 col, 1 + 36 row), the same frame index as the portrait) over the prince's head, 12 px right and 5 px down of the portrait (FUN_00033bac, A139). The two tilted heads for the leaning dash frames have no table entry that I found: their place is a guess
-      const k = rw / 96, px = W - rw - es * 0.04, py = H - ph - es * 0.02, c = fr & 3, r = fr >> 2;
-      if (c < 3 || r === 0) hx.drawImage(UI.OUJI2, 2 + 72 * c, 2 + 72 * r, 70, 70, px + 3 * k, py - 1 * k, 70 * k, 70 * k);   // A196: the first row has four snorkel heads (table 0x878ac: cells (1 + 36 c, 1) for c 0 to 3), so walk frame 3 used to get a dash head and sat wrong
-      else { const t = r === 1 ? [2, 232, 70, 56] : [74, 233, 70, 55]; hx.drawImage(UI.OUJI2, t[0], t[1], t[2], t[3], px + 5 * k, py + 21 * k, t[2] * k, t[3] * k); }
-    }
+    if (S.hitWater && UI.OUJI2) hx.drawImage(UI.OUJI2, 2 + 72 * fc, 2 + 72 * fw, 70, 70, ux + 24 * uk, uy + 10 * uk, 70 * uk, 70 * uk);   // in water: the scuba head (GiOUJI2, cells at 1 + 36 col, 1 + 36 row, table 0x878ac), always 12 right and 5 down of the cell (0x33d58)
   }
   // touch stick: drawn where it is held, and parked at the lower left on touch screens while idle
   { const p = pads.S, coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches && !(document.body.classList.contains('noscreen') && !OPT.keeptouch); if (p || coarse) { const ps = 150, bx = p ? p.ox : ps * 0.75 + 14, by = p ? p.oy : ch - ps * 0.75 - 18;
@@ -702,15 +699,17 @@ function kinStep() {
     k.rb = k.p < 0.15 ? 0 : k.p < 1.15 ? (k.p - 0.15) : k.p < 1.3 ? 1 : cl(1 - (k.p - 1.3) / 1.0); if (k.p > 1.15) k.gone = true; k.blk = cl((k.p - 2.4) / 0.6); if (k.p > 3.05) { kinEnd(); return; }
   }
   $('kinBlk').style.opacity = k.blk;
-  const cv = $('kinCv'), x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, 480, 320); const cx = 240, cy = 59;
+  const cv = $('kinCv'), x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, 480, 320);
+  // While he explains the stage the head goes 10 up and down and the flower 5, one round in 36 frames; at the goodbye both stand still (measured frame by frame in the John's Room story video, A257)
+  const bob = k.rainbow || k.t < 0.55 ? 0 : Math.sin((k.t - 0.55) / 1.2 * Math.PI * 2), cx = 240, cy = 53 + 5 * bob, fy = 13.3 + 10 * bob;
   if (k.flow > 0) {   // seven soft petals that turn slowly and swell in turn
-    x.save(); x.globalAlpha = 0.92 * k.flow; x.beginPath(); const r0 = 49 * (0.45 + 0.55 * k.flow);
+    x.save(); x.globalAlpha = 0.92 * k.flow; x.beginPath(); const r0 = 51 * (0.45 + 0.55 * k.flow);
     for (let i = 0; i <= 84; i++) { const a = i / 84 * Math.PI * 2, r = r0 * (1 + 0.1 * Math.cos(7 * a + k.t * 1.5) + 0.035 * Math.sin(3 * a - k.t * 2.6)); x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.clip();
     if (UI.KFLOW) x.drawImage(UI.KFLOW, cx - 58, cy - 58, 116, 116); else { x.fillStyle = '#3b1450'; x.fillRect(cx - 60, cy - 60, 120, 120); } x.restore();
   }
-  if (k.face > 0 && UI.KFACE) { x.save(); x.globalAlpha = k.face; x.drawImage(UI.KFACE, k.rb > 0 ? 64 : 0, 0, 64, 118, cx - 18.5, cy - 36, 37, 68); x.restore(); }
+  if (k.face > 0 && UI.KFACE) { x.save(); x.globalAlpha = k.face; x.drawImage(UI.KFACE, k.rb > 0 ? 64 : 0, 0, 64, 118, cx - 19.2, fy, 38.5, 71); x.restore(); }
   if (k.rb > 0) {   // the seven bands of GiRB_T from the mouth to past the lower edge, with the wavy soft end of the picture
-    const ax = cx, ay = cy + 17, len = 262 * k.rb, half = 0.96 * len; x.save();
+    const ax = cx, ay = 67, len = 262 * k.rb, half = 0.96 * len; x.save();
     for (let i = 0; i < 7; i++) { const u0 = -1 + i * 2 / 7, u1 = u0 + 2 / 7, end = len * (1 - 0.05 * Math.sin((i + 0.5) * 1.9)); const gr = x.createLinearGradient(0, ay, 0, ay + end); gr.addColorStop(0, RBCOL[i]); gr.addColorStop(0.86, RBCOL[i]); gr.addColorStop(1, RBCOL[i] + '00');
       x.fillStyle = gr; x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + u0 * half, ay + len * 1.05); x.lineTo(ax + u1 * half + 0.4, ay + len * 1.05); x.closePath(); x.fill(); } x.restore();
   }

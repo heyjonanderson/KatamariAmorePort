@@ -407,7 +407,7 @@ void ksim_step(KSim *S, const KInput *in0) {
     if (tap < 0) { if (!in.dash) { S->dashLock = 0; S->dashRep = 0; tap = 0; } else if (S->dashLock) tap = 0; else { tap = !S->dashHeld || ++S->dashRep >= 5; if (tap) S->dashRep = 0; } S->dashHeld = !!in.dash; } else S->dashLock = 0;
     S->dS.start = 0;
     if (S->dS.forbid) { dashCancel(S, 1); S->dS.w = 0; if (--S->dS.fw <= 0) { S->dS.forbid = 0; S->dS.fw = 0; S->dS.dur = 240; } }
-    else if (!S->dS.spin && S->flyT >= FLY_MIN) dashCancel(S, 1);
+    else if (!S->dS.spin && S->flyT >= 1) dashCancel(S, 1);
     else if (S->dS.n != 0 && S->dS.on && --S->dS.dur <= 0) { S->dS.forbid = 1; S->dS.fw = 240; S->dS.dur = 240; S->dS.w = 0; dashCancel(S, 1); }
     else { int trig = 0; if (tap) { S->dS.dw = 1; S->dS.w = 14; S->dS.n++; trig = 1; }
       if (S->dS.w != 0) { int c1 = 3, c2 = c1 + (S->diam < 50 ? 3 : S->diam < 100 ? 4 : S->diam < 500 ? 5 : S->diam < 1000 ? 6 : 7); S->dS.w--; if (S->dS.n == c2 && trig) { S->dS.start = 1; event(S, KE_DASH); } if (S->dS.n == c1 && trig) event(S, KE_SPIN); if (S->dS.n >= c2) { S->dS.spin = 0; S->dS.on = 1; } else if (S->dS.n >= c1) { S->dS.spin = 1; S->dS.on = 1; } }
