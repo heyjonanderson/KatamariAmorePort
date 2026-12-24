@@ -156,7 +156,7 @@ function makeBallCore(cg, no) {
   // half a turn about the side axis: Kuma starts upside down with his face to the player, as in the original's videos (Tom 2026-12-23, A259)
   const data = new Float32Array(cg.blob.slice(m.voff, m.voff + nv * 32)), base = new Float32Array(nv * 3), dir = new Float32Array(nv * 3);
   let rs = 0; for (let i = 0; i < nv; i++) rs += Math.hypot(data[i * 8], data[i * 8 + 1], data[i * 8 + 2]); const rm = rs / nv;
-  for (let i = 0; i < nv; i++) { const o = i * 8, x = data[o] / rm, y = -data[o + 1] / rm, z = data[o + 2] / rm, l = Math.hypot(x, y, z) || 1; data[o + 4] = -data[o + 4]; data[o + 5] = -data[o + 5]; data[o] = base[i * 3] = x; data[o + 1] = base[i * 3 + 1] = y; data[o + 2] = base[i * 3 + 2] = z; dir[i * 3] = x / l; dir[i * 3 + 1] = y / l; dir[i * 3 + 2] = z / l; }
+  for (let i = 0; i < nv; i++) { const o = i * 8, x = data[o] / rm, y = -data[o + 1] / rm, z = -data[o + 2] / rm, l = Math.hypot(x, y, z) || 1; data[o + 4] = -data[o + 4]; data[o + 5] = -data[o + 5]; data[o] = base[i * 3] = x; data[o + 1] = base[i * 3 + 1] = y; data[o + 2] = base[i * 3 + 2] = z; dir[i * 3] = x / l; dir[i * 3 + 1] = y / l; dir[i * 3 + 2] = z / l; }
   const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(cg.blob.slice(sub.off, sub.off + sub.n * 2)), gl.STATIC_DRAW);
   return { vbo, ibo, n: sub.n, tex: cg.texs[sub.tex], data, base, dir, mult: new Float32Array(nv).fill(1), dirty: true };
