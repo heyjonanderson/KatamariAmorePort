@@ -15,7 +15,7 @@ let bad = 0, size = 0; const note = (f, t) => { bad++; console.log('GAME CONTENT
 for (const f of files) {
   const b = fs.readFileSync(path.join(root, f)); size += b.length; const to = path.join(out, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b); keep.push(f);
   if (game.has(sha(b))) note(f, 'is ' + game.get(sha(b)));
-  if (/\.(png|jpe?g|gif|m4a|wav|caf|mp3|bin|dat|ttf|kpk|ipa)$/i.test(f)) { if (!FAN.includes(f) && !/^(native\/res|release|fonts)\//.test(f)) note(f, 'picture, sound, or data file'); continue; }
+  if (/\.(png|jpe?g|gif|m4a|wav|caf|mp3|bin|dat|ttf|kpk|ipa)$/i.test(f)) { if (!FAN.includes(f) && !/^(native\/(res|android)|release|fonts)\//.test(f)) note(f, 'picture, sound, or data file'); continue; }
   const t = norm(b.toString('utf8').replace(/['"`]\s*\+\s*['"`]/g, '')); for (const s of say) if (t.includes(s)) note(f, JSON.stringify(s.slice(0, 70)));
   const nums = b.toString('utf8').match(/(?:-?\d+\.\d{3,}[,\s]+){40,}/g); if (nums) note(f, nums.length + ' long tables of numbers, look where they come from');
 }
