@@ -662,7 +662,7 @@ if (window.KText) { KText.fit($('rbox')); KText.fit($('kinbox')); }
 function resLook(k) {
   $('rOld').style.display = k === 'old' ? 'block' : 'none'; $('rNew').style.display = k === 'old' || k === 'bad' ? 'none' : 'block'; $('rBad').style.display = k === 'bad' ? 'block' : 'none'; if (k === 'bad') badStart();
   $('rBg').style.backgroundImage = `url(ui/GAMEDT2x/${k === 'extra' ? 'GiEXRSLT' : 'GiRes00'}.png)`; $('rKing').style.backgroundImage = `url(ui/GAMEDT2x/${k === 'extra' ? 'GiEXRSOS' : 'GiRes01'}.png)`; $('rMini').style.display = MODE === 'extra' && EXG !== 2 ? 'none' : 'block';
-  $('rScore').style.color = k === 'extra' ? '#7a3b00' : '#fff'; $('rScore').style.textShadow = k === 'extra' ? '0 1px 2px #fff' : '';
+  $('rScore').style.color = k === 'extra' ? '#7a3b00' : '#fff'; $('rScore').style.textShadow = k === 'extra' ? '0 1px 2px #fff' : k === 'bad' ? '0 0 3px #000, 0 1px 2px #000' : ''; $('rScore').style.top = k === 'bad' ? '152px' : '';   /* under his box, which is in the middle there */
   $('rDlg').classList.toggle('badK', k === 'bad'); const d = $('rDlg').style; d.visibility = k === 'bad' ? 'hidden' : ''; d.left = k === 'old' || k === 'bad' ? '240px' : ''; d.top = k === 'old' ? '136px' : k === 'bad' ? '75px' : '';
 }
 
