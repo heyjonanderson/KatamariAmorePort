@@ -16,7 +16,7 @@ static const double WHITE[4] = { 1, 1, 1, 1 };
 
 static unsigned resTex(KDraw *D, const char *dir, const char *n) { char p[1300]; size_t l; unsigned char *b; unsigned t; snprintf(p, sizeof p, "%s%s", dir, n); if (!(b = kfiles_slurp(p, &l))) return 0; t = kdraw_texture_mem(D, b, l); free(b); return t; }
 unsigned kui_picture(KDraw *D, const char *res, const char *name) { return resTex(D, res, name); }
-void kui_lose(KUi *U) { if (U->scr == KS_STORY || U->scr == KS_ALBUM || U->scr == KS_KING) { if (U->intro) { kintro_close(U->intro, U->D); U->intro = NULL; } kdraw_album(U->D, U->F, NULL); U->albStage = -1; U->scr = KS_STAGE; U->t = 0; U->focus = -1; U->nhot = 0; } }
+void kui_lose(KUi *U) { if (U->scr == KS_STORY || U->scr == KS_ALBUM || U->scr == KS_KING) { if (U->intro) { kintro_close(U->intro, U->D); U->intro = NULL; } kdraw_album(U->D, U->F, NULL); U->albStage = -1; U->scr = KS_STAGE; U->t = 0; U->focus = -1; U->nhot = 0; ksound_bgm(U->A, "KD_BGM_01"); } }
 void kui_regain(KUi *U, KDraw *D, KText *T, const char *res) { U->D = D; U->T = T; memset(U->tx, 0, sizeof U->tx); U->re = resTex(D, res, "RE.png"); U->portJ = resTex(D, res, "PORT_J.png"); U->ko = resTex(D, res, "KO.png"); }
 KUi *kui_open(KDraw *D, KText *T, KFiles *f, KSound *A, KSave *V, KStr *K, const char *res) { KUi *U = calloc(1, sizeof *U); if (!U) return NULL; U->D = D; U->T = T; U->F = f; U->A = A; U->V = V; U->K = K; U->pack = 1; U->focus = -1; U->mx = -1; U->re = resTex(D, res, "RE.png"); U->portJ = resTex(D, res, "PORT_J.png"); U->ko = resTex(D, res, "KO.png"); return U; }
 void kui_strings(KUi *U, KStr *K) { U->K = K; }

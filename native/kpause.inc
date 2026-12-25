@@ -65,7 +65,7 @@ static void screenOptions(KUi *U, int over) {
     hit = spot(U, 156, y, 272, 25, 0); if (isFocus(U)) box(U, 156, y, 272, 25, 5, 1, 1, 1, U->keys ? 0.32 : 0.16); st.lead = h ? 14 : 25; ktext_draw(U->T, n ? kstr_tr(U->K, n) : FULLNAME[la], 163, h ? y + 1 : y, 0, &st, -1); if (h) { sh.lead = 9; sh.rgba[2] = 1; sh.rgba[0] = 0.92; ktext_draw(U->T, kstr_tr(U->K, h), 163, y + 14.5, 0, &sh, -1); }
     if (val) { KStyle v = onGloss(11.5, 2, 0); v.lead = 25; ktext_draw(U->T, k == R_LANG ? KLANG_NAME[la] : kstr_tr(U->K, k == R_LIGHT ? LIGHTN[look(U, "opt.light") & 3] : TEXN[look(U, "opt.tex") % 3]), 250, y, 172, &v, -1); } else if (k != R_FULL) { on = k == R_SOUND ? ksave_get(U->V, "mute", 0) == 0 : opt(U, k) != !strcmp(OPT[k].key, "quiet"); toggle(U, 413, y + 12.5, on); }
     if (!hit) continue; se(U, "KD_SE_common_00"); if (k == R_SOUND) { ksave_set(U->V, "mute", on); U->cmd = KC_OPTIONS; } else if (k == R_LANG) U->cmd = KC_LANG; else if (k == R_FULL) U->cmd = KC_FULL; else if (k == R_LIGHT || k == R_TEX) { const char *q = k == R_LIGHT ? "opt.light" : "opt.tex"; ksave_set(U->V, q, (look(U, q) + 1) % (k == R_LIGHT ? 4 : 3)); keepSet(U); U->cmd = KC_OPTIONS; } else { setOpt(U, k, !opt(U, k)); keepSet(U); U->cmd = KC_OPTIONS; } }
-  if (U->optPage == PG_CTRL) for (i = 0, y = 102; i < 6; i++) { KStyle st = onGloss(11, 0, 0); st.lead = 14; disc(U, 166, y + 7, 1.6, 1, 1, 1); y += ktext_draw(U->T, kstr_tr(U->K, KEYS[i]), 173, y, 250, &st, -1) + 6; }
+  if (U->optPage == PG_CTRL) for (i = 0, y = 126; i < 6; i++) { KStyle st = onGloss(10.5, 0, 0); st.lead = 13; disc(U, 166, y + 6.5, 1.6, 1, 1, 1); y += ktext_draw(U->T, kstr_tr(U->K, KEYS[i]), 173, y, 252, &st, -1) + 4; }
 }
 
 /* ---- the menu ---- */
