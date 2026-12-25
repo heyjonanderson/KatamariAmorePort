@@ -36,6 +36,9 @@ else()
 endif()
 target_link_libraries(katamari PRIVATE SDL3::SDL3)
 if(WIN32)
+  if(MINGW AND SDL_DIR)
+    target_link_options(katamari PRIVATE -static)   # one file, nothing beside it but res
+  endif()
   enable_language(RC)
   target_sources(katamari PRIVATE app.rc)   # file names in UTF-8, and sharp text on scaled screens
 endif()

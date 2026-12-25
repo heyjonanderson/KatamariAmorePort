@@ -4,9 +4,16 @@
 #include <string.h>
 #include <stdint.h>
 #include "ksim.h"
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 static uint64_t H; static void mix(const void *p, size_t n) { const unsigned char *b = p; while (n--) { H ^= *b++; H *= 0x100000001b3ull; } }
 static void d(double v) { if (v == 0) v = 0; mix(&v, 8); }
 int main(int c, char **a) {
+#ifdef _WIN32
+  _setmode(_fileno(stdout), _O_BINARY);   /* the records are not text */
+#endif
   FILE *f = fopen(a[1], "rb"); long n; char *b; KSim *S; KOpts o; int m, sw; double q[4], P; KInput in; if (c < 6 || !f) return 1;
   fseek(f, 0, SEEK_END); n = ftell(f); rewind(f); b = malloc((size_t)n + 1); if (fread(b, 1, (size_t)n, f) != (size_t)n) return 1; b[n] = 0; fclose(f);
   memset(&o, 0, sizeof o); o.set = a[2][0]; o.startDiam = atof(a[3]); o.noTarget = atoi(a[4]); S = ksim_create(b, (size_t)n, &o); free(b); if (!S) return 1; sw = atoi(a[5]);

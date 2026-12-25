@@ -1,4 +1,4 @@
-name: Mac and Linux
+name: Windows, Mac, and Linux
 on:
   workflow_dispatch:
   push:
@@ -16,9 +16,14 @@ jobs:
         include:
           - { os: ubuntu-22.04, name: linux }
           - { os: macos-15, name: mac }
+          - { os: windows-2022, name: windows }
+    defaults:
+      run:
+        shell: bash
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
       - name: Tools (Linux)
         if: matrix.name == 'linux'
@@ -29,22 +34,28 @@ jobs:
           git init -q "$RUNNER_TEMP/quickjs" && cd "$RUNNER_TEMP/quickjs" && git fetch -q --depth 1 https://github.com/quickjs-ng/quickjs 664effea99bd2d0dcb22e7359e10c724dedf10f3 && git checkout -q FETCH_HEAD
       - name: Build
         run: |
-          cmake -S native -B build "-DSDL_DIR=$RUNNER_TEMP/SDL" "-DQUICKJS_DIR=$RUNNER_TEMP/quickjs" ${{ matrix.name == 'mac' && '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0' || '' }}
+          cmake -S native -B build "-DSDL_DIR=$RUNNER_TEMP/SDL" "-DQUICKJS_DIR=$RUNNER_TEMP/quickjs" ${{ matrix.name == 'windows' && '-G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_RC_COMPILER=windres' || '' }} ${{ matrix.name == 'mac' && '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0' || '' }}
           cmake --build build --parallel 4
       - name: Put it together
         run: |
           mkdir -p out "pack/Katamari Re-Amore"
           if [ "${{ matrix.name }}" = mac ]; then codesign --force --deep -s - "build/Katamari Re-Amore.app"; lipo -archs "build/Katamari Re-Amore.app/Contents/MacOS/Katamari Re-Amore"; ditto -c -k --keepParent "build/Katamari Re-Amore.app" out/KatamariReAmore-mac.zip; unzip -l out/KatamariReAmore-mac.zip
+          elif [ "${{ matrix.name }}" = windows ]; then strip build/katamari.exe; cp -r build/katamari.exe build/res "pack/Katamari Re-Amore/"; (cd pack && 7z a -bso0 ../out/KatamariReAmore-windows-x64.zip "Katamari Re-Amore"); unzip -l out/KatamariReAmore-windows-x64.zip; objdump -p build/katamari.exe | grep "DLL Name"
           else strip build/katamari; cp -r build/katamari build/res "pack/Katamari Re-Amore/"; tar czf out/KatamariReAmore-linux-x64.tar.gz -C pack "Katamari Re-Amore"; tar tzf out/KatamariReAmore-linux-x64.tar.gz; ldd build/katamari; fi
           ls -la out
       - name: No game files in it
         run: |
           (unzip -l out/*.zip || tar tzf out/*.gz) 2>/dev/null > list.txt; ! grep -iE "\.(caf|kpk|ipa|dat)" list.txt
       - name: The simulation gives the same bits
-        run: node native/sim/bits.js && if [ "${{ matrix.name }}" = linux ]; then node native/sim/check_sim.js 600; fi
+        run: CC=${{ matrix.name == 'windows' && 'gcc' || 'cc' }} node native/sim/bits.js && if [ "${{ matrix.name }}" = linux ]; then node native/sim/check_sim.js 600; fi
+      - name: OpenGL without a graphics card (Windows)
+        if: matrix.name == 'windows'
+        run: |
+          /c/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa > pacman.txt 2>&1 || { tail -20 pacman.txt; exit 1; }
+          ls -la /c/msys64/ucrt64/bin/opengl32.dll; mkdir -p run; cp -r build/katamari.exe build/res run/; cp /c/msys64/ucrt64/bin/opengl32.dll run/
       - name: It starts and draws the right pictures
         run: |
-          if [ "${{ matrix.name }}" = mac ]; then HOLES=1 bash native/desktop_check.sh "$PWD/build/Katamari Re-Amore.app/Contents/MacOS/Katamari Re-Amore"; else bash native/desktop_check.sh "$PWD/build/katamari"; fi
+          if [ "${{ matrix.name }}" = mac ]; then HOLES=1 bash native/desktop_check.sh "$PWD/build/Katamari Re-Amore.app/Contents/MacOS/Katamari Re-Amore"; elif [ "${{ matrix.name }}" = windows ]; then PATH="$PATH:/c/msys64/ucrt64/bin" GALLIUM_DRIVER=llvmpipe bash native/desktop_check.sh "$PWD/run/katamari.exe"; else bash native/desktop_check.sh "$PWD/build/katamari"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: katamari-re-amore-${{ matrix.name }}

@@ -179,8 +179,8 @@ static void kinDraw(KUi *U, KPlay *P, double dt) {
   if (U->rb > 0) { double L = 262 * U->rb, y0 = 67; for (i = 0; i < 7; i++) { double u0 = (-1 + i * 2 / 7.0) * 0.96, u1 = u0 + 0.96 * 2 / 7, end = L * (1 - 0.05 * sin((i + 0.5) * 1.9)), y1 = end * 0.86, c[4], q[8]; c[0] = BAND[i][0]; c[1] = BAND[i][1]; c[2] = BAND[i][2]; c[3] = 1; q[0] = 240; q[1] = y0; q[2] = 240 + u0 * y1; q[3] = y0 + y1; q[4] = 240 + u1 * y1 + 0.4; q[5] = y0 + y1; kdraw_shape(U->D, q, 3, c); for (j = 0; j < 6; j++) { double a = y1 + (end - y1) * j / 6, b = y1 + (end - y1) * (j + 1) / 6; c[3] = 1 - (j + 0.5) / 6; q[0] = 240 + u0 * a; q[2] = 240 + u1 * a + 0.4; q[4] = 240 + u1 * b + 0.4; q[6] = 240 + u0 * b; q[1] = q[3] = y0 + a; q[5] = q[7] = y0 + b; kdraw_shape(U->D, q, 4, c); } } }
   if (face > 0) part(U, TX_FACE, U->rb > 0 ? 64 : 0, 0, 64, 118, 220.8, 13.3 + 10 * bob, 38.5, 71, face);
   if (U->kin == 2) { if (U->kinModel) { box(U, 180, 181, 120, 120, 8, 0.97, 0.83, 0.56, 0.88); model(U, (atoi(P->stage + 1) - 1) % 7 ? 2 : 0, U->kinModel, 184, 185, 112, 112, 0.6 + U->kinT * 1.2);   /* the first stage of a pack shows the object, the others only its shape (A254) */ } if (talk(U, 240, 104, 340, dt)) { U->kin = U->kinOut ? 4 : 3; U->kinP = 0; } }
-  if (U->kin != 4) skip = pill(U, kstr_tr(U->K, "Skip"), 12, 289, 0, 0, 0) || U->back; if (skip) { if (U->kinOut) { U->kin = 4; U->kinP = 0; } else U->kin = 0; }   /* at the end only the talk is skipped, the Royal Rainbow still comes; a second press ends that too */
-  else if (U->kin == 4 && U->back) { U->kin = 5; P->gone = 1; }
+  skip = pill(U, kstr_tr(U->K, "Skip"), 12, 289, 0, 0, 0) || U->back; if (skip && U->kin != 4) { if (U->kinOut) { U->kin = 4; U->kinP = 0; } else U->kin = 0; }   /* at the end only the talk is skipped, the Royal Rainbow still comes; a second press ends that too */
+  else if (skip) { U->kin = 5; P->gone = 1; }
   if (blk > 0) box(U, -480, -320, 1440, 960, 0, 0, 0, 0, blk);
 }
 /* first finds: the item that opens the pack's extra stage, and the King's achievements (MonoHit.cppi, A114). The King says so at the top of the screen */

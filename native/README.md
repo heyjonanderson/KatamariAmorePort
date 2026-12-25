@@ -13,7 +13,7 @@ Import: started without data, the program asks for the player's decrypted IPA an
 
 Build: `cmake -S native -B build -DCMAKE_PREFIX_PATH=<SDL3>`, then `cmake --build build`. Start: `katamari`, with `katamari.kpk` and `res` beside it. `katamari <pack or folder> S001 1` starts a run at once (mode 0 Story, 1 Time Attack, 2 Exact Size, 3 Eternal). `KSCRIPT` in `main.c` drives the menus for tests.
 
-On GitHub every change under `native/` builds the Android app (`android.yml`), and the Mac app and the Linux program (`desktop.yml`), and starts them. `desktop_check.sh` compares the import screen and three stages with `pictures.json`. With `-DSDL_DIR=<SDL source folder>` SDL goes inside the program.
+On GitHub every change under `native/` builds the Android app (`android.yml`), and the Windows, Mac, and Linux programs (`desktop.yml`), and starts them. `desktop_check.sh` compares the import screen and three stages with `pictures.json`. With `-DSDL_DIR=<SDL source folder>` SDL goes inside the program.
 
 Checks: `sim/check_sim.js` (the simulation, bit for bit), `../tests/native_shot.js` (the picture against the web version at the same frame, from the folder or with `PACK=`).
 
