@@ -87,9 +87,9 @@ static void results(KUi *U, const KPlay *P) {   /* after game.js showResult() an
   else { kpages_add(&U->pg, U->K, "TIME_RES01", 0, -1, &v); kpages_add(&U->pg, U->K, S->diam * 10 < ksim_mission(S, "ta_goal_mm", 0, 0) ? "TIME_RES02" : "TIME_RES03", 0, -1, &v); }
   if (S->won && preset(U) == 2) { static int last; const char *const *e = KEASY[kstr_lang(U->K)][P->mode][last = (last + 1) % KEASYV]; int i; for (i = 0; i < KEASYP && e[i]; i++) kpages_text(&U->pg, e[i]); }   /* the King's remark after a win on Easy (A235) */
   if (S->won) { int k; double a = best(U, st, "got0", 0), b = best(U, st, "got1", 0); unsigned x = (unsigned)a, y = (unsigned)b; for (k = 0; k < 64; k++) if (P->got[k]) { if (k < 32) x |= 1u << k; else y |= 1u << (k - 32); } keep(U, st, "got0", x); keep(U, st, "got1", y); }   /* for the Collection */
+  if (!S->won) { U->badA = U->badAcc = 0; U->badT = 60; U->badN = U->badF = 0; ksound_bgm(U->A, NULL); se(U, "KD_SE_over_01"); }
   if (P->minute && P->mode != KM_STORY) return;   /* a longer run cannot be compared */
   if (P->mode == KM_STORY && S->won) { keep(U, st, "cleared", 1); if (P->minute) return; if (el < best(U, st, "story", 1e9)) keep(U, st, "story", floor(el * 100 + 1e-6) / 100); } else if (P->mode == KM_EXACT) { if (err < best(U, st, "exact", 1e9)) { keep(U, st, "exact", err); keep(U, st, "exactk", (err == 0 || (P->perfect && err <= fmax(10, floor(ksim_mission(S, "exact_mm", 0, 0) * 0.01 + 1e-9)))) ? 2 : err <= tol); } } else if (P->mode == KM_TIME) { if (cm > best(U, st, "time", 0)) keep(U, st, "time", cm); } else if (P->mode == KM_ETERNAL && cm > best(U, st, "eternal", 0)) keep(U, st, "eternal", cm);
-  if (!S->won) { U->badA = U->badAcc = 0; U->badT = 60; U->badN = U->badF = 0; ksound_bgm(U->A, NULL); se(U, "KD_SE_over_01"); }
 }
 
 static void navigate(KUi *U);

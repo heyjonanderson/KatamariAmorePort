@@ -28,7 +28,7 @@
     'best': ['record', 'Bestwert', 'record', 'récord', 'ベスト'],
     'Clear Story mode on {0} to open this stage.': ['Terminez {0} en mode Scénario pour ouvrir ce niveau.', 'Schließe {0} im Story-Modus ab, um dieses Level zu öffnen.', 'Completa {0} in modalità storia per aprire questo livello.', 'Supera {0} en el modo historia para abrir este nivel.', 'ストーリーモードで「{0}」をクリアすると遊べます。'],
     'Find the mini-game item in stage {0} of this pack.': ['Trouvez l’objet du mini-jeu dans le niveau {0} de ce pack.', 'Finde den Minispiel-Gegenstand in Level {0} dieses Pakets.', 'Trova l’oggetto del minigioco nel livello {0} di questo pacchetto.', 'Encuentra el objeto del minijuego en el nivel {0} de este paquete.', 'このパックのステージ{0}で、ミニゲームのモノを見つけてください。'],
-    'Open all stages and extras': ['Tout ouvrir', 'Alles öffnen', 'Apri tutto', 'Abrir todo', 'すべて開く'],
+    'Open all stages and extras': ['Tout ouvrir', 'Alles öffnen', 'Apri tutto', 'Abrir todo', 'すべて開放する'],
     'All stages and extras open (tap to lock)': ['Tout est ouvert (verrouiller)', 'Alles offen (sperren)', 'Tutto aperto (blocca)', 'Todo abierto (bloquear)', 'すべて開放中（タップでロック）'],
     'Loading stage': ['Chargement du niveau', 'Level wird geladen', 'Caricamento del livello', 'Cargando el nivel', 'ステージを読み込み中'],
     'Loading stage data': ['Chargement du niveau', 'Level wird geladen', 'Caricamento del livello', 'Cargando el nivel', 'ステージを読み込み中'],
