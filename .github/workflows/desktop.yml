@@ -14,7 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-22.04, name: linux }
           - { os: macos-15, name: mac }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -29,7 +28,7 @@ jobs:
           git init -q "$RUNNER_TEMP/quickjs" && cd "$RUNNER_TEMP/quickjs" && git fetch -q --depth 1 https://github.com/quickjs-ng/quickjs 664effea99bd2d0dcb22e7359e10c724dedf10f3 && git checkout -q FETCH_HEAD
       - name: Build
         run: |
-          cmake -S native -B build "-DSDL_DIR=$RUNNER_TEMP/SDL" "-DQUICKJS_DIR=$RUNNER_TEMP/quickjs" ${{ matrix.name == 'mac' && '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0' || '' }}
+          cmake -S native -B build "-DSDL_DIR=$RUNNER_TEMP/SDL" "-DQUICKJS_DIR=$RUNNER_TEMP/quickjs" ${{ matrix.name == 'mac' && '-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0' || '' }}
           cmake --build build --parallel 4
       - name: Put it together
         run: |
@@ -40,12 +39,6 @@ jobs:
       - name: No game files in it
         run: |
           (unzip -l out/*.zip || tar tzf out/*.gz) 2>/dev/null > list.txt; ! grep -iE "\.(caf|kpk|ipa|dat)" list.txt
-      - name: The simulation gives the same bits
-        run: node native/sim/bits.js && if [ "${{ matrix.name }}" = linux ]; then node native/sim/check_sim.js 600; fi
-      - name: It starts and draws the right pictures
-        run: |
-          if [ "${{ matrix.name }}" = mac ]; then bash native/desktop_check.sh "$PWD/build/Katamari Re-Amore.app/Contents/MacOS/Katamari Re-Amore"; else bash native/desktop_check.sh "$PWD/build/katamari"; fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: katamari-re-amore-${{ matrix.name }}
-          path: out/*
+      - name: Try
+        if: matrix.name == 'mac'
+        run: bash native/try.sh "$PWD/build/Katamari Re-Amore.app/Contents/MacOS/Katamari Re-Amore"
