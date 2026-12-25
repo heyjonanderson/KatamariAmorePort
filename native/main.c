@@ -72,11 +72,11 @@ static int importScreen(SDL_Window *w, KDraw **Dp, KText **Tp, const char *res, 
 #endif
 static int begin(KDraw *D, KFiles *f, KPlay *P, SDL_Window *w, int stage, int mode) { static const char *const M[5] = { "Story", "Time Attack", "Exact Size", "Eternal", "Extra" }; char s[80]; snprintf(s, sizeof s, "S%03d", stage); if (!kplay_start(P, f, s, mode) || !kdraw_stage(D, f, P)) return 0; snprintf(s, sizeof s, "Katamari Re-Amore: stage %d, %s", stage, M[mode]); SDL_SetWindowTitle(w, s); ksound_start(SND, P); return 1; }
 int main(int argc, char **argv) {
-  const char *test = getenv("KSCRIPT"); int used, stage = 0, mode = 0, run = 1, load = 0, desktop = 0, mute = 0, frame = 0, roll = 0, lang = 0, nlang = KLANGS, i; SDL_Window *w = NULL; SDL_GLContext c = NULL; KFiles *f; KDraw *D; KText *T; KHud H; KFx X; KTouch G; KPlay P; KSave V; KStr *K; KUi *U; SDL_Gamepad *pad = NULL; SDL_AudioStream *au = NULL; Uint64 last, now; double acc = 0; const char *ipa = NULL; char own[1200], res[1200], shot[256] = ""; int lost = 0, playing; Sint16 ax0 = 0, ay0 = 0;
+  const char *test = getenv("KSCRIPT"); int used = 0, stage = 0, mode = 0, run = 1, load = 0, desktop = 0, mute = 0, frame = 0, roll = 0, lang = 0, nlang = KLANGS, i; SDL_Window *w = NULL; SDL_GLContext c = NULL; KFiles *f; KDraw *D; KText *T; KHud H; KFx X; KTouch G; KPlay P; KSave V; KStr *K; KUi *U; SDL_Gamepad *pad = NULL; SDL_AudioStream *au = NULL; Uint64 last, now; double acc = 0; const char *ipa = NULL; char own[1200], res[1200], shot[256] = ""; int lost = 0, playing; Sint16 ax0 = 0, ay0 = 0;
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1"); SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");   /* a finger is a finger only: it also counted as a mouse press before, so buttons got two */
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(SDL_GetError()); { char *pr = SDL_GetPrefPath("", "KatamariReAmore"); snprintf(own, sizeof own, "%skatamari.kpk", pr ? pr : ""); SDL_free(pr); }
 #ifdef KIMPORT
-  if (argc > 1 && strlen(argv[1]) > 4 && !SDL_strcasecmp(argv[1] + strlen(argv[1]) - 4, ".ipa")) { ipa = argv[1]; f = NULL; } else
+  if (argc > 1 && strlen(argv[1]) > 4 && !SDL_strcasecmp(argv[1] + strlen(argv[1]) - 4, ".ipa")) { ipa = argv[1]; f = NULL; used = 1; } else
 #endif
   if (!(f = findData(argc, argv, &used)) && !(f = kfiles_open(own))) {
 #ifndef KIMPORT
