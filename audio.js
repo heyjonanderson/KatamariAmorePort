@@ -25,7 +25,7 @@
     const D = root.KData, web = () => (D ? D.ready.then(() => D.buf(BASE + name + E1).catch(() => D.buf(BASE + name + E2))) : fetch(BASE + name + E1).then(r => r.ok ? r : fetch(BASE + name + E2)).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }))   // everything is AAC now (A68); the .wav is only a fallback
       .then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => { buf.set(name, b); return b; }).catch(() => null);
     const p = D ? D.ready.then(() => D.has(BASE + name + '.caf') ? caf() : D.imported ? null : web()) : web();
-    pending.set(name, p); return p;
+    pending.set(name, p); p.then(b => { if (!b) setTimeout(() => { if (pending.get(name) === p) pending.delete(name); }, 4000); }); return p;   // a failed download is tried again the next time, not silent for good (A268)
   }
   const PLAIN = new Set(['BGM_ST04', 'BGM_ST17', 'KD_BGM_00', 'KD_BGM_01', 'KD_BGM_05', 'KD_BGM_06']);   // music in one piece; the rest is an intro (_A) and a loop (_B)
   // The long menu tracks (3 and 4.5 minutes) are streamed: decoding a whole one took seconds on every page before its first note (A260). Not for imported data (CAF), and if the browser refuses the element, the old way
@@ -63,9 +63,9 @@
     if (vol !== undefined && vol !== 1) { const g = ctx.createGain(); g.gain.value = vol; s.connect(g); g.connect(seGain); } else s.connect(seGain); s.start();
   }
   // The King's voice: game_21 runs while his text is being written and stops with the last letter (the text writer FUN_0003fa9c plays and stops sound 3, A247)
-  let talkOn = false, talkSrc = null;
+  let talkOn = false, talkSrc = null, talkWant = false;
   async function talk(on) {
-    on = !!on; if (on === talkOn) return; talkOn = on; if (!on) { if (talkSrc) { try { talkSrc.stop(); } catch (e) { } talkSrc = null; } return; }
+    on = talkWant = !!on; if (on === talkOn) return; talkOn = on; if (!on) { if (talkSrc) { try { talkSrc.stop(); } catch (e) { } talkSrc = null; } return; }
     if (!started || !ensure()) { talkOn = false; return; } const b = await load('KD_SE_game_21'); if (!b || !talkOn || talkSrc) return; talkSrc = ctx.createBufferSource(); talkSrc.buffer = b; talkSrc.loop = true; talkSrc.connect(seGain); talkSrc.start();
   }
   // iOS Safari only unlocks audio from 'touchend' or 'click' (not touchstart or pointerdown) and can re-suspend or 'interrupt' the context, so every gesture tries to resume it until it reports running,
@@ -75,7 +75,7 @@
     if (ctx.state !== 'running') { try { const r = ctx.resume(); if (r && r.then) r.then(settle, () => { }); } catch (e) { } try { const b = ctx.createBuffer(1, 1, 22050), n = ctx.createBufferSource(); n.buffer = b; n.connect(ctx.destination); n.start(0); } catch (e) { } }
     settle();
   }
-  function settle() { if (started || !ctx || ctx.state !== 'running') return; started = true; hidePrompt(); if (wantBgm) bgm(wantBgm); for (const [n, v, t] of pendingSe.splice(0)) if (Date.now() - t < 8000) se(n, v); }
+  function settle() { if (started || !ctx || ctx.state !== 'running') return; started = true; hidePrompt(); if (wantBgm) bgm(wantBgm); if (talkWant) talk(true); for (const [n, v, t] of pendingSe.splice(0)) if (Date.now() - t < 8000) se(n, v); }
   // iOS Safari only unlocks audio from a touchend or click, and a finger held on the stick never ends. If nothing has unlocked it after a moment, a small button asks for one tap (tester 2026-11-27: Safari music and effects start late)
   let prompt = null, promptTimer = null;
   function hidePrompt() { if (promptTimer) { clearTimeout(promptTimer); promptTimer = null; } if (prompt) { prompt.remove(); prompt = null; } }

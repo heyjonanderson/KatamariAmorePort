@@ -198,7 +198,7 @@ function princeAnim(input) {
 }
 function restartUI(quick) { const t = window.KLoad ? KLoad.begin('Restarting', { now: true }) : NOLOAD; setTimeout(() => { restart(); if (KINGTALK && quick !== true) kinIntro(); t.end(); }, 40); }   // the King talks again after a retry: it is a new scene in the original (Nonny 2026-12-23, A254). The R key is a quick restart without him
 function restart() {
-  if (kin) kinClose(); kinDone = false; failSnd = false; bad = null;   // the rain and thunder of a failed run end with it, also with the R key
+  if (kin) kinClose(); kinDone = false; failSnd = false; bad = null; kbF = kbL = 0;   // the rain and thunder of a failed run end with it, also with the R key
   if (KSnd.stopJingles) KSnd.stopJingles();   // a restart is a new scene in the original: the stage jingle of the old run does not play on under the new one (A183)
   S = KSim.create(play, Object.assign(MODE === 'story' ? {} : { noTarget: true }, { set: TRIAL ? 'F' : { story: 'S', timeattack: 'T', exact: 'J', eternal: 'E', extra: 'T' }[MODE] || 'S' }, qs.get('catch') ? { catchMode: qs.get('catch') } : {}, qs.get('cull') === 'off' ? { noCull: true } : {}, qs.get('ceil') === 'off' ? { noCeil: true } : {}, qs.get('hit') === 'sphere' ? { ray: false } : {}, { climbLock: !!OPT.climb })); G.S = S; talk = false; applyOptSim(); if (MODE === 'extra') { S.noWin = true; exInit(); } resShown = false; activeCatch = null; pulse = 0; puffs.length = 0; bang = 0; airT = 0; lastPick = null; if (dlgRes) { dlgRes.stop(); dlgRes = null; } $('res').style.display = 'none';
   for (let i = 0; i < 60; i++) KSim.step(S, { fwd: 0, turn: 0 });   // settle on the floor, same as the bot test
@@ -257,7 +257,7 @@ function readInput() {
 const KBGAME = /^(Arrow|Key[WASDQE]|Shift|Space)/;
 window.addEventListener('keydown', e => { if (KBGAME.test(e.code)) { lastKb = performance.now(); if (document.body) document.body.classList.add('noscreen'); } keys[e.code] = true; if (e.code === 'KeyR') restartUI(true); if (e.code === 'KeyP') setPause(!paused); if (e.code === 'Escape') { if (paused) PM.leave(); else setPause(true); } if (e.code === 'KeyM') { KSnd.setMuted(!KSnd.isMuted()); syncSnd(); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
-window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; touchDash = touchFlip = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; touchDash = touchFlip = false; pads.S = null; });   // the stick too: its release may never arrive (A268)
 const PAD_R = 70;   // the old stick modes (?ctl=stick, ?ctl=tank and the keyboard HUD)
 const padR = () => Math.max(40, 32 * window.innerWidth / 480);   // the engine's full push is 32 points on a 480 point wide screen (A121); scaled with the screen width, never under 40 px
 window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { $('bDash').style.display = 'block'; lastKb = performance.now(); document.body.classList.remove('noscreen'); } }, true);   // a touch screen on a PC (ROG Ally, tablets with a mouse): the media query says fine pointer, so show the dash button on the first touch (tester 2026-12-02)

@@ -1,0 +1,8 @@
+// A268: a sound whose first download fails is there the next time, and the King's voice comes in when the sound is allowed in the middle of his line
+const { chromium } = require('playwright'); let bad = 0; const ok = (n, c, x) => { console.log((c ? 'ok   ' : 'FAIL ') + n, JSON.stringify(x)); if (!c) bad++; };
+(async () => { const b = await chromium.launch(), p = await b.newPage(); let block = true, tries = 0; await p.route(/KD_SE_game_07\./, r => { tries++; return block ? r.abort() : r.continue(); });
+  await p.addInitScript(() => { window.__n = 0; const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && this.buffer.length > 1) __n++; return s.apply(this, a); }; });
+  await p.goto('http://localhost:8123/menu.html'); await p.waitForFunction(() => window.KSnd); await p.evaluate(() => { KSnd.bgm = () => { }; KSnd.talk(true); }); await p.waitForTimeout(400); const n0 = await p.evaluate(() => __n);
+  await p.mouse.click(5, 5); await p.waitForTimeout(1500); await p.evaluate(() => { KSnd.stopBgm(); }); const n1 = await p.evaluate(() => __n); ok('the voice starts with the first tap', n0 === 0 && n1 > 0, [n0, n1]); await p.evaluate(() => KSnd.talk(false));
+  await p.evaluate(() => { __n = 0; KSnd.se('KD_SE_game_07'); }); await p.waitForTimeout(700); const a = await p.evaluate(() => __n), t1 = tries; block = false; await p.waitForTimeout(4500); await p.evaluate(() => KSnd.se('KD_SE_game_07')); await p.waitForTimeout(900); const c = await p.evaluate(() => __n); ok('a failed sound plays the next time', a === 0 && c === 1, [a, c, t1, tries]);
+  await b.close(); console.log(bad ? 'FAILED' : 'PASS'); process.exit(bad ? 1 : 0); })();
