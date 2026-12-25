@@ -797,6 +797,7 @@ function hud() {
   if (!S) return;
   if (warp) drawWarp();
   if (toast) { drawToast(); toast.t -= last_dt * KSim.FPS; if (toast.t <= 0) toast = null; } else toastVoice(false);   // counted in game time, not per drawn frame, so a 120 Hz screen does not run it twice as fast (A173, P3)
+  if (warp && (S.won || lost)) { warp = null; if (KSnd.talk) KSnd.talk(false); }   // the run ended while the King was still sorry
   if (kin) kinStep(); else if ((S.won || lost) && !resShown) { if ((S.won || MODE === 'story') && KINGTALK && !kinDone) kinOutro();   /* a failed run gets the goodbye and the Royal Rainbow too (video TZwm489i73g, A263) */ else showResult(); }
 }
 
@@ -859,7 +860,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!G.ready) return;
   const dt = Math.min((now - last) / 1000, 0.25); last = now; last_dt = dt;
-  if (paused || talk) { acc = 0; toastVoice(false); return; }
+  if (paused || talk) { acc = 0; toastVoice(false); if (warp && KSnd.talk) KSnd.talk(false); return; }
   helpStep(dt);
   acc += dt; const stepDt = 1 / KSim.FPS;
   const inp = MODE === 'extra' && EXG === 3 && GAL ? galRead() : readInput();
