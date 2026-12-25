@@ -53,7 +53,9 @@ if(QUICKJS_DIR)
   target_link_libraries(katamari PRIVATE qjs)
 endif()
 if(APPLE)   # an app with the pictures and fonts in Contents/Resources, where SDL_GetBasePath points
-  set_target_properties(katamari PROPERTIES MACOSX_BUNDLE ON OUTPUT_NAME "Katamari Re-Amore" MACOSX_BUNDLE_BUNDLE_NAME "Katamari Re-Amore" MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.heyjonanderson.katamarireamore" MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0" MACOSX_BUNDLE_BUNDLE_VERSION "1")
+  set_target_properties(katamari PROPERTIES MACOSX_BUNDLE ON OUTPUT_NAME "Katamari Re-Amore" MACOSX_BUNDLE_BUNDLE_NAME "Katamari Re-Amore" MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.heyjonanderson.katamarireamore" MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0" MACOSX_BUNDLE_BUNDLE_VERSION "1" MACOSX_BUNDLE_ICON_FILE app.icns)
+  target_sources(katamari PRIVATE app.icns)
+  set_source_files_properties(app.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
   add_custom_command(TARGET katamari POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/res "$<TARGET_BUNDLE_CONTENT_DIR:katamari>/Resources/res")
 elseif(NOT ANDROID)   # there they are packed as assets
   add_custom_command(TARGET katamari POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/res $<TARGET_FILE_DIR:katamari>/res)   # fonts and our own pictures
