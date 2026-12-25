@@ -89,7 +89,7 @@ static void results(KUi *U, const KPlay *P) {   /* after game.js showResult() an
   if (S->won) { int k; double a = best(U, st, "got0", 0), b = best(U, st, "got1", 0); unsigned x = (unsigned)a, y = (unsigned)b; for (k = 0; k < 64; k++) if (P->got[k]) { if (k < 32) x |= 1u << k; else y |= 1u << (k - 32); } keep(U, st, "got0", x); keep(U, st, "got1", y); }   /* for the Collection */
   if (P->minute && P->mode != KM_STORY) return;   /* a longer run cannot be compared */
   if (P->mode == KM_STORY && S->won) { keep(U, st, "cleared", 1); if (P->minute) return; if (el < best(U, st, "story", 1e9)) keep(U, st, "story", floor(el * 100 + 1e-6) / 100); } else if (P->mode == KM_EXACT) { if (err < best(U, st, "exact", 1e9)) { keep(U, st, "exact", err); keep(U, st, "exactk", (err == 0 || (P->perfect && err <= fmax(10, floor(ksim_mission(S, "exact_mm", 0, 0) * 0.01 + 1e-9)))) ? 2 : err <= tol); } } else if (P->mode == KM_TIME) { if (cm > best(U, st, "time", 0)) keep(U, st, "time", cm); } else if (P->mode == KM_ETERNAL && cm > best(U, st, "eternal", 0)) keep(U, st, "eternal", cm);
-  if (!S->won) { ksound_bgm(U->A, NULL); se(U, "KD_SE_over_01"); }
+  if (!S->won) { U->badA = U->badAcc = 0; U->badT = 60; U->badN = U->badF = 0; ksound_bgm(U->A, NULL); se(U, "KD_SE_over_01"); }
 }
 
 static void navigate(KUi *U);
@@ -249,7 +249,7 @@ static void screenKing(KUi *U, double dt) { int skip; kingArt(U); skip = pill(U,
 /* a failed run (badLoop in game.js, A263): black, the King's face, the prince on his knees, rain, and every 1 to 5 s a white flash with the King's body behind it and thunder */
 static int badRand(KUi *U, int n) { U->badR = U->badR * 1664525u + 1013904223u; return (int)((U->badR >> 8) % (unsigned)n); }
 static void badScene(KUi *U, double dt) {
-  static const double RAIN[4] = { 0.8, 1, 1, 0.6 }; int i; if (U->t <= dt * 1.5) { U->badA = U->badAcc = 0; U->badT = 60; U->badN = U->badF = 0; } U->badAcc = fmin(U->badAcc + dt * 30, 4);
+  static const double RAIN[4] = { 0.8, 1, 1, 0.6 }; int i; U->badAcc = fmin(U->badAcc + dt * 30, 4);
   while (U->badAcc >= 1 - 1e-6) { U->badAcc -= 1; U->badF++; if (--U->badT < 0) { U->badA = 1; U->badT = 30 + badRand(U, 120); se(U, U->badN++ % 2 ? "KD_SE_over_00_2" : "KD_SE_over_00"); } else U->badA = fmax(0, U->badA - 1 / 30.0); }
   box(U, 0, 0, 480, 320, 0, 0, 0, 0, 1); if (U->badA > 0) { box(U, 0, 0, 480, 320, 0, 1, 1, 1, U->badA); part(U, TX_BAD, 1, 1, 240, 274, 120, 35, 240, 274, U->badA); }
   part(U, TX_BAD, 1, 479, 480, 32, 0, 288, 480, 32, 1); part(U, TX_BAD, 241, 1, 49, 87, 210, 11, 49, 87, 1); part(U, TX_CRY, U->badF & 2 ? 184 : 123, 175, 60, 80, 210, 224, 60, 80, 1);
