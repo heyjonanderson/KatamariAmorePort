@@ -41,7 +41,7 @@ jobs:
         run: |
           (unzip -l out/*.zip || tar tzf out/*.gz) 2>/dev/null > list.txt; ! grep -iE "\.(caf|kpk|ipa|dat)" list.txt
       - name: The simulation gives the same bits
-        run: node native/sim/check_sim.js 600
+        run: node native/sim/bits.js && if [ "${{ matrix.name }}" = linux ]; then node native/sim/check_sim.js 600; fi
       - name: It starts and draws the right pictures
         run: |
           if [ "${{ matrix.name }}" = mac ]; then bash native/desktop_check.sh "$PWD/build/Katamari Re-Amore.app/Contents/MacOS/Katamari Re-Amore"; else bash native/desktop_check.sh "$PWD/build/katamari"; fi
