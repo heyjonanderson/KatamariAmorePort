@@ -71,7 +71,7 @@
   // iOS Safari only unlocks audio from 'touchend' or 'click' (not touchstart or pointerdown) and can re-suspend or 'interrupt' the context, so every gesture tries to resume it until it reports running,
   // and a silent buffer is played in the same gesture. Only then are the pending music and effects started (A125, tester: music and sounds started late on iPad Safari and Firefox on Android)
   function start() {
-    if (!ensure()) return;
+    if (started && ctx && ctx.state === 'running') return; if (!ensure()) return;
     if (ctx.state !== 'running') { try { const r = ctx.resume(); if (r && r.then) r.then(settle, () => { }); } catch (e) { } try { const b = ctx.createBuffer(1, 1, 22050), n = ctx.createBufferSource(); n.buffer = b; n.connect(ctx.destination); n.start(0); } catch (e) { } }
     settle();
   }

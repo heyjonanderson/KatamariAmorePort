@@ -1,0 +1,8 @@
+// A264: a browser whose picture read-back is right at first and later has only the ground colour (Firefox on a ROG Ally, first Story stage): the last object's picture has to come back by the other way
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 640 } }); let bad = 0; const ok = (n, c, x) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c ? '' : JSON.stringify(x)); if (!c) bad++; };
+  await p.goto('http://localhost:8123/game.html?stage=S001&mode=story&king=1&pack=1'); await p.waitForFunction(() => typeof G !== 'undefined' && G.ready, null, { timeout: 90000 });
+  await p.waitForFunction(() => iconMode === 'gl', null, { timeout: 60000 }); ok('pictures come from the game canvas at first', true);
+  await p.evaluate(() => { const d = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (im, ...a) { if (im === canvas) { this.fillStyle = this === iconCx ? 'rgb(153,153,153)' : 'rgb(247,212,143)'; this.fillRect(0, 0, 128, 128); return; } return d.call(this, im, ...a); }; if (kin) kinEnd(); lastPick = { label: 'x', info: Object.values(S.info).find(i => og.mods[i.model]) }; });
+  await p.waitForFunction(() => iconMode === 'thumb', null, { timeout: 60000 }).catch(() => { }); await p.waitForTimeout(4000); const n = await p.evaluate(() => [iconMode, iconLook(iconCx, [0.6, 0.6, 0.6])]); ok('and from a canvas of their own when that fails later', n[0] === 'thumb' && n[1] > 40, n);
+  await b.close(); console.log(bad ? 'FAILED' : 'PASS'); process.exit(bad ? 1 : 0); })();

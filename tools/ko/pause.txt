@@ -68,3 +68,6 @@ Viewer=뷰어
 Every model and stage, in a new tab=모든 모델과 스테이지, 새 탭에서
 Open=열기
 Language=언어
+Far-off!=멀었어요!
+Close!=아까워요!
+Perfect!=완벽해요!

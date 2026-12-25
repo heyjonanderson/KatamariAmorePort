@@ -103,7 +103,7 @@ function stageScreen() {
 // Optional (kam_opt perfect): Far-off, Close and Perfect, as the tester suggested
 function exLabel(r) {
   const o = (() => { try { return JSON.parse(localStorage.getItem('kam_opt') || '{}') || {}; } catch (e) { return {}; } })(), g = KT.group('SCORE_SIZE'), k = r.exactMm === 0 || r.exactPerfect ? 2 : r.exactTol !== undefined && r.exactMm <= r.exactTol ? 1 : 0;
-  const txt = o.perfect || r.exactPerfect ? ['Far-off!', 'Close!', 'Perfect!'][k] : (g[k] || '').replace(/[^!\uFF01]$/, '$&!'); return txt + ' ';
+  const txt = o.perfect || r.exactPerfect ? KLang.tr(['Far-off!', 'Close!', 'Perfect!'][k]) : (g[k] || '').replace(/[^!\uFF01]$/, '$&!'); return txt + ' ';
 }
 // The original's screen (FUN_00043a0c, FUN_00043b98, FUN_00043f18; A230): pack, then stage, on the left; the clipboard shows the four modes of the chosen stage at once, names in black and results in red, a question mark where there is none. The extra stage has one line, the score
 function recScreen(si) {
@@ -134,11 +134,11 @@ function albScreen(step, arg) {
     const names = KT.group('STAGE_NAME'), n = STAGES().length;
     $('abLt').textContent = KT.group('PACK_STAGE')[0]; $('abLt').style.top = '14px'; $('abPill').textContent = KT.group('STAGEPACK_TYPE1')[pack - 1] || '';
     for (let i = 0; i <= PLAYABLE; i++) add(names[i] || STAGES()[i] || 'Extra Stage', 42 + i * 36, () => { KSnd.se('KD_SE_common_00'); albItems(i); });   // the seventh is the extra stage (video of the original's collection, A228)
-    $('abBack').onclick = () => albScreen('pack');
+    $('abBack').onclick = () => { KSnd.se('KD_SE_common_02'); albScreen('pack'); };
   } else {
     const ty = KT.group('STAGEPACK_TYPE1'); $('abLt').textContent = KT.group('STAGEPACK_SELECT')[0]; $('abLt').style.top = '70px'; $('abPill').textContent = '';
     for (let p = 1; p <= 3; p++) add(ty[p - 1], 110 + (p - 1) * 48, () => { KSnd.se('KD_SE_common_00'); pack = p; albScreen('stage'); });
-    $('abBack').onclick = () => { stageScreen(); };
+    $('abBack').onclick = () => { KSnd.se('KD_SE_common_02'); stageScreen(); };
   }
 }
 async function albItems(si) {
@@ -149,9 +149,9 @@ async function albItems(si) {
     const en = (nmEn || {})[m.name] || m.name; items.push({ name: m.name, label: (nm || {})[m.name] || en, model: m.model, desc: ((inf || {})[m.name] || '').replace(/\s+/g, ' '), got: !!(got[en] || got[(nm || {})[m.name]]) }); }
   albSt = { si, st, items, page: 0, sel: 0 };
   $('abCover').style.display = 'none'; $('abItems').style.display = ''; $('abBg1').style.display = '';
-  $('abRet').onclick = () => albScreen('stage'); $('abPrev').onclick = () => albPage(-1); $('abNext').onclick = () => albPage(1);
+  $('abRet').onclick = () => { KSnd.se('KD_SE_common_02'); albScreen('stage'); }; $('abPrev').onclick = () => { KSnd.se('KD_SE_common_00'); albPage(-1); }; $('abNext').onclick = () => { KSnd.se('KD_SE_common_00'); albPage(1); };
   const box = $('abBtns'); box.innerHTML = '';
-  for (let i = 0; i < 6; i++) { const b = document.createElement('div'); b.className = 'abbtn'; b.style.left = '12px'; b.style.width = '214px'; b.style.top = (52 + i * 35.8) + 'px'; b.onclick = () => { albSt.sel = albSt.page * 6 + i; albDraw(); }; box.appendChild(b); }
+  for (let i = 0; i < 6; i++) { const b = document.createElement('div'); b.className = 'abbtn'; b.style.left = '12px'; b.style.width = '214px'; b.style.top = (52 + i * 35.8) + 'px'; b.onclick = () => { KSnd.se('KD_SE_common_01'); albSt.sel = albSt.page * 6 + i; albDraw(); }; box.appendChild(b); }
   if (window.KThumb) KThumb.init($('abPic'));
   albDraw();
 }
@@ -213,7 +213,7 @@ async function briefExtra() {
   $('xbGo').textContent = (KT.group('EXTRA_BTN')[0] || 'START').replace(/\n/g, ' ');
   show('sXB'); KSnd.bgm('KD_BGM_02');
   $('xbGo').onclick = () => { KSnd.se('KD_SE_common_00'); location.href = `game.html?stage=${st}&mode=extra&king=1`; };
-  $('xbBack').onclick = () => { stageScreen(); };
+  $('xbBack').onclick = () => { KSnd.se('KD_SE_common_02'); stageScreen(); };
 }
 
 (async function () {

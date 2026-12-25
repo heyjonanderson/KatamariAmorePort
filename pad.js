@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   const DZ = 0.18, st = { lx: 0, ly: 0, rx: 0, ry: 0, l: [0, 0], r: [0, 0], lt: 0, rt: 0, b: [], dash: false, used: 0, connected: false }, handlers = {};
-  let prev = [], flips = [], lastSign = 0, dashUntil = 0, navCool = 0, navRootFn = null, focusEl = null;
+  let prev = [], flips = [], lastSign = 0, dashUntil = 0, navCool = 0, sndTry = 0, navRootFn = null, focusEl = null;
   const dz = v => { const a = Math.abs(v); return a < DZ ? 0 : Math.sign(v) * Math.min(1, (a - DZ) / (1 - DZ)); };
   // a stick as a vector [right, forward], 0 to 1: a round dead zone, full at 0.9, and a direction within 6 degrees of an axis counts as the axis, since no thumb points exactly up (A259)
   const SNAP = 6 * Math.PI / 180, stick = (x, y) => { const m = Math.hypot(x, y); if (m < DZ) return [0, 0]; const k = Math.min(1, (m - DZ) / (0.9 - DZ)), ax = Math.abs(x), ay = Math.abs(y), a = Math.atan2(Math.min(ax, ay), Math.max(ax, ay)), b = a < SNAP ? 0 : (a - SNAP) * (Math.PI / 4) / (Math.PI / 4 - SNAP), q = [Math.sin(b) * k, Math.cos(b) * k]; return [Math.sign(x) * (ax < ay ? q[0] : q[1]), -Math.sign(y) * (ax < ay ? q[1] : q[0])]; };
@@ -39,6 +39,7 @@
     const edge = i => bt[i] && !prev[i]; let any = false;
     for (let i = 0; i < bt.length; i++) if (edge(i)) any = true;
     if (any || Math.max(Math.abs(st.lx), Math.abs(st.ly), Math.abs(st.rx), Math.abs(st.ry)) > 0.35) { st.used = now; touchUsed(); }
+    if ((any || Math.max(Math.abs(st.lx), Math.abs(st.ly), Math.abs(st.rx), Math.abs(st.ry)) > 0.5) && now > sndTry && root.KSnd && KSnd.start) { sndTry = now + 700; KSnd.start(); }   // any button or stick may start the sound, not only the one that picks things (Tom 2026-12-24, A264)
     // dash gesture: the sticks go up and down in turns, one up while the other is down (the console games' dash). Both sticks moving together do not count: up, down is a brake (Nonny 2026-12-23, A259)
     { const d = st.ry - st.ly, sg = Math.abs(d) > 1 ? Math.sign(d) : 0; if (sg && lastSign && sg !== lastSign) flips.push(now); if (sg) lastSign = sg; }
     flips = flips.filter(t => now - t < 600); if (flips.length >= 2) dashUntil = now + 450;

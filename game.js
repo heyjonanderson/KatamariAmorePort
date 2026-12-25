@@ -290,8 +290,10 @@ let pulse = 0;
 const iconCv = document.createElement('canvas'); iconCv.width = iconCv.height = 128; const iconCx = iconCv.getContext('2d');
 function drawIcon(now) { if (lastPick) modelIcon(now, lastPick.info, iconCx, [0.6, 0.6, 0.6]); if (kin && kin.target) modelIcon(now, kin.target, $('kinTg').getContext('2d'), [0.97, 0.83, 0.56], kin.dark); if (kin && kin.mini) { kin.mini = false; ballIcon(); } }
 // On a ROG Ally in Firefox the frame came out with its ground colour and no object in it (Tom 2026-12-23, A247). The first pictures are read back: when nothing was drawn, or the browser does not let a page read them, thumb.js draws them in a canvas of its own
-let iconMode = qs.get('icon') === 'thumb' ? 'thumb' : '', iconBad = 0, iconBusy = Promise.resolve(), iconWait = 0, thumbCv = null, thumbCv2 = null;
+// On the first Story stage of a session the first pictures there were right and later ones were not (Tom 2026-12-24, video RjDLxl_efSc, A264), so the look goes on: ten pictures in a row, then every 30th. A good picture has the ground colour in its corners and an object in the middle
+let iconMode = qs.get('icon') === 'thumb' ? 'thumb' : '', iconBad = 0, iconN = 0, iconBusy = Promise.resolve(), iconWait = 0, thumbCv = null, thumbCv2 = null;
 function iconLook(cx, bg) { try { const d = cx.getImageData(0, 0, 128, 128).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - bg[0] * 255) + Math.abs(d[k + 1] - bg[1] * 255) + Math.abs(d[k + 2] - bg[2] * 255) > 24) n++; return n; } catch (e) { return -1; } }
+function iconGood(cx, bg) { const n = iconLook(cx, bg); if (n <= 40) return false; const d = cx.getImageData(0, 0, 128, 1).data; return [0, 127 * 4].every(k => Math.abs(d[k] - bg[0] * 255) + Math.abs(d[k + 1] - bg[1] * 255) + Math.abs(d[k + 2] - bg[2] * 255) <= 24); }
 function thumbIcon(now, i, cx, bg, dark) {
   if (!window.KThumb || iconWait > 2) return; if (!thumbCv) { thumbCv = document.createElement('canvas'); thumbCv.width = thumbCv.height = 128; } if (!KThumb.init(thumbCv)) return; iconWait++;
   iconBusy = iconBusy.then(() => KThumb.draw(STAGE, i.model, now / 1000 * 1.4)).then(ok => { cx.fillStyle = `rgb(${bg.map(v => Math.round(v * 255)).join(',')})`; cx.fillRect(0, 0, 128, 128); if (ok) { if (dark) { const t = thumbCv2 || (thumbCv2 = document.createElement('canvas')); t.width = t.height = 128; const q = t.getContext('2d'); q.drawImage(thumbCv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillRect(0, 0, 128, 128); cx.drawImage(t, 0, 0); } else cx.drawImage(thumbCv, 0, 0); } }).catch(() => {}).then(() => { iconWait--; });
@@ -305,7 +307,7 @@ function modelIcon(now, i, iconCx, bg, dark) {   // renders a model into the bot
   const vp = M.mul(M.persp(0.5, 1, r * 0.2, r * 10), M.look([0, r * 1.3, r * 3.4], [0, 0, 0], [0, 1, 0]));
   gl.useProgram(P); gl.uniform1f(L.alpha, 1); gl.uniform1f(L.flat, 0); if (dark) gl.uniform3f(L.light, 0, 0, 0); else gl.uniform3f(L.light, LIGHTS[SET.light][1], LIGHTS[SET.light][2], LIGHTS[SET.light][3]); gl.uniformMatrix4fv(L.vp, false, vp); gl.uniform1i(L.tex, 0);
   gl.enableVertexAttribArray(L.pos); gl.enableVertexAttribArray(L.nrm); gl.enableVertexAttribArray(L.uv); bindGroup(og); drawModel(og, m, M.fromR3(Rs, t, 1));
-  iconCx.clearRect(0, 0, 128, 128); iconCx.drawImage(canvas, 0, canvas.height - 128, 128, 128, 0, 0, 128, 128); if (!iconMode) { if (iconLook(iconCx, bg) > 40) iconMode = 'gl'; else if (++iconBad > 3) iconMode = 'thumb'; }
+  iconCx.clearRect(0, 0, 128, 128); iconCx.drawImage(canvas, 0, canvas.height - 128, 128, 128, 0, 0, 128, 128); iconN++; if (iconN < 40 || iconBad || iconN % 30 === 0) { if (iconGood(iconCx, bg)) { iconMode = 'gl'; iconBad = 0; } else if (++iconBad > 3) iconMode = 'thumb'; }
   gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, canvas.width, canvas.height); { const c = play.mis.clear || [0.55, 0.75, 0.95]; gl.clearColor(c[0], c[1], c[2], 1); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);   // the stage's own clear colour (the old fixed sky blue painted over black stages once the target icon showed)
 }
 // the finished katamari as a small picture for the King's hand on the result screen: the core and everything on it, on a green ground that is then cut out
@@ -648,20 +650,38 @@ function showResult() {
   $('res').style.display = 'block'; $('rRetry').style.display = $('rMenu').style.display = 'none';
   { const sc = $('rScore'), ln = []; if (MODE === 'extra') ln.push(String(EX.score)); else { if (MODE === 'story') ln.push(KT.fmtTime(elapsed)); ln.push(fmtDiam(S.diam)); if (MODE === 'exact') ln.push('(' + fmtDiam(S.goal) + ')'); ln.push(String(S.picked)); }   // the final score on the result screen, as the testers asked (2026-12-01): size, time, and the object total below it. The layout is mine
     sc.textContent = ''; for (const t of ln) { const d = document.createElement('div'); d.textContent = t; sc.appendChild(d); } sc.style.display = 'none'; }
-  resLook(!S.won ? 'old' : MODE === 'extra' ? 'extra' : 'win');
+  resLook(!S.won ? 'bad' : MODE === 'extra' ? 'extra' : 'win');
   const done = () => { $('rRetry').textContent = tr('Retry'); $('rRetry').style.display = $('rMenu').style.display = 'block'; };
-  if (dlgRes) dlgRes.stop(); dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (fPage[i] || !fPage.includes(true) || i === pages.length - 1) $('rScore').style.display = 'block'; if (S.won && i === endN) { if (!said) KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, said ? 0 : 2600); } });   // success: res_00 once the end dialog is over (A94)
+  if (dlgRes) dlgRes.stop(); dlgRes = null; const talkNow = () => { if (!resShown) return; $('rDlg').style.visibility = ''; dlgRes = KT.dialog($('rDlg'), pages, done, i => { if (fPage[i] && !res01) { res01 = true; KSnd.se('KD_SE_res_01'); } if (fPage[i] || !fPage.includes(true) || i === pages.length - 1) $('rScore').style.display = 'block'; if (S.won && i === endN) { if (!said) KSnd.se('KD_SE_res_00'); setTimeout(() => { if (resShown) KSnd.bgm('KD_BGM_04'); }, said ? 0 : 2600); } }); }; if (S.won) talkNow(); else setTimeout(talkNow, 600);   // success: res_00 once the end dialog is over (A94)
   $('res').onclick = e => { if (dlgRes && !$('rDlg').contains(e.target) && !e.target.closest('button') && $('rRetry').style.display !== 'block') dlgRes.next(); };   // a tap anywhere goes on (A247)
-  failSnd = !S.won; if (failSnd) { KSnd.se('KD_SE_over_01'); (function again() { if (!failSnd) return; setTimeout(() => { if (!failSnd) return; KSnd.se('KD_SE_over_00' + (failN++ % 2 ? '_2' : '')); again(); }, (KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS)) / KSim.FPS * 1000); })(); }   // failure: over_01, then over_00 / over_00_2 alternating every 1 to 5 s (FUN_0003342c, A94)
+  failSnd = !S.won;   // over_01 now, then the thunder of badStart, with the flash
 }
 $('rRetry').onclick = () => { failSnd = false; restartUI(); }; $('rMenu').onclick = () => { failSnd = false; location.href = 'menu.html?screen=stage&pack=' + PACK + '&mode=' + MODE0; };
 if (window.KText) { KText.fit($('rbox')); KText.fit($('kinbox')); }
-// which picture the result card shows: 'win' and 'extra' are the original's own (videos of John's Room and Kuma), 'old' is the standing King for a failed run (GiResBad is not laid out yet) and for the Galaga hand-over
+// which picture the result card shows: 'win' and 'extra' are the original's own (videos of John's Room and Kuma), 'bad' is the scene of a failed run, 'old' the standing King for the Galaga hand-over
 function resLook(k) {
-  $('rOld').style.display = k === 'old' ? 'block' : 'none'; $('rNew').style.display = k === 'old' ? 'none' : 'block';
+  $('rOld').style.display = k === 'old' ? 'block' : 'none'; $('rNew').style.display = k === 'old' || k === 'bad' ? 'none' : 'block'; $('rBad').style.display = k === 'bad' ? 'block' : 'none'; if (k === 'bad') badStart();
   $('rBg').style.backgroundImage = `url(ui/GAMEDT2x/${k === 'extra' ? 'GiEXRSLT' : 'GiRes00'}.png)`; $('rKing').style.backgroundImage = `url(ui/GAMEDT2x/${k === 'extra' ? 'GiEXRSOS' : 'GiRes01'}.png)`; $('rMini').style.display = MODE === 'extra' && EXG !== 2 ? 'none' : 'block';
   $('rScore').style.color = k === 'extra' ? '#7a3b00' : '#fff'; $('rScore').style.textShadow = k === 'extra' ? '0 1px 2px #fff' : '';
-  const d = $('rDlg').style; d.left = k === 'old' ? '240px' : ''; d.top = k === 'old' ? '136px' : '';
+  $('rDlg').classList.toggle('badK', k === 'bad'); const d = $('rDlg').style; d.visibility = k === 'bad' ? 'hidden' : ''; d.left = k === 'old' || k === 'bad' ? '240px' : ''; d.top = k === 'old' ? '136px' : k === 'bad' ? '75px' : '';
+}
+
+// ---- the failed run (class at 0x35984 of the original: setup, 0x35bcc: a step, 0x35ea0: drawing; video TZwm489i73g; A263): black, the King's face, the prince on his knees, rain. Every 1 to 5 s (the first after 2 s) a white flash with the King's body behind it, gone in 30 frames, and thunder.
+// Places in the 480 x 320 picture, pictures twice that size. The rain is 50 lines in new random places each frame, from (x, y - 30) to (x - 20, y + 30)
+let bad = null;
+function badStart() {
+  bad = { a: 0, t: 2 * KSim.FPS, n: 0, f: 0, acc: 0, last: performance.now(), in: 0 }; if (window.KData && !UI.RBAD) { for (const [k, u] of [['RBAD', 'ui/GAMEDT2x/GiResBad.png'], ['RCRY', 'ui/GAMEDT2x/GiOUJI2.png']]) KData.img(u).then(i => { UI[k] = i; }).catch(() => { }); }
+  KSnd.se('KD_SE_over_01'); requestAnimationFrame(badLoop);
+}
+function badLoop(now) {
+  if (!bad || !failSnd && bad.f > 2 || $('rBad').style.display === 'none') { bad = null; return; } requestAnimationFrame(badLoop);
+  bad.acc = Math.min(bad.acc + (now - bad.last) / 1000 * KSim.FPS, 4); bad.last = now; if (bad.acc < 1) return;
+  while (bad.acc >= 1) { bad.acc--; bad.f++; bad.in = Math.min(1, bad.in + 1 / 15); if (--bad.t < 0) { bad.a = 1; bad.t = KSim.FPS + Math.floor(Math.random() * 4 * KSim.FPS); KSnd.se(bad.n++ % 2 ? 'KD_SE_over_00_2' : 'KD_SE_over_00'); } else bad.a = Math.max(0, bad.a - 1 / 30); }
+  const x = $('rBad').getContext('2d'), b = UI.RBAD, p = UI.RCRY, spr = (im, sx, sy, w, h, dx, dy, a) => { if (im && a > 0) { x.globalAlpha = a; x.drawImage(im, sx * 2, sy * 2, w * 2, h * 2, dx, dy, w, h); } };
+  x.setTransform(2, 0, 0, 2, 0, 0); x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, 480, 320); x.globalAlpha = bad.a; x.fillStyle = '#fff'; x.fillRect(0, 0, 480, 320);
+  spr(b, 1, 1, 240, 274, 120, 35, bad.a); spr(b, 1, 479, 480, 32, 0, 288, 1); spr(b, 241, 1, 49, 87, 210, 11, 1); spr(p, bad.f & 2 ? 184 : 123, 175, 60, 80, 210, 224, 1);
+  x.globalAlpha = 0.6; x.strokeStyle = '#ccffff'; x.lineWidth = 0.5; x.beginPath(); for (let i = 0; i < 50; i++) { const u = Math.floor(Math.random() * 490), v = Math.floor(Math.random() * 350); x.moveTo(u, v - 30); x.lineTo(u - 20, v + 30); } x.stroke();
+  if (bad.in < 1) { x.globalAlpha = 1 - bad.in; x.fillStyle = '#000'; x.fillRect(0, 0, 480, 320); } x.globalAlpha = 1;
 }
 
 // ---- the King inside the stage (A218), from the original's John's Room Story and Kuma videos: his head on a purple flower comes up over the stage, a pale blue box types the text, and in Story the target turns on a card.
@@ -748,7 +768,7 @@ function drawPuffs(W, H, now) {
 // a crash that shakes things off: Nonny's star (2026-12-23, A242, A247). It used to be GiHAND, which is the clock's needle
 function drawBang(W, H, now) {
   const age = now - bang, im = UI.CRASH; if (!im || age > 900) return; const sc = G.ballScr; if (!sc) return;
-  const k = Math.min(1, age / 140), pop = k < 1 ? 1 + 0.4 * Math.sin(k * Math.PI) : 1, fade = age > 650 ? 1 - (age - 650) / 250 : 1, h = H * 0.14 * pop, w = h * im.width / im.height, bob = Math.sin(age / 90) * H * 0.006;
+  const k = Math.min(1, age / 140), pop = k < 1 ? 1 + 0.4 * Math.sin(k * Math.PI) : 1, fade = age > 650 ? 1 - (age - 650) / 250 : 1, h = H * 0.2 * pop, w = h * im.width / im.height, bob = Math.sin(age / 90) * H * 0.006;
   hx.save(); hx.globalAlpha = fade; hx.drawImage(im, sc.x * W - w / 2, (sc.y - sc.r) * H - h * 1.05 + bob, w, h); hx.restore();
 }
 // ---- effects on the 2D layer: speed lines while dashing (GiFx01), a ring when something sticks (GiFx02). Original sprites, my timing (A63) ----
@@ -777,7 +797,7 @@ function hud() {
   if (!S) return;
   if (warp) drawWarp();
   if (toast) { drawToast(); toast.t -= last_dt * KSim.FPS; if (toast.t <= 0) toast = null; } else toastVoice(false);   // counted in game time, not per drawn frame, so a 120 Hz screen does not run it twice as fast (A173, P3)
-  if (kin) kinStep(); else if ((S.won || lost) && !resShown) { if (S.won && KINGTALK && !kinDone) kinOutro(); else showResult(); }
+  if (kin) kinStep(); else if ((S.won || lost) && !resShown) { if ((S.won || MODE === 'story') && KINGTALK && !kinDone) kinOutro();   /* a failed run gets the goodbye and the Royal Rainbow too (video TZwm489i73g, A263) */ else showResult(); }
 }
 
 // Royal Warp (the Amore preset, Nonny's idea from Katamari Damacy REROLL): when the ball falls out of the map the screen goes dark with the King's head and a title, then the ball is back and the King's head sits above it with a dark speech bubble that types out a line. The wording is mine
@@ -791,6 +811,10 @@ const WARPTXT = {
   ja: [{"title": "ロイヤルワープ！", "lines": ["ジャジャーン！", "今ノガ、ロイヤルワープデス。", "塊、スルット抜ケチャイマシタ。", "ゴメンゴメン。ハイハイ、サヨウナラ。"]}, {"title": "アラ、アララ…", "lines": ["ゴメンネ、王様ゴメンネ。", "今ノガ、ロイヤルワープデス。", "固イ地面ヲスリ抜ケルナンテ、", "ハズカシイ！続ケテネ、王子。"]}, {"title": "オットット！", "lines": ["オット！穴、開イテマシタ。", "誰ガ開ケタノ？王様？", "王様デシタ。ゴメンゴメン。転ガセ！"]}, {"title": "ヨイショ！", "lines": ["ヨイショ、ヨイショ、ハイ到着！", "地面ガ手ヲ離スナンテ、失礼デス。", "王様、ニランデオキマシタ。モウ大丈夫。"]}, {"title": "マタ、ロイヤルワープ！", "lines": ["ジャジャーン！旅ハ楽シカッタ？", "ワザトデス。ダイタイハ。", "ウソデス。ホラ行ケ、王子ヨ。"]}, {"title": "誰モ見テナイ", "lines": ["誰モ見テナイヨネ？見テナイヨネ？", "地球カラ落チルナンテ、ハズカシイ。", "コノ話、モウオシマイ。バイバーイ！"]}, {"title": "ツカマエタ！", "lines": ["ツカマエタ！王様ノ反射神経、スゴーイ！", "世界ニハ端ガアルノデス。ツイ忘レマス。", "許シテネ。サア、転ガセ転ガセ！"]}, {"title": "王様ノセイデス", "lines": ["アレ、ソノ床、マダ未完成ダッタ？", "王様ノセイデス。鏡ニ見トレテマシタ。", "ゴメンネ。美シスギテ。続ケテネ。"]}],
 };
 let warpLast = -1;   // Royal Warp picks one of the King lines at random, never the same one twice in a row
+// lines of a text at most maxW wide: between words, and in Japanese between any two letters, but not before a closing mark
+function wrapText(x, text, maxW) {
+  const out = []; for (const para of text.split('\n')) { let cur = ''; for (const w of para.match(/[\u3000-\u9fff\uff00-\uffef][\u3001\u3002\uff01\uff1f\u30fc\uff0c\uff09\u300d\u2026]*|[^\s\u3000-\u9fff\uff00-\uffef]+|\s+/g) || []) { if (cur && x.measureText((cur + w).trimEnd()).width > maxW) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur += w; } out.push(cur.trimEnd()); } return out;
+}
 function drawWarp() {
   const x = hx, D = hx.getTransform().a || 1, W = $('hud').width / D, H = $('hud').height / D, tv = (window.KKo && KText.lang === 'ko' ? KKo.warp : WARPTXT[(window.KText && KText.lang) || 'en']) || WARPTXT.en, tx = tv[warp.v % tv.length], k = last_dt * KSim.FPS;
   warp.t += k; KSnd.talk && KSnd.talk(warp.ph === 1 ? false : warp.t / 1.5 < tx.lines.join('\n').length); const fh = H * 0.2, fw = fh * 64 / 118, line = tx.lines.join('\n');
@@ -801,16 +825,13 @@ function drawWarp() {
     if (warp.t >= 54) { warp.ph = 2; warp.t = 0; }
     return;
   }
-  const typed = Math.floor(warp.t / 1.5), total = line.length, fs = Math.round(H * 0.04), bw = Math.min(W * 0.8, 520), bx = W / 2 - bw / 2, by = H * 0.5, a = Math.min(1, (total * 1.5 + 90 - warp.t) / 20);
+  // his words in the same pale blue box as everywhere else (Nonny 2026-12-24, A265), in the 480 x 320 picture
+  const typed = Math.floor(warp.t / 1.5), total = line.length, a = Math.min(1, (total * 1.5 + 90 - warp.t) / 20), u = Math.min(W / 480, H / 320), lh = 16;
   if (a <= 0) { warp = null; KSnd.talk && KSnd.talk(false); return; }
-  x.font = `bold ${fs}px sans-serif`; let nrows = 0; for (const para of line.split('\n')) { let cur = ''; nrows++; for (const w of para.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > bw - 28) { nrows++; cur = w; } else cur = t; } }
-  const bh = fs * (0.6 + 1.25 * nrows) + fs * 0.5;
-  x.save(); x.globalAlpha = a; if (UI.KFACE) x.drawImage(UI.KFACE, 0, 0, 64, 118, W / 2 - fw * 0.35, by - fh * 0.9, fw * 0.7, fh * 0.9 * 0.999 + 0);
-  x.fillStyle = '#140a2acc'; x.strokeStyle = '#ffd24a'; x.lineWidth = 2; x.beginPath(); x.roundRect(bx, by, bw, bh, 14); x.fill(); x.stroke();
-  x.font = `bold ${fs}px sans-serif`; x.textAlign = 'left'; x.fillStyle = '#fff'; const shown = line.slice(0, typed); let row = 0, cur = '';
-  const words = shown.split(/(\n)/); const maxW = bw - 28, rows = [];
-  for (const part of words) { if (part === '\n') { rows.push(cur); cur = ''; continue; } for (const w of part.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > maxW) { rows.push(cur); cur = w; } else cur = t; } }
-  rows.push(cur); rows.forEach((ln, i) => x.fillText(ln, bx + 14, by + fs * 1.4 + i * fs * 1.25)); x.restore();
+  x.save(); x.translate((W - 480 * u) / 2, (H - 320 * u) / 2); x.scale(u, u); x.globalAlpha = a; x.font = '13px KRound, "Arial Rounded MT Bold", system-ui, sans-serif'; const rows = wrapText(x, line, 320), bw = Math.max(140, ...rows.map(r => x.measureText(r).width)) + 20, bh = Math.max(67, rows.length * lh + 14), bx = 240 - bw / 2, by = 160;
+  if (UI.KFACE) x.drawImage(UI.KFACE, 0, 0, 64, 118, 240 - 19.2, 81, 38.5, 71);
+  x.fillStyle = 'rgba(148,192,232,.8)'; x.beginPath(); x.roundRect ? x.roundRect(bx, by, bw, bh, 8) : x.rect(bx, by, bw, bh); x.moveTo(236, by); x.lineTo(240, by - 14); x.lineTo(244, by); x.fill();
+  x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.shadowColor = '#12284ecc'; x.shadowBlur = 2 * u; x.shadowOffsetY = u; let k2 = typed; rows.forEach((l, i) => { x.fillText(l.slice(0, Math.max(0, k2)), bx + 10, by + bh / 2 + (i - (rows.length - 1) / 2) * lh); k2 -= l.length + 1; }); x.restore();
 }
 
 // The in-game message (FUN_000341a0): the King on his flower at the upper left, over the size, and a pale blue box beside him that types the text with his voice. Places and times from the John's Room Time Attack video at "1 minute remaining" (A259):
@@ -823,8 +844,7 @@ function drawToast() {
     const e = (toast.t0 - toast.t) / 30, left = toast.t / 30, cl = v => Math.max(0, Math.min(1, v)), u = Math.min(cv.width / 480, cv.height / 320), n = Math.floor((e - TOASTX / 30) * 15), len = toast.text.length;
     x.save(); x.scale(u, u); x.shadowBlur = 0; const out = cl(left / 0.35); kingBlob(x, 46, 73, e, cl(e / 0.4) * out); kingFace(x, 46, 35, cl((e - 0.4) / 0.4) * out, false);
     const ba = cl((e - 1.1) / 0.4) * cl((left - 0.35) / 0.2); if (ba > 0) {
-      const fs = 13, lh = 16; x.font = `${fs}px KRound, "Arial Rounded MT Bold", system-ui, sans-serif`; const maxW = Math.max(120, cv.width / u - 170 - 70), lines = [];
-      for (const para of toast.text.split('\n')) { let cur = ''; for (const w of para.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && x.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t; } lines.push(cur); }
+      const fs = 13, lh = 16; x.font = `${fs}px KRound, "Arial Rounded MT Bold", system-ui, sans-serif`; const maxW = Math.max(120, cv.width / u - 170 - 70), lines = wrapText(x, toast.text, maxW);
       const bw = Math.max(140, ...lines.map(l => x.measureText(l).width)) + 20, bh = Math.max(67, lines.length * lh + 14), bx = 160, by = 47; x.globalAlpha = ba; x.fillStyle = 'rgba(148,192,232,.8)'; x.beginPath(); x.roundRect ? x.roundRect(bx, by, bw, bh, 8) : x.rect(bx, by, bw, bh); x.fill();
       x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.shadowColor = '#12284ecc'; x.shadowBlur = 2 * u; x.shadowOffsetY = u; let k = Math.max(0, n); lines.forEach((l, i) => { x.fillText(l.slice(0, Math.max(0, k)), bx + 10, by + bh / 2 + (i - (lines.length - 1) / 2) * lh); k -= l.length + 1; });
     }
