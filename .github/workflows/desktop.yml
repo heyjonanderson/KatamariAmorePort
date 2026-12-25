@@ -44,7 +44,7 @@ jobs:
         run: node native/sim/bits.js && if [ "${{ matrix.name }}" = linux ]; then node native/sim/check_sim.js 600; fi
       - name: It starts and draws the right pictures
         run: |
-          if [ "${{ matrix.name }}" = mac ]; then bash native/desktop_check.sh "$PWD/build/Katamari Re-Amore.app/Contents/MacOS/Katamari Re-Amore"; else bash native/desktop_check.sh "$PWD/build/katamari"; fi
+          if [ "${{ matrix.name }}" = mac ]; then HOLES=1 bash native/desktop_check.sh "$PWD/build/Katamari Re-Amore.app/Contents/MacOS/Katamari Re-Amore"; else bash native/desktop_check.sh "$PWD/build/katamari"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: katamari-re-amore-${{ matrix.name }}
