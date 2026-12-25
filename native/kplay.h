@@ -10,7 +10,7 @@ typedef struct {
   unsigned char got[128]; int gone, fell;                                                 /* got: the kinds rolled up in this run, by number in the stage's list; gone: the King has taken the ball */
   int minute, climb, refill, dashInf, noCrumble, gatePass, convFast, climbFast, quiet;                /* options that change the run, read at the start */
   struct KExtra *x; double steer, swing;                                           /* the extra stage; steer: only left (-1) and right (1), for Galaga; swing: how far the prince walks round the ball there */
-  int walk, walkT, face, faceN, faceT; double pulse; int soft, far, wide, settle, ballFlat, backClock, cutout, pickLeft, modeText, perfect, pacHud, combo3, kbSmooth, look, filter; const KInfo *last;                            /* options, as in the pause menu */
+  int walk, walkT, face, faceN, faceT; double pulse; int soft, far, wide, settle, ballFlat, backClock, cutout, pickLeft, modeText, perfect, pacHud, combo3, kbSmooth, keepTouch, look, filter; const KInfo *last;                            /* options, as in the pause menu */
 } KPlay;
 int  kplay_start(KPlay *P, KFiles *f, const char *stage, int mode);            /* set the options first; 0 if the stage is not there */
 void kplay_step(KPlay *P, const KInput *in);                                   /* one frame of 1/30 s */

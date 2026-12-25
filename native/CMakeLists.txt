@@ -9,6 +9,11 @@ if(ANDROID)   # built by native/android with SDL's source folder in SDL_DIR
   set(SDL_STATIC OFF CACHE BOOL "" FORCE)
   set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
   add_subdirectory(${SDL_DIR} sdl)
+elseif(SDL_DIR)   # SDL from its source folder, inside the program: nothing to install for the player
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  add_subdirectory(${SDL_DIR} sdl EXCLUDE_FROM_ALL)
 else()
   find_package(SDL3 REQUIRED CONFIG)
 endif()
@@ -47,6 +52,9 @@ if(QUICKJS_DIR)
   target_compile_definitions(katamari PRIVATE KIMPORT)
   target_link_libraries(katamari PRIVATE qjs)
 endif()
-if(NOT ANDROID)   # there they are packed as assets
-add_custom_command(TARGET katamari POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/res $<TARGET_FILE_DIR:katamari>/res)   # fonts and our own pictures
+if(APPLE)   # an app with the pictures and fonts in Contents/Resources, where SDL_GetBasePath points
+  set_target_properties(katamari PROPERTIES MACOSX_BUNDLE ON OUTPUT_NAME "Katamari Re-Amore" MACOSX_BUNDLE_BUNDLE_NAME "Katamari Re-Amore" MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.heyjonanderson.katamarireamore" MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0" MACOSX_BUNDLE_BUNDLE_VERSION "1")
+  add_custom_command(TARGET katamari POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/res "$<TARGET_BUNDLE_CONTENT_DIR:katamari>/Resources/res")
+elseif(NOT ANDROID)   # there they are packed as assets
+  add_custom_command(TARGET katamari POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/res $<TARGET_FILE_DIR:katamari>/res)   # fonts and our own pictures
 endif()

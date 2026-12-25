@@ -613,7 +613,7 @@ function drawHud0(dpr) {
   }
   // touch stick: drawn where it is held, and parked at the lower left on touch screens while idle
   { const p = pads.S, coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches && !(document.body.classList.contains('noscreen') && !OPT.keeptouch); if (p || coarse) { const ps = 150, bx = p ? p.ox : ps * 0.75 + 14, by = p ? p.oy : ch - ps * 0.75 - 18;
-    hx.save(); hx.scale(1 / US, 1 / US); hx.globalAlpha = p ? 0.9 : 0.5; if (UI.PAD) hx.drawImage(UI.PAD, bx - ps / 2, by - ps / 2, ps, ps);
+    hx.save(); hx.scale(1 / US, 1 / US); hx.globalAlpha = p ? 0.9 : 0.5; if (UI.PAD) { const rs = ps * 110 / 128; hx.drawImage(UI.PAD, 0, 0, 110, 110, bx - rs / 2, by - rs / 2, rs, rs); }   // the ring fills 110 of the picture's 128 pixels
     let kx = 0, ky = 0; if (p) { kx = p.x - p.ox; ky = p.y - p.oy; const R0 = (qs.get('ctl') === 'stick' || qs.get('ctl') === 'tank') ? PAD_R : padR() * 2, m = Math.hypot(kx, ky); if (m > R0) { kx *= R0 / m; ky *= R0 / m; } kx *= 0.6; ky *= 0.6; }
     if (UI.PADC) hx.drawImage(UI.PADC, bx + kx - 32, by + ky - 32, 64, 64); hx.restore(); } }
 }
