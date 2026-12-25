@@ -973,7 +973,7 @@ function modeTxt() { const L = (window.KText && KText.lang) || 'en', t = (window
 
 // ---- records (localStorage, per stage and mode): best clear time for story, biggest ball for the other two ----
 function saveRecord() {
-  if (OPT.minute) return;   // a run with the extra minute is not comparable with the original's records
+  if (OPT.minute) { if (MODE === 'story' && S.won) { try { const rec = JSON.parse(localStorage.getItem('kam_rec') || '{}'); (rec[STAGE] = rec[STAGE] || {}).cleared = true; localStorage.setItem('kam_rec', JSON.stringify(rec)); } catch (e) { } } return; }   // it still opens the next stage (A269: in Easy, where the minute is on, it did not). A run with the extra minute is not comparable with the original's records
   try {
     const rec = JSON.parse(localStorage.getItem('kam_rec') || '{}'), r = rec[STAGE] = rec[STAGE] || {}, el = S.frame / KSim.FPS;
     if (MODE === 'story') { if (S.won && (!r.story || el < r.story)) { r.story = Math.floor(el * 100 + 1e-6) / 100; r.newBest = true; } r.cleared = r.cleared || !!S.won; }

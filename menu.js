@@ -26,7 +26,8 @@ const TRIAL_TEXT = {
 };
 const trialText = () => (window.KKo && KText.lang === 'ko' ? KKo.trial : TRIAL_TEXT[(window.KText && KText.lang) || 'en']) || TRIAL_TEXT.en;
 let mode = qs.get('mode') || 'story', stageIdx = 0, plays = null, dlg = null;
-const show = id => { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('on', s.id === id); };
+let nav = 0;   // counts the screens shown, so something that was still loading does not open over a newer screen (A269)
+const show = id => { nav++; for (const s of document.querySelectorAll('.scr')) s.classList.toggle('on', s.id === id); };
 const KT = window.KText;
 
 // The two logos, half a second in, two seconds, half a second out, then the title comes out of white over a second (states 3 to 10 of FUN_0002e8d8, fade kind 0 is white, A247, A254). A tap goes on to the next picture, as in the original
@@ -142,9 +143,9 @@ function albScreen(step, arg) {
   }
 }
 async function albItems(si) {
-  const st = si < PLAYABLE ? STAGES()[si] : EXTRA[pack - 1], col = albCol();
+  const st = si < PLAYABLE ? STAGES()[si] : EXTRA[pack - 1], col = albCol(), nav0 = ++nav;
   const [sj, nm, nmEn, inf] = await Promise.all([KData.json('data/' + st + '/stage.json?v=13'), KT.names(st), KData.jsonOr('data/' + st + '/names_en.json'), KT.info(st)]);
-  const got = (col.alb || {})[st] || {}, seen = new Set(), items = [];
+  if (nav !== nav0) return; const got = (col.alb || {})[st] || {}, seen = new Set(), items = [];
   for (const m of sj.mono) { if (seen.has(m.name) || (nmEn && !nmEn[m.name])) continue; seen.add(m.name);   // the last 5 (Pac-Man) and 6 (Galaga) entries have no name and are left out, as in the original (state 8 of FUN_00047ff0)
     const en = (nmEn || {})[m.name] || m.name; items.push({ name: m.name, label: (nm || {})[m.name] || en, model: m.model, desc: ((inf || {})[m.name] || '').replace(/\s+/g, ' '), got: !!(got[en] || got[(nm || {})[m.name]]) }); }
   albSt = { si, st, items, page: 0, sel: 0 };
@@ -179,8 +180,8 @@ let intro = null;
 function demo(next) {
   show('sDemo'); KT.setPack(pack);
   const texts = KT.groupN('STORY_DEMO', [0, 16, 18, 16][pack]).map(s => KT.clean(s));
-  const go = () => { if (intro) { intro.stop(); intro = null; } try { localStorage.setItem(demoKey(), '1'); } catch (e) {} next(); };
-  intro = null; KIntro.play({ pack, canvas: $('dCv'), texts, done: go }).then(p => { intro = p; });
+  let over = false; const go = () => { over = true; if (intro) { intro.stop(); intro = null; } try { localStorage.setItem(demoKey(), '1'); } catch (e) {} next(); };
+  intro = null; KIntro.play({ pack, canvas: $('dCv'), texts, done: go }).then(p => { if (over) p.stop(); else intro = p; });
   $('dSkip').onclick = () => { if (intro) intro.skip(); else go(); };
 }
 const demoKey = () => pack === 1 ? 'kam_demo' : 'kam_demo' + pack;   // each pack's story plays once before its first Story stage
@@ -189,9 +190,9 @@ const demoSeen = () => { try { return !!localStorage.getItem(demoKey()); } catch
 // the King's lines for a stage and mode. [GOAL] is the stage's target (TARGET_ID), [TIME] the mode's time limit from the stage's MIS file
 async function brief(i) {
   if (mode === 'story' && i === 0 && !demoSeen() && !qs.get('nodemo')) { demo(() => brief(0)); return; }
-  const st = STAGES()[i]; KT.setPack(pack); plays = plays || {};
+  const st = STAGES()[i], nav0 = nav; KT.setPack(pack); plays = plays || {};
   if (!plays[st]) { const t = KLoad.begin('Loading stage data', { expect: 1, now: true }); try { plays[st] = JSON.parse(new TextDecoder().decode(await KLoad.fetchBuf(`data/${st}/play.json?v=40`, (d, n) => t.set(d / n)))); } finally { t.end(); } }
-  const p = plays[st];
+  if (nav !== nav0) return; const p = plays[st];
   const goal = KT.group('TARGET_ID')[i] || '', tl = p.mis.time_limit_n || [], v = { goal };
   let pages;
   if (mode === 'story') { v.time = KT.fmtTime(tl[2] || 300); pages = KT.pages([[KT.group('STORY_INFO')[i]], 'STORY_INFO_COM'], v); }
